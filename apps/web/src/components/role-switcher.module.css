@@ -1,0 +1,22 @@
+.wrap {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.caption {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.select {
+  min-height: 2.2rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--fg);
+  padding: 0 0.55rem;
+  font: inherit;
+  cursor: pointer;
+}

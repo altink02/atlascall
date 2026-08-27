@@ -15,6 +15,7 @@
     "@atlascall/billing": "workspace:*",
     "@atlascall/compliance": "workspace:*",
     "@atlascall/config": "workspace:*",
+    "@atlascall/integrations": "workspace:*",
     "@atlascall/numbers": "workspace:*",
     "@atlascall/telephony": "workspace:*",
     "@atlascall/types": "workspace:*",

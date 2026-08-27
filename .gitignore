@@ -21,6 +21,8 @@ playwright-report/
 test-results/
 *.pem
 secrets/
+data/
+apps/api/data/
 
 apps/web/tsconfig.tsbuildinfo
 

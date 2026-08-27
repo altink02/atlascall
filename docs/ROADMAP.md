@@ -30,8 +30,20 @@
 ## Phase 3 — Database + migrations `[~]`
 
 - [x] Prisma schema: Organization, Plan, Subscription, DidNumber, UsageLedger
+- [x] Prisma: User + roles + CallRecording archive model
 - [ ] Migrate against running Postgres
-- [ ] Seed plans + demo org
+- [ ] Seed plans + demo org + demo users
+
+## Roles & multi-tenant `[~]`
+
+- [x] `@atlascall/rbac` permission matrix + nav-by-role
+- [x] Docs: `ROLES_AND_TENANCY.md`
+- [x] Demo role switcher (`atlascall_role` cookie)
+- [x] Platform console `/platform` — create call-center tenants
+- [x] Tenant users page — invite supervisors/agents
+- [x] Recordings archive UI + Prisma model (demo player)
+- [ ] Real auth (Phase 4) replacing cookie persona
+- [ ] Encrypted recording storage + MixMonitor ingest
 
 ## Commercial track (parallel)
 

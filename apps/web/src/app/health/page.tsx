@@ -1,3 +1,5 @@
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 import styles from "./health.module.css";
 
 type ComponentHealth = {
@@ -25,23 +27,38 @@ async function fetchHealth(): Promise<HealthPayload | null> {
 }
 
 export default async function HealthPage() {
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
   const health = await fetchHealth();
+  const apiUrl = process.env.API_URL ?? "http://localhost:4000";
 
   return (
     <main className={styles.shell}>
-      <a className={styles.back} href="/">
-        ← AtlasCall
-      </a>
-      <h1 className={styles.title}>System status</h1>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: "1rem",
+          alignItems: "center",
+        }}
+      >
+        <a className={styles.back} href="/">
+          ← {dict.brand}
+        </a>
+        <LanguageSwitcher locale={locale} label={dict.language} />
+      </div>
+      <h1 className={styles.title}>{dict.health.title}</h1>
       {!health ? (
         <p className={styles.warn}>
-          API not reachable at {process.env.API_URL ?? "http://localhost:4000"}.
-          Start it with <code>pnpm --filter @atlascall/api dev</code>.
+          {t(dict, "health.unreachable", { url: apiUrl })}
         </p>
       ) : (
         <>
           <p className={styles.summary}>
-            Overall: <strong>{health.status}</strong> · v{health.version}
+            {t(dict, "health.overall", {
+              status: health.status,
+              version: health.version,
+            })}
           </p>
           <ul className={styles.list}>
             {health.components.map((c) => (

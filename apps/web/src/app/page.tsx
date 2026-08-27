@@ -1,72 +1,72 @@
 import Link from "next/link";
 import { DEFAULT_PLANS } from "@atlascall/billing";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import {
+  formatMoney,
+  formatNumber,
+  getDictionary,
+  getLocale,
+  t,
+} from "@/i18n/get-dictionary";
 import styles from "./page.module.css";
 
 const visiblePlans = DEFAULT_PLANS.filter((p) => p.code !== "enterprise");
 
-function eur(cents: number): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
-}
+export default async function HomePage() {
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
 
-export default function HomePage() {
+  const features = [
+    [dict.home.featureAgentTitle, dict.home.featureAgentBody],
+    [dict.home.featureDialerTitle, dict.home.featureDialerBody],
+    [dict.home.featureNumbersTitle, dict.home.featureNumbersBody],
+    [dict.home.featureComplianceTitle, dict.home.featureComplianceBody],
+    [dict.home.featureCrmTitle, dict.home.featureCrmBody],
+    [dict.home.featureSupervisionTitle, dict.home.featureSupervisionBody],
+  ] as const;
+
   return (
     <div className={styles.page}>
       <header className={styles.nav}>
         <Link href="/" className={styles.logo}>
-          AtlasCall
+          {dict.brand}
         </Link>
-        <nav className={styles.navLinks} aria-label="Principal">
-          <a href="#features">Fonctionnalités</a>
-          <a href="#pricing">Tarifs</a>
-          <a href="#numbers">Numéros</a>
-          <Link href="/health">Statut</Link>
+        <nav className={styles.navLinks} aria-label={dict.nav.primary}>
+          <a href="#features">{dict.nav.features}</a>
+          <a href="#pricing">{dict.nav.pricing}</a>
+          <a href="#numbers">{dict.nav.numbers}</a>
+          <Link href="/health">{dict.nav.status}</Link>
+          <LanguageSwitcher locale={locale} label={dict.language} />
           <Link href="/app" className={styles.navCta}>
-            Ouvrir l&apos;app
+            {dict.nav.openApp}
           </Link>
         </nav>
       </header>
 
       <main>
         <section className={styles.hero}>
-          <p className={styles.eyebrow}>Centre d&apos;appels sortants · France</p>
-          <h1 className={styles.brand}>AtlasCall</h1>
-          <p className={styles.tagline}>
-            Plateforme d&apos;appels sortants prête à vendre : agents, campagnes,
-            conformité, CRM, numéros VoIP inclus, abonnement en ligne.
-          </p>
+          <p className={styles.eyebrow}>{dict.home.eyebrow}</p>
+          <h1 className={styles.brand}>{dict.brand}</h1>
+          <p className={styles.tagline}>{dict.home.tagline}</p>
           <div className={styles.ctaRow}>
-            <Link href="/signup" className={styles.primary}>
-              Démarrer l&apos;essai
+            <Link href="/app/autodialer" className={styles.primary}>
+              {dict.common.tryDemo}
+            </Link>
+            <Link href="/signup" className={styles.secondary}>
+              {dict.home.startTrial}
             </Link>
             <a href="#pricing" className={styles.secondary}>
-              Voir les offres
+              {dict.home.seePlans}
             </a>
           </div>
-          <p className={styles.fine}>
-            Conformité avant composition. Pas de spoofing. Mode démo sans
-            opérateur SIP.
-          </p>
+          <p className={styles.fine}>{dict.home.fineprint}</p>
         </section>
 
         <section id="features" className={styles.section}>
-          <h2>Tout ce qu&apos;une équipe vente a besoin</h2>
-          <p className={styles.sectionLead}>
-            Un seul navigateur. Pas besoin d&apos;ouvrir Asterisk, Redis ou cinq
-            outils séparés.
-          </p>
+          <h2>{dict.home.featuresTitle}</h2>
+          <p className={styles.sectionLead}>{dict.home.featuresLead}</p>
           <ul className={styles.featureGrid}>
-            {[
-              ["Bureau agent", "Script, fiche lead, dispositions, callbacks."],
-              ["Dialer", "Manuel, preview, progressif — fail-safe."],
-              ["Numéros FR", "DID géographiques inclus selon l'offre."],
-              ["Conformité", "Consentement, horaires, suppression, audit."],
-              ["CRM ventes", "Pipeline, produits, commissions."],
-              ["Supervision", "Wallboard temps réel et enregistrements."],
-            ].map(([title, body]) => (
+            {features.map(([title, body]) => (
               <li key={title}>
                 <h3>{title}</h3>
                 <p>{body}</p>
@@ -76,49 +76,51 @@ export default function HomePage() {
         </section>
 
         <section id="numbers" className={styles.section}>
-          <h2>Numéros VoIP inclus</h2>
-          <p className={styles.sectionLead}>
-            Activez des numéros géographiques français (01–05) via le catalogue
-            AtlasCall. Portabilité et opérateurs réels (Telnyx / OVH / wholesale)
-            se branchent derrière la même API.
-          </p>
+          <h2>{dict.home.numbersTitle}</h2>
+          <p className={styles.sectionLead}>{dict.home.numbersLead}</p>
           <div className={styles.numberStrip}>
             <span>+33 1 · Paris</span>
             <span>+33 4 · Lyon</span>
             <span>+33 2 · Nantes</span>
             <span>+33 3 · Lille</span>
           </div>
-          <p className={styles.fine}>
-            Les mobiles 06/07 exigent un chemin réglementaire conforme ARCEP —
-            AtlasCall les bloque comme CLI sortant par défaut.
-          </p>
+          <p className={styles.fine}>{dict.home.numbersFine}</p>
         </section>
 
         <section id="pricing" className={styles.section}>
-          <h2>Abonnements</h2>
-          <p className={styles.sectionLead}>
-            Tarifs de lancement (HT). Stripe Checkout en Phase C2. Enterprise sur
-            devis.
-          </p>
+          <h2>{dict.home.pricingTitle}</h2>
+          <p className={styles.sectionLead}>{dict.home.pricingLead}</p>
           <div className={styles.pricingGrid}>
             {visiblePlans.map((plan) => (
               <article key={plan.code} className={styles.priceCard}>
                 <h3>{plan.name}</h3>
                 <p className={styles.price}>
-                  {eur(plan.priceCents)}
-                  <span>/ mois</span>
+                  {formatMoney(plan.priceCents, locale)}
+                  <span>{dict.common.perMonth}</span>
                 </p>
                 <ul>
-                  <li>{plan.includedSeats} agents</li>
-                  <li>{plan.includedDids} numéros FR</li>
-                  <li>{plan.includedMinutes.toLocaleString("fr-FR")} minutes</li>
-                  <li>WebRTC softphone</li>
-                  {plan.features.crmSync ? <li>Sync CRM</li> : null}
-                  {plan.features.apiAccess ? <li>API</li> : null}
-                  {plan.features.predictive ? <li>Predictive (flag)</li> : null}
+                  <li>
+                    {plan.includedSeats} {dict.common.agents}
+                  </li>
+                  <li>
+                    {plan.includedDids} {dict.common.numbers}
+                  </li>
+                  <li>
+                    {formatNumber(plan.includedMinutes, locale)}{" "}
+                    {dict.common.minutes}
+                  </li>
+                  <li>{dict.common.webrtc}</li>
+                  {plan.features.crmSync ? <li>{dict.common.crmSync}</li> : null}
+                  {plan.features.apiAccess ? <li>{dict.common.api}</li> : null}
+                  {plan.features.predictive ? (
+                    <li>{dict.common.predictive}</li>
+                  ) : null}
                 </ul>
-                <Link href={`/signup?plan=${plan.code}`} className={styles.primary}>
-                  Choisir {plan.name}
+                <Link
+                  href={`/signup?plan=${plan.code}`}
+                  className={styles.primary}
+                >
+                  {t(dict, "home.choosePlan", { plan: plan.name })}
                 </Link>
               </article>
             ))}
@@ -127,9 +129,10 @@ export default function HomePage() {
       </main>
 
       <footer className={styles.footer}>
-        <span>AtlasCall</span>
-        <Link href="/health">Statut système</Link>
-        <Link href="/app">Espace client</Link>
+        <span>{dict.brand}</span>
+        <Link href="/health">{dict.home.systemStatus}</Link>
+        <Link href="/app">{dict.home.customerArea}</Link>
+        <LanguageSwitcher locale={locale} label={dict.language} />
       </footer>
     </div>
   );

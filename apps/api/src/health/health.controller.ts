@@ -1,10 +1,10 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Inject } from "@nestjs/common";
 import type { SystemHealthResponse } from "@atlascall/types";
 import { HealthService } from "./health.service.js";
 
 @Controller("health")
 export class HealthController {
-  constructor(private readonly health: HealthService) {}
+  constructor(@Inject(HealthService) private readonly health: HealthService) {}
 
   @Get()
   async getHealth(): Promise<SystemHealthResponse> {

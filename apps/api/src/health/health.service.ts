@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { createConnection } from "node:net";
 import type {
   ComponentHealth,
@@ -9,7 +9,9 @@ import { TelephonyService } from "../telephony/telephony.service.js";
 
 @Injectable()
 export class HealthService {
-  constructor(private readonly telephony: TelephonyService) {}
+  constructor(
+    @Inject(TelephonyService) private readonly telephony: TelephonyService,
+  ) {}
 
   async check(): Promise<SystemHealthResponse> {
     const checkedAt = new Date().toISOString();

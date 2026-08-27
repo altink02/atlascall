@@ -1,5 +1,7 @@
 import Link from "next/link";
 import styles from "../page.module.css";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 
 type Props = {
   searchParams?: Promise<{ plan?: string }>;
@@ -8,32 +10,42 @@ type Props = {
 export default async function SignupPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
   const plan = params.plan ?? "growth";
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
 
   return (
     <main className={styles.hero}>
-      <Link href="/" className={styles.fine}>
-        ← AtlasCall
-      </Link>
-      <h1 className={styles.brand} style={{ fontSize: "clamp(2.2rem, 6vw, 3.4rem)" }}>
-        Créer votre espace
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: "1rem",
+          alignItems: "center",
+        }}
+      >
+        <Link href="/" className={styles.fine}>
+          ← {dict.brand}
+        </Link>
+        <LanguageSwitcher locale={locale} label={dict.language} />
+      </div>
+      <h1
+        className={styles.brand}
+        style={{ fontSize: "clamp(2.2rem, 6vw, 3.4rem)" }}
+      >
+        {dict.signup.title}
       </h1>
       <p className={styles.tagline}>
-        Offre sélectionnée : <strong>{plan}</strong>. Le checkout Stripe et la
-        création de tenant arrivent juste après l&apos;auth (Phase C2/C3). Pour
-        l&apos;instant, explorez la démo locale.
+        {t(dict, "signup.selectedPlan", { plan })} {dict.signup.body}
       </p>
       <div className={styles.ctaRow}>
         <Link href="/app" className={styles.primary}>
-          Entrer en mode démo
+          {dict.signup.enterDemo}
         </Link>
         <Link href="/#pricing" className={styles.secondary}>
-          Changer d&apos;offre
+          {dict.signup.changePlan}
         </Link>
       </div>
-      <p className={styles.fine}>
-        Aucune carte n&apos;est débitée ici tant que Stripe n&apos;est pas
-        configuré (`STRIPE_SECRET_KEY`).
-      </p>
+      <p className={styles.fine}>{dict.signup.noCharge}</p>
     </main>
   );
 }

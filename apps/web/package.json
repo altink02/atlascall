@@ -13,10 +13,12 @@
   "dependencies": {
     "@atlascall/billing": "workspace:*",
     "@atlascall/numbers": "workspace:*",
+    "@atlascall/rbac": "workspace:*",
     "@atlascall/types": "workspace:*",
     "next": "^15.5.2",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.17.2",

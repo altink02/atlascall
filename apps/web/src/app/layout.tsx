@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 
-export const metadata: Metadata = {
-  title: "AtlasCall",
-  description: "Self-hosted outbound sales call-center platform",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = await getDictionary();
+  return {
+    title: dict.brand,
+    description: dict.meta.description,
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="fr">
+    <html lang={locale}>
       <body>{children}</body>
     </html>
   );

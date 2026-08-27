@@ -1,0 +1,94 @@
+.wrap {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 1rem;
+}
+
+.phase {
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.card div {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+
+.card dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card dd {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+}
+
+.disp {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 1rem;
+  max-width: 22rem;
+}
+
+.disp select {
+  min-height: 2.4rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: #0c1117;
+  color: var(--fg);
+  padding: 0 0.65rem;
+}
+
+.queue,
+.log {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.queue li,
+.log li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.queue li.active {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  color: var(--fg);
+}
+
+@media (max-width: 900px) {
+  .panel {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,8 +1,11 @@
-import Link from "next/link";
 import { DEFAULT_PLANS, evaluateEntitlements } from "@atlascall/billing";
+import { AppShell } from "@/components/app-shell";
+import { getAppContext } from "@/auth/app-context";
+import { t } from "@/i18n/get-dictionary";
 import styles from "../app.module.css";
 
-export default function BillingPage() {
+export default async function BillingPage() {
+  const { locale, dict, role } = await getAppContext();
   const entitlements = evaluateEntitlements({
     organizationId: "org_demo",
     planCode: "growth",
@@ -13,42 +16,31 @@ export default function BillingPage() {
   });
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.aside}>
-        <Link href="/" className={styles.brand}>
-          AtlasCall
-        </Link>
-        <nav aria-label="Application">
-          <Link href="/app">Tableau de bord</Link>
-          <Link href="/app/numbers">Numéros</Link>
-          <Link href="/app/billing">Abonnement</Link>
-        </nav>
-      </aside>
-      <main className={styles.main}>
-        <h1>Abonnement</h1>
-        <p className={styles.lead}>
-          Essai local · plan {entitlements.planCode}. Dialing enabled:{" "}
-          <strong>{entitlements.dialingEnabled ? "oui" : "non"}</strong>
-        </p>
-        <div className={styles.metrics}>
-          {DEFAULT_PLANS.filter((p) => p.code !== "enterprise").map((plan) => (
-            <article key={plan.code}>
-              <h2>{plan.name}</h2>
-              <p className={styles.metricValue}>
-                {(plan.priceCents / 100).toFixed(0)}€
-              </p>
-              <p>
-                {plan.includedSeats} agents · {plan.includedDids} DID ·{" "}
-                {plan.includedMinutes} min
-              </p>
-            </article>
-          ))}
-        </div>
-        <p className={styles.lead} style={{ marginTop: "1.5rem" }}>
-          Stripe Customer Portal + webhooks signés : Phase C2. Les prix sont
-          calculés côté serveur — jamais depuis le navigateur.
-        </p>
-      </main>
-    </div>
+    <AppShell dict={dict} locale={locale} role={role} active="/app/billing">
+      <h1>{dict.billingPage.title}</h1>
+      <p className={styles.lead}>
+        {t(dict, "billingPage.trialLead", { plan: entitlements.planCode })}{" "}
+        {t(dict, "billingPage.dialingEnabled", {
+          value: entitlements.dialingEnabled ? dict.common.yes : dict.common.no,
+        })}
+      </p>
+      <div className={styles.metrics}>
+        {DEFAULT_PLANS.filter((p) => p.code !== "enterprise").map((plan) => (
+          <article key={plan.code}>
+            <h2>{plan.name}</h2>
+            <p className={styles.metricValue}>
+              {(plan.priceCents / 100).toFixed(0)}€
+            </p>
+            <p>
+              {plan.includedSeats} {dict.common.agents} · {plan.includedDids}{" "}
+              DID · {plan.includedMinutes} {dict.common.minutes}
+            </p>
+          </article>
+        ))}
+      </div>
+      <p className={styles.lead} style={{ marginTop: "1.5rem" }}>
+        {dict.billingPage.stripeNote}
+      </p>
+    </AppShell>
   );
 }

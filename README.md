@@ -31,6 +31,7 @@ pnpm run build
 - [Architecture](docs/ARCHITECTURE.md)
 - [Decisions](docs/DECISIONS.md)
 - [SaaS / subscriptions / numbers](docs/SAAS_PRODUCT.md)
+- [Integrations (paste API keys later)](docs/INTEGRATIONS.md)
 - [Roadmap](docs/ROADMAP.md)
 
 ## License

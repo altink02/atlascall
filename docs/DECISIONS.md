@@ -122,20 +122,33 @@ See `docs/SAAS_PRODUCT.md`.
 
 ## D012 — Stripe Billing + DID inventory (Kavkom-class)
 
-**PDF:** Self-hosted; multi-tenant SaaS listed as future.
-
 **User ask:** Sell like Kavkom — subscriptions, VoIP numbers included.
 
-**Decision:**
-1. `@atlascall/billing` — plans, entitlements, minute reservation helpers; Stripe Checkout/webhooks next.
-2. `@atlascall/numbers` — `NumberProvider` + `MockNumberProvider`; Telnyx/OVH/Twilio adapters later.
-3. Commercial marketing frontend (FR) with pricing + signup + app shell for numbers/billing.
-4. Prisma models for Organization / Subscription / DidNumber / UsageLedger.
-5. Mobile CLI blocked by default (ARCEP).
+**Decision:** Billing package + NumberProvider + commercial frontend + Prisma org/subscription/DID models. Demo includes paid test DID `+33184990042` for UI walkthroughs without a carrier.
 
-**Why not Twilio-only like DialN:** Keep carrier-agnostic for EU wholesale + self-host SIP.  
-**Licensing:** Stripe SDK MIT; no AGPL billing core.  
-**NOT VERIFIED:** Live Stripe account, live DID purchase.
+---
+
+## D013 — Supplier integrations are config-first
+
+**User ask:** Integrate suppliers later; admin panel ready so only API keys are added.
+
+**Decision:** Integrations catalog + `/app/admin/integrations` + sealed secrets store. Live adapters deferred until credentials exist.
+
+---
+
+## D014 — UI languages: English default + Albanian + French
+
+**Clarification:** France was the first **compliance market**, not the UI language.
+
+**Decision:** Default `en`; also `sq` and `fr` via cookie + language switcher. Dictionaries key-synced in tests.
+
+---
+
+## D015 — Interactive product demo (autodialer)
+
+**User ask:** Why fewer modules? Want autodialer + test paid number + try everything without real calls.
+
+**Decision:** Full demo navigation (leads, campaigns, autodialer, agent, live, callbacks, recordings, sales, reports, compliance) with simulated call flow. Banner states no real carrier call until purchased number + SIP.
 
 ---
 
