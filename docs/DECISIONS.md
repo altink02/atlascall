@@ -96,7 +96,7 @@ Format: Context → Decision → Consequences. Deviations from the PDF are expli
 
 **Decision:** Publish to a **private** GitHub repository named `atlascall` (or user preference).  
 **Why:** Call-center software + compliance design should not be public by default.  
-**Status:** Pending `gh auth login` completion.
+**Status:** Connected — https://github.com/tinikneyy/atlascall (private), account `tinikneyy`.
 
 ---
 
@@ -114,7 +114,28 @@ Format: Context → Decision → Consequences. Deviations from the PDF are expli
 
 **User intent:** Eventually sell as hosted web product.
 
-**Decision:** Keep adapters process-isolated; avoid AGPL cores; design `organizationId` extension points carefully; do **not** implement multi-tenant SaaS in v1.
+**Decision (updated 2026-08-27):** Hosted SaaS with **subscriptions + bundled FR VoIP numbers** is now a **first-class track**, not only a future note. Self-host remains supported (billing/number modules optional via feature flags).
+
+See `docs/SAAS_PRODUCT.md`.
+
+---
+
+## D012 — Stripe Billing + DID inventory (Kavkom-class)
+
+**PDF:** Self-hosted; multi-tenant SaaS listed as future.
+
+**User ask:** Sell like Kavkom — subscriptions, VoIP numbers included.
+
+**Decision:**
+1. `@atlascall/billing` — plans, entitlements, minute reservation helpers; Stripe Checkout/webhooks next.
+2. `@atlascall/numbers` — `NumberProvider` + `MockNumberProvider`; Telnyx/OVH/Twilio adapters later.
+3. Commercial marketing frontend (FR) with pricing + signup + app shell for numbers/billing.
+4. Prisma models for Organization / Subscription / DidNumber / UsageLedger.
+5. Mobile CLI blocked by default (ARCEP).
+
+**Why not Twilio-only like DialN:** Keep carrier-agnostic for EU wholesale + self-host SIP.  
+**Licensing:** Stripe SDK MIT; no AGPL billing core.  
+**NOT VERIFIED:** Live Stripe account, live DID purchase.
 
 ---
 
@@ -138,7 +159,8 @@ Format: Context → Decision → Consequences. Deviations from the PDF are expli
 | AI summaries (provider abstraction) | **P2** | After stable calling | Productivity; never eligibility authority |
 | Whisper/barge | **P2** | Later | Legal/tech constraints |
 | Predictive dialing | **P2** | Optional VICIdial | Complexity |
-| Multi-tenant SaaS | **P3** | Future | Business model |
+| Multi-tenant SaaS + Stripe + DID catalog | **P0** | Now (commercial track) | Sellable Kavkom-class product |
+| Minute credit reservation | **P0** | With calls | Prevent unpaid overage |
 | Inbound/IVR/SMS | **P3** | Roadmap | PDF future |
 
 ---

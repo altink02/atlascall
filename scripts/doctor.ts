@@ -12,10 +12,13 @@ function run(cmd: string, args: string[]): { ok: boolean; out: string } {
   const r = spawnSync(cmd, args, {
     cwd: root,
     encoding: "utf8",
+    // Trusted fixed argv only (doctor). Windows needs shell for .cmd shims.
     shell: process.platform === "win32",
+    windowsHide: true,
+    env: process.env,
   });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
-  return { ok: r.status === 0, out };
+  return { ok: r.status === 0, out: out || (r.error ? r.error.message : "") };
 }
 
 function tcpOpen(host: string, port: number, timeoutMs = 1500): Promise<boolean> {

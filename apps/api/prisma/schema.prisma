@@ -1,0 +1,121 @@
+// Prisma schema foundation — multi-tenant SaaS + self-host (single org).
+// Apply with: pnpm --filter @atlascall/api exec prisma migrate dev
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanCode {
+  starter
+  growth
+  scale
+  enterprise
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+  unpaid
+  incomplete
+}
+
+enum DidKind {
+  geographic
+  mobile
+  national
+  tollfree
+}
+
+enum DidStatus {
+  available
+  reserved
+  provisioning
+  assigned
+  released
+  error
+}
+
+model Organization {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  country          String   @default("FR")
+  timezone         String   @default("Europe/Paris")
+  locale           String   @default("fr")
+  stripeCustomerId String?  @unique
+  manualSuspend    Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  subscription Subscription?
+  dids         DidNumber[]
+  usageLedger  UsageLedgerEntry[]
+}
+
+model Plan {
+  code             PlanCode @id
+  name             String
+  priceCents       Int
+  includedSeats    Int
+  includedDids     Int
+  includedMinutes  Int
+  stripePriceId    String?
+  active           Boolean  @default(true)
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  organizationId       String             @unique
+  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planCode             PlanCode
+  status               SubscriptionStatus @default(trialing)
+  stripeSubscriptionId String?            @unique
+  currentPeriodEnd     DateTime?
+  seatsUsed            Int                @default(0)
+  didsUsed             Int                @default(0)
+  minutesUsed          Int                @default(0)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([status])
+}
+
+model DidNumber {
+  id                String       @id @default(cuid())
+  e164              String       @unique
+  country           String       @default("FR")
+  kind              DidKind      @default(geographic)
+  regionLabel       String?
+  status            DidStatus    @default(available)
+  monthlyPriceCents Int          @default(0)
+  provider          String
+  providerNumberId  String?
+  organizationId    String?
+  organization      Organization? @relation(fields: [organizationId], references: [id])
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([organizationId, status])
+  @@index([country, kind, status])
+}
+
+model UsageLedgerEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           String
+  minutesDelta   Int          @default(0)
+  amountCents    Int          @default(0)
+  reference      String?
+  idempotencyKey String       @unique
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}

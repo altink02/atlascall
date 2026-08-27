@@ -30,6 +30,20 @@ export const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  FEATURE_SAAS_BILLING: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  FEATURE_NUMBER_INVENTORY: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_PRICE_STARTER: z.string().optional(),
+  STRIPE_PRICE_GROWTH: z.string().optional(),
+  STRIPE_PRICE_SCALE: z.string().optional(),
+  NUMBER_PROVIDER: z.enum(["mock", "telnyx", "twilio", "ovh"]).default("mock"),
   COMPLIANCE_FAIL_CLOSED: z
     .enum(["true", "false"])
     .default("true")

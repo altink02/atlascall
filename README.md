@@ -2,7 +2,8 @@
 
 Self-hosted outbound sales call-center platform (web app + agent desktop + telephony adapters + CRM + compliance).
 
-**Status:** Phase 0 foundation — research complete, core packages bootstrapped.
+**Status:** Phase 0–2 foundation — research complete; API/web/worker scaffolds; private GitHub remote live.  
+**Repo:** https://github.com/tinikneyy/atlascall
 
 ## Principles
 
@@ -29,6 +30,7 @@ pnpm run build
 - [Dependency decisions](docs/DEPENDENCY_DECISIONS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Decisions](docs/DECISIONS.md)
+- [SaaS / subscriptions / numbers](docs/SAAS_PRODUCT.md)
 - [Roadmap](docs/ROADMAP.md)
 
 ## License
