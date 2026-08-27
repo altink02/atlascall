@@ -12,8 +12,10 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@atlascall/billing": "workspace:*",
     "@atlascall/compliance": "workspace:*",
     "@atlascall/config": "workspace:*",
+    "@atlascall/numbers": "workspace:*",
     "@atlascall/telephony": "workspace:*",
     "@atlascall/types": "workspace:*",
     "@nestjs/common": "^11.1.6",

@@ -26,12 +26,18 @@ importers:
 
   apps/api:
     dependencies:
+      '@atlascall/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@atlascall/compliance':
         specifier: workspace:*
         version: link:../../packages/compliance
       '@atlascall/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@atlascall/numbers':
+        specifier: workspace:*
+        version: link:../../packages/numbers
       '@atlascall/telephony':
         specifier: workspace:*
         version: link:../../packages/telephony
