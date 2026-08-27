@@ -33,6 +33,7 @@ pnpm run build
 - [SaaS / subscriptions / numbers](docs/SAAS_PRODUCT.md)
 - [Integrations (paste API keys later)](docs/INTEGRATIONS.md)
 - [Roadmap](docs/ROADMAP.md)
+- [AI handoff (for next session / other AI)](docs/AI_HANDOFF.md)
 
 ## License
 
