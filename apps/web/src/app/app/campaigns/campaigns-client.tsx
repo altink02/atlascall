@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { DEMO_CAMPAIGNS, type DemoCampaign } from "@/demo/seed";
 import styles from "./campaigns.module.css";
 
@@ -14,10 +14,16 @@ type CampaignState =
   | "paused"
   | "stopped"
   | "completed";
-type DialMode = "manual" | "preview" | "progressive" | "predictive";
+type DialMode = "manual" | "preview" | "progressive" | "predictive" | "autodial";
 
-interface ExtendedCampaign extends DemoCampaign {
+interface ExtendedCampaign {
+  id: string;
+  name: string;
+  mode: DialMode;
   state: CampaignState;
+  leads: number;
+  answered: number;
+  dialerNumber: string;
   description: string;
   createdAt: string;
 }
@@ -30,7 +36,13 @@ function extendDemo(c: DemoCampaign): ExtendedCampaign {
     camp_demo_preview: "Preview dialing for premium leads.",
   };
   return {
-    ...c,
+    id: c.id,
+    name: c.name,
+    mode: c.mode as DialMode,
+    state: c.state as CampaignState,
+    leads: c.leads,
+    answered: c.answered,
+    dialerNumber: c.dialerNumber,
     description: descs[c.id] ?? "",
     createdAt: c.id === "camp_demo_auto" ? "2026-08-20" : "2026-08-22",
   };
@@ -76,22 +88,23 @@ const DIAL_MODES: {
   },
 ];
 
-const DIAL_MODE_LABELS: Record<DialMode, string> = {
+const DIAL_MODE_LABELS: Partial<Record<DialMode, string>> = {
   manual: "Manual",
   preview: "Preview",
   progressive: "Progressive",
   predictive: "Predictive",
+  autodial: "Auto-Dial",
 };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 const INITIAL_DATA: ExtendedCampaign[] = [
-  extendDemo(DEMO_CAMPAIGNS[0]),
-  extendDemo(DEMO_CAMPAIGNS[1]),
+  extendDemo(DEMO_CAMPAIGNS[0]!),
+  extendDemo(DEMO_CAMPAIGNS[1]!),
   {
     id: "camp_extra_1",
     name: "EMEA Outbound — Q4 Offer",
-    mode: "predictive",
+    mode: "predictive" as DialMode,
     state: "running",
     leads: 320,
     answered: 87,
@@ -135,7 +148,7 @@ const INITIAL_DATA: ExtendedCampaign[] = [
   {
     id: "camp_extra_5",
     name: "Lead Re-engagement — Dormant",
-    mode: "predictive",
+    mode: "predictive" as DialMode,
     state: "stopped",
     leads: 210,
     answered: 31,
@@ -348,17 +361,17 @@ export function CampaignsClient() {
 
   // ─── Render helpers ─────────────────────────────────────────────────────────
 
-  function badgeClass(state: CampaignState) {
-    const map: Record<CampaignState, string> = {
-      draft: styles.badgeDraft,
-      testing: styles.badgeTesting,
-      ready: styles.badgeReady,
-      running: styles.badgeRunning,
-      paused: styles.badgePaused,
-      stopped: styles.badgeStopped,
-      completed: styles.badgeCompleted,
+  function badgeClass(state: CampaignState): React.CSSProperties {
+    const styles: Record<CampaignState, React.CSSProperties> = {
+      draft:     { color: "#718096", borderColor: "#71809633", background: "#71809618" },
+      testing:   { color: "#3182ce", borderColor: "#3182ce33", background: "#3182ce18" },
+      ready:     { color: "#2f855a", borderColor: "#2f855a33", background: "#2f855a18" },
+      running:   { color: "var(--accent)", borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" },
+      paused:    { color: "#b7791f", borderColor: "#b7791f33", background: "#b7791f18" },
+      stopped:   { color: "#c53030", borderColor: "#c5303033", background: "#c5303018" },
+      completed: { color: "#319795", borderColor: "#31979533", background: "#31979518" },
     };
-    return map[state];
+    return styles[state] ?? {};
   }
 
   function actionForState(

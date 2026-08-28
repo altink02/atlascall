@@ -163,9 +163,19 @@ export function IntegrationsClient({ dict }: Props) {
   }
 
   return (
-    <>
-      <h1>{dict.integrations.title}</h1>
-      <p className={styles.lead}>{dict.integrations.lead}</p>
+    <div className={local.page}>
+      <div className={local.header}>
+        <div className={local.headerInfo}>
+          <h1>{dict.integrations.title}</h1>
+          <p className={styles.lead}>{dict.integrations.lead}</p>
+        </div>
+        <div className={local.headerMeta}>
+          <div className={local.statusBadge}>
+            <span className={local.count}>{configs.filter((c) => c.enabled).length}</span>
+            <span>Enabled</span>
+          </div>
+        </div>
+      </div>
       {error ? <p className={local.warn}>{error}</p> : null}
 
       <div className={local.layout}>
@@ -204,7 +214,7 @@ export function IntegrationsClient({ dict }: Props) {
           {selectedDef ? (
             <>
               <header className={local.detailHead}>
-                <div>
+                <div className={local.detailHeadContent}>
                   <h2>{selectedDef.name}</h2>
                   <p>{selectedDef.description}</p>
                   {selectedDef.docsUrl ? (
@@ -309,22 +319,20 @@ export function IntegrationsClient({ dict }: Props) {
                 ) : null}
               </div>
 
-              <div className={styles.actions}>
+              <div className={local.detailActions}>
                 <button
                   type="button"
-                  className={styles.primary}
+                  className={`${local.actionBtn} ${local.actionBtnPrimary}`}
                   disabled={busy}
                   onClick={() => void save()}
-                  style={{ border: 0, cursor: "pointer" }}
                 >
                   {dict.common.save}
                 </button>
                 <button
                   type="button"
-                  className={styles.secondary}
+                  className={`${local.actionBtn} ${local.actionBtnSecondary}`}
                   disabled={busy}
                   onClick={() => void runTest()}
-                  style={{ cursor: "pointer", background: "transparent" }}
                 >
                   {dict.common.test}
                 </button>
@@ -340,10 +348,12 @@ export function IntegrationsClient({ dict }: Props) {
               ) : null}
             </>
           ) : (
-            <p className={styles.lead}>{dict.integrations.selectProvider}</p>
+            <div className={local.fields}>
+              <p className={styles.lead}>{dict.integrations.selectProvider}</p>
+            </div>
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
