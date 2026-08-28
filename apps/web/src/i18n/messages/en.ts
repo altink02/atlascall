@@ -61,6 +61,7 @@ const en: Dictionary = {
     compliance: "Compliance",
     platform: "Platform",
     users: "Users",
+    scripts: "Scripts",
   },
   platform: {
     title: "Platform console",

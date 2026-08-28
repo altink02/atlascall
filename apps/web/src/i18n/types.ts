@@ -55,6 +55,7 @@ export type Dictionary = {
     compliance: string;
     platform: string;
     users: string;
+    scripts: string;
   };
   platform: {
     title: string;

@@ -61,6 +61,7 @@ const sq: Dictionary = {
     compliance: "Përputhshmëria",
     platform: "Platforma",
     users: "Përdoruesit",
+    scripts: "Skriptat",
   },
   platform: {
     title: "Konsola e platformës",

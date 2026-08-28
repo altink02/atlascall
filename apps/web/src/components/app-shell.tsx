@@ -36,6 +36,7 @@ const HREF: Record<NavItemId, string> = {
   integrations: "/app/admin/integrations",
   platform: "/platform",
   users: "/app/users",
+  scripts: "/app/scripts",
   status: "/health",
 };
 
@@ -57,6 +58,7 @@ function labelFor(dict: Dictionary, id: NavItemId): string {
     integrations: dict.nav.integrations,
     platform: dict.nav.platform,
     users: dict.nav.users,
+    scripts: dict.nav.scripts ?? "Scripts",
     status: dict.nav.status,
   };
   return map[id];

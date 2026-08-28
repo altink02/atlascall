@@ -104,6 +104,7 @@ export type NavItemId =
   | "integrations"
   | "platform"
   | "users"
+  | "scripts"
   | "status";
 
 /** Which sidebar items each role sees. */
@@ -126,6 +127,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
       return [
         "dashboard",
         "users",
+        "scripts",
         "campaigns",
         "leads",
         "autodialer",
@@ -141,6 +143,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
     case "SUPERVISOR":
       return [
         "dashboard",
+        "scripts",
         "live",
         "recordings",
         "leads",
