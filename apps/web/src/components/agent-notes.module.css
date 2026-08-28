@@ -1,0 +1,152 @@
+.notesPanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.notesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--line);
+  gap: 0.75rem;
+}
+
+.notesTitle {
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.notesMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.savingIndicator {
+  color: var(--warn, #f59e0b);
+  font-weight: 500;
+}
+
+.savedIndicator {
+  color: var(--success, #22c55e);
+  font-weight: 500;
+}
+
+.charCount {
+  color: var(--muted);
+}
+
+.notesBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+}
+
+.noteField {
+  border-bottom: 1px solid var(--line);
+}
+
+.noteFieldHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--fg);
+  transition: background 0.15s;
+  gap: 0.5rem;
+}
+
+.noteFieldHeader:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.noteFieldLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.noteFieldCount {
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+}
+
+.noteFieldChevron {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.noteTextarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 0.5rem 1rem 0.65rem;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  border: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+  transition: background 0.15s;
+  box-sizing: border-box;
+}
+
+.noteTextarea:focus {
+  outline: none;
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg) 55%, transparent);
+}
+
+.noteTextarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.noteFieldHint {
+  margin: 0 0 0.5rem;
+  padding: 0 1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.notesFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 1rem;
+  border-top: 1px solid var(--line);
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.notesFooterText {
+  font-size: 0.75rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.lastSaved {
+  font-size: 0.72rem;
+  color: var(--muted);
+}

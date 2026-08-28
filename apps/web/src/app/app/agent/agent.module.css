@@ -1,0 +1,982 @@
+/* Agent Desktop — Complete responsive styles */
+
+.desktop {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* ── Header ──────────────────────────────────────────── */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  backdrop-filter: blur(8px);
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.agentName {
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaignName {
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Phone Status Badge */
+.phoneStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.phoneStatus.connected { border-color: var(--success, #22c55e); color: var(--success, #22c55e); background: color-mix(in srgb, var(--success, #22c55e) 12%, transparent); }
+.phoneStatus.connecting { border-color: var(--warn, #f59e0b); color: var(--warn, #f59e0b); background: color-mix(in srgb, var(--warn, #f59e0b) 12%, transparent); }
+.phoneStatus.disconnected { border-color: var(--error, #ef4444); color: var(--error, #ef4444); background: color-mix(in srgb, var(--error, #ef4444) 12%, transparent); }
+.phoneStatus.error { border-color: var(--error, #ef4444); color: var(--error, #ef4444); background: color-mix(in srgb, var(--error, #ef4444) 15%, transparent); }
+
+.phoneStatusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.phoneStatus.connecting .phoneStatusDot {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Stats */
+.statsRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.statChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  min-width: 42px;
+}
+
+.statValue {
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.statLabel {
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+/* ── Main Layout ──────────────────────────────────────── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  flex: 1;
+  gap: 0;
+  min-height: 0;
+}
+
+/* ── Left Column ──────────────────────────────────────── */
+.leftCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+/* ── Right Column ────────────────────────────────────── */
+.rightCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+}
+
+.section {
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.section:last-child {
+  border-bottom: none;
+}
+
+.sectionTitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+
+/* ── Lead Card ───────────────────────────────────────── */
+.leadCard {
+  background: var(--panel);
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  padding: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.leadHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.leadName {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 0 0 0.15rem;
+}
+
+.leadCompany {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.badgeRow {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  font-weight: 500;
+  gap: 0.3rem;
+}
+
+.badge.priority_high { border-color: #ef4444; color: #ef4444; background: color-mix(in srgb, #ef4444 10%, transparent); }
+.badge.priority_urgent { border-color: #ef4444; color: #ef4444; background: color-mix(in srgb, #ef4444 15%, transparent); }
+.badge.status_interested { border-color: #22c55e; color: #22c55e; }
+.badge.consent_granted { border-color: #22c55e; color: #22c55e; }
+.badge.status_callback { border-color: #3b82f6; color: #3b82f6; }
+.badge.status_new { border-color: #8b5cf6; color: #8b5cf6; }
+
+.leadFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1rem;
+  font-size: 0.88rem;
+}
+
+.leadField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.leadFieldLabel {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.leadFieldValue {
+  font-weight: 500;
+}
+
+.phoneClickable {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  transition: opacity 0.15s;
+}
+
+.phoneClickable:hover { opacity: 0.7; }
+
+/* ── Call History ─────────────────────────────────────── */
+.callHistoryList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.callRecord {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.callRecord:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+.callRecordIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.callRecordMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.callRecordTop {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.callDate {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.callDuration {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.callDisposition {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.callNotes {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Script Panel ─────────────────────────────────────── */
+.scriptPanel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+}
+
+.scriptHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.scriptHeader:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+.scriptTitle {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.scriptVersion {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.scriptToggle {
+  font-size: 0.85rem;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.scriptToggle.open { transform: rotate(180deg); }
+
+.scriptSections {
+  border-top: 1px solid var(--line);
+}
+
+.scriptSection {
+  border-bottom: 1px solid var(--line);
+}
+
+.scriptSection:last-child { border-bottom: none; }
+
+.scriptSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--fg);
+  transition: background 0.15s;
+}
+
+.scriptSectionHeader:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+.scriptSectionBody {
+  padding: 0.6rem 1rem 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.scriptVariable {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+  padding: 0 0.2rem;
+  border-radius: 0.2rem;
+  font-weight: 600;
+}
+
+/* ── Call Controls ────────────────────────────────────── */
+.callControls {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.callStatusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+  font-size: 0.85rem;
+}
+
+.callStatus {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.callStatus.idle { color: var(--muted); }
+.callStatus.dialing { color: var(--warn, #f59e0b); }
+.callStatus.ringing { color: #3b82f6; }
+.callStatus.connected { color: var(--success, #22c55e); }
+.callStatus.on_hold { color: var(--warn, #f59e0b); }
+.callStatus.ending { color: var(--muted); }
+
+.callTimer {
+  font-family: monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.callButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.callButtonPrimary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 52px;
+  border-radius: 0.6rem;
+  border: none;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.02em;
+}
+
+.callButtonPrimary.dial {
+  background: var(--success, #22c55e);
+  color: #fff;
+}
+
+.callButtonPrimary.dial:hover { background: color-mix(in srgb, var(--success, #22c55e) 85%, #000); }
+
+.callButtonPrimary.hangup {
+  background: var(--error, #ef4444);
+  color: #fff;
+}
+
+.callButtonPrimary.hangup:hover { background: color-mix(in srgb, var(--error, #ef4444) 85%, #000); }
+
+.callButtonRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.callButtonSecondary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 52px;
+  padding: 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.callButtonSecondary:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--fg); }
+.callButtonSecondary.active { background: color-mix(in srgb, var(--warn, #f59e0b) 20%, transparent); border-color: var(--warn, #f59e0b); color: var(--warn, #f59e0b); }
+
+/* ── Notes Panel ──────────────────────────────────────── */
+.notesPanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.notesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.notesTitle {
+  font-weight: 600;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.notesSaved {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--success, #22c55e);
+}
+
+.notesSavedIcon { font-size: 0.85rem; }
+
+.notesBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.notesSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.notesSectionLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.notesTextarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+  transition: border-color 0.15s;
+}
+
+.notesTextarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.notesTextarea::placeholder { color: var(--muted); }
+
+.notesCharCount {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.notesFooter {
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.notesInfo {
+  font-size: 0.75rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Past call notes */
+.pastNotes {
+  border-top: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+}
+
+.pastNotesTitle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+}
+
+.pastNote {
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  margin-bottom: 0.4rem;
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+}
+
+.pastNoteDate {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+.pastNoteText {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+/* ── Disposition Panel ─────────────────────────────────── */
+.dispositionPanel {
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin: 0.85rem 0;
+}
+
+.dispositionTitle {
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dispositionForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fieldLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fieldSelect,
+.fieldInput {
+  min-height: 2.5rem;
+  padding: 0 0.65rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.88rem;
+  width: 100%;
+}
+
+.fieldSelect:focus,
+.fieldInput:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.callbackFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.saveButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.8rem;
+  border-radius: 0.5rem;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  margin-top: 0.25rem;
+}
+
+.saveButton:hover { opacity: 0.85; }
+.saveButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Next Lead Preview ────────────────────────────────── */
+.nextLead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px dashed var(--line);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.nextLead:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+.nextLeadIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.nextLeadInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.nextLeadName {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.nextLeadCompany {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.nextLeadPhone {
+  font-size: 0.78rem;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* ── Bottom Bar ───────────────────────────────────────── */
+.bottomBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(8px);
+  gap: 1rem;
+  flex-wrap: wrap;
+  z-index: 10;
+}
+
+.bottomStats {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.bottomStat {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.bottomStat strong { color: var(--fg); }
+
+.bottomLinks {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quickLink {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  text-decoration: none;
+  color: var(--muted);
+  transition: all 0.15s;
+}
+
+.quickLink:hover { border-color: var(--accent); color: var(--fg); }
+
+/* ── Empty State ──────────────────────────────────────── */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.emptyStateIcon {
+  font-size: 2.5rem;
+  opacity: 0.4;
+}
+
+.emptyStateText {
+  font-size: 0.92rem;
+  max-width: 24rem;
+  line-height: 1.5;
+}
+
+/* ── Notifications ────────────────────────────────────── */
+.notifBell {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background 0.15s;
+  color: var(--muted);
+}
+
+.notifBell:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--fg); }
+
+.notifBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--error, #ef4444);
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg);
+}
+
+/* ── DTMF Keypad ──────────────────────────────────────── */
+.dtmfKeypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.dtmfKey {
+  height: 44px;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.dtmfKey:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.dtmfKey.dtmfSend { background: var(--success, #22c55e); color: #fff; border-color: var(--success, #22c55e); }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .main {
+    grid-template-columns: 1fr;
+  }
+
+  .leftCol {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .rightCol {
+    min-height: 60vh;
+  }
+
+  .callButtonRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .leadFields {
+    grid-template-columns: 1fr;
+  }
+
+  .callbackFields {
+    grid-template-columns: 1fr;
+  }
+
+  .header {
+    padding: 0.6rem 1rem;
+  }
+
+  .statsRow {
+    display: none;
+  }
+
+  .bottomBar {
+    padding: 0.5rem 1rem;
+  }
+
+  .section {
+    padding: 0.85rem 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .callButtonPrimary {
+    height: 56px;
+    font-size: 1.1rem;
+  }
+
+  .phoneStatus span:last-child {
+    display: none;
+  }
+}

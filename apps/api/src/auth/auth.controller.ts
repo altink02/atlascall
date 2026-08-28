@@ -1,0 +1,52 @@
+import { Controller, Post, Get, Body, UseGuards, Req, HttpCode, HttpStatus } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { LoginSchema, RegisterSchema, ChangePasswordSchema } from './dto/auth.dto';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { Request } from 'express';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() body: unknown, @Req() req: Request) {
+    const dto = LoginSchema.parse(body);
+    return { success: true, data: await this.auth.login(dto, req.ip || 'unknown', req.headers['user-agent'] || 'unknown'), error: null };
+  }
+
+  @Post('register')
+  async register(@Body() body: unknown) {
+    const dto = RegisterSchema.parse(body);
+    return { success: true, data: await this.auth.register(dto), error: null };
+  }
+
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  async logout(@CurrentUser('sub') userId: string) {
+    return { success: true, data: await this.auth.logout(userId), error: null };
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(@Body() body: { refreshToken: string }) {
+    return { success: true, data: await this.auth.refreshAccessToken(body.refreshToken), error: null };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async me(@CurrentUser('sub') userId: string) {
+    return { success: true, data: await this.auth.getMe(userId), error: null };
+  }
+
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  async changePassword(
+    @CurrentUser('sub') userId: string,
+    @Body() body: unknown,
+  ) {
+    const dto = ChangePasswordSchema.parse(body);
+    return { success: true, data: await this.auth.changePassword(userId, dto.currentPassword, dto.newPassword), error: null };
+  }
+}

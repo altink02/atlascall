@@ -143,16 +143,37 @@ enum UserRole {
   AGENT
 }
 
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  userEmail  String
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+}
+
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
-  name           String
-  role           UserRole
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  active         Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  email            String    @unique
+  name             String
+  role             UserRole
+  organizationId   String?
+  organization     Organization? @relation(fields: [organizationId], references: [id])
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  passwordHash     String?
+  refreshTokenHash String?
+  lastLoginAt      DateTime?
+  failedLogins     Int       @default(0)
+  lockedUntil      DateTime?
 
   @@index([organizationId, role])
 }
@@ -177,4 +198,272 @@ model CallRecording {
 
   @@index([organizationId, createdAt])
   @@index([callId])
+}
+
+enum LeadStatus {
+  new
+  contacted
+  qualified
+  interested
+  appointment
+  proposal
+  won
+  lost
+  callback
+  no_answer
+  busy
+  do_not_call
+}
+
+enum LeadPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+enum ConsentStatus {
+  unknown
+  granted
+  denied
+  expired
+}
+
+enum CallDirection {
+  inbound
+  outbound
+}
+
+enum CallStatus {
+  initiated
+  ringing
+  answered
+  completed
+  busy
+  no_answer
+  failed
+  voicemail
+}
+
+enum CallbackStatus {
+  scheduled
+  due
+  in_progress
+  completed
+  missed
+  cancelled
+}
+
+enum SaleStage {
+  new
+  contacted
+  qualified
+  interested
+  appointment
+  proposal
+  won
+  lost
+}
+
+enum DialMode {
+  manual
+  preview
+  progressive
+  predictive
+}
+
+enum CampaignState {
+  draft
+  testing
+  ready
+  running
+  paused
+  stopped
+  completed
+  archived
+}
+
+enum SuppressionReason {
+  user_requested
+  legal
+  wrong_number
+  internal_blacklist
+  other
+}
+
+model Lead {
+  id              String         @id @default(cuid())
+  organizationId  String
+  firstName       String
+  lastName        String
+  company         String?
+  jobTitle        String?
+  phone           String
+  phoneNormalized String
+  secondaryPhone  String?
+  email           String?
+  emailNormalized String?
+  country         String         @default("FR")
+  region          String?
+  city            String?
+  address         String?
+  source          String?
+  status          LeadStatus    @default(new)
+  priority        LeadPriority  @default(normal)
+  consentStatus   ConsentStatus @default(unknown)
+  consentSource   String?
+  consentDate     DateTime?
+  consentProof    String?
+  optOut          Boolean       @default(false)
+  optOutDate      DateTime?
+  lastContactAt   DateTime?
+  lastCallAt      DateTime?
+  nextCallbackAt  DateTime?
+  attemptCount    Int           @default(0)
+  tags            String[]       @default([])
+  customFields    Json          @default("{}")
+  notes           String?
+  score           Int?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  calls     Call[]
+  callbacks Callback[]
+  sales     Sale[]
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([organizationId, phoneNormalized])
+  @@index([organizationId, emailNormalized])
+  @@index([organizationId, nextCallbackAt])
+  @@index([organizationId, deletedAt])
+}
+
+model Call {
+  id           String       @id @default(cuid())
+  leadId       String
+  lead         Lead         @relation(fields: [leadId], references: [id])
+  agentId      String?
+  campaignId   String?
+  direction    CallDirection @default(outbound)
+  fromNumber  String?
+  toNumber    String?
+  status       CallStatus   @default(initiated)
+  disposition  String?
+  durationSec  Int          @default(0)
+  recordingUrl String?
+  notes        String?
+  scriptVersion String?
+  startedAt    DateTime    @default(now())
+  answeredAt   DateTime?
+  endedAt      DateTime?
+  organizationId String?
+
+  @@index([leadId])
+  @@index([agentId])
+  @@index([campaignId])
+  @@index([organizationId, startedAt])
+}
+
+model Callback {
+  id          String         @id @default(cuid())
+  leadId      String
+  lead        Lead           @relation(fields: [leadId], references: [id])
+  agentId     String?
+  scheduledAt DateTime
+  timezone    String         @default("Europe/Paris")
+  reason      String?
+  notes       String?
+  status      CallbackStatus @default(scheduled)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([leadId])
+  @@index([agentId, status])
+  @@index([scheduledAt])
+}
+
+model Sale {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id])
+  agentId         String?
+  productId       String?
+  amount          Int
+  currency        String    @default("EUR")
+  commissionCents Int       @default(0)
+  stage           SaleStage @default(new)
+  probability     Int       @default(0)
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  organizationId String
+  sku            String
+  name           String
+  description    String?
+  priceCents     Int
+  currency       String   @default("EUR")
+  commissionPct  Int      @default(0)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, sku])
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  organizationId   String
+  name             String
+  description      String?
+  scriptId         String?
+  dialMode         DialMode       @default(preview)
+  state            CampaignState @default(draft)
+  phoneNumberId    String?
+  maxAttempts      Int            @default(3)
+  retryDelayMin    Int            @default(30)
+  concurrency      Int            @default(1)
+  callingHoursStart String        @default("09:00")
+  callingHoursEnd   String        @default("18:00")
+  workingDays      String[]       @default(["mon","tue","wed","thu","fri"])
+  startDate        DateTime?
+  endDate          DateTime?
+  leadCount        Int            @default(0)
+  connectedCount   Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([organizationId, state])
+}
+
+model Script {
+  id             String   @id @default(cuid())
+  organizationId String?
+  name           String
+  version        String   @default("1.0")
+  sections       Json     @default("[]")
+  published      Boolean  @default(false)
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model SuppressionEntry {
+  id              String             @id @default(cuid())
+  organizationId  String
+  phone           String
+  phoneNormalized String
+  reason          SuppressionReason @default(other)
+  permanent       Boolean           @default(false)
+  expiresAt       DateTime?
+  source          String?
+  createdBy       String?
+  createdAt       DateTime          @default(now())
+
+  @@unique([organizationId, phoneNormalized])
+  @@index([organizationId, permanent, expiresAt])
 }

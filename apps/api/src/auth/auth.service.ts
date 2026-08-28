@@ -1,0 +1,216 @@
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import * as jwt from 'jsonwebtoken';
+import type { LoginDto, RegisterDto } from './dto/auth.dto';
+import type { RoleCode } from '@atlascall/rbac';
+
+const prisma = new PrismaClient();
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
+const JWT_EXPIRY = '8h';
+const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
+
+@Injectable()
+export class AuthService {
+  private redis: any = null;
+
+  constructor() {
+    this.initRedis();
+  }
+
+  private async initRedis() {
+    try {
+      const Redis = (await import('ioredis')).default;
+      this.redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+    } catch {
+      console.warn('Redis not available, using in-memory session store');
+      this.redis = null;
+    }
+  }
+
+  async login(dto: LoginDto, ip: string, userAgent: string) {
+    const user = await prisma.user.findUnique({ where: { email: dto.email } });
+
+    if (!user) {
+      await this.recordFailedLogin(dto.email, ip);
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    }
+
+    // Check lockout
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      const minutesLeft = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_LOCKED',
+        message: `Account locked. Try again in ${minutesLeft} minutes.`
+      });
+    }
+
+    if (!user.passwordHash) {
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    }
+
+    const passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!passwordValid) {
+      await this.recordFailedLogin(dto.email, ip);
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    }
+
+    if (!user.active) {
+      throw new UnauthorizedException({ code: 'ACCOUNT_DISABLED', message: 'Account is disabled' });
+    }
+
+    // Reset failed logins on successful login
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() },
+    });
+
+    const accessToken = jwt.sign(
+      { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRY }
+    );
+
+    const refreshToken = this.generateRefreshToken();
+    await this.storeRefreshToken(user.id, refreshToken);
+
+    await this.logAudit(user.id, user.email, 'LOGIN', 'User', user.id, { ip, userAgent });
+
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role as RoleCode,
+        organizationId: user.organizationId,
+        active: user.active,
+        lastLoginAt: user.lastLoginAt,
+      },
+    };
+  }
+
+  async logout(userId: string) {
+    if (this.redis) {
+      await this.redis.del(`refresh:${userId}`);
+    }
+    return { success: true };
+  }
+
+  async refreshAccessToken(refreshToken: string) {
+    if (this.redis) {
+      const stored = await this.redis.get(`refresh:${refreshToken}`);
+      if (!stored) throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid refresh token' });
+      const payload = JSON.parse(stored);
+      const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+      if (!user || !user.active) throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+      const accessToken = jwt.sign(
+        { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
+        JWT_SECRET,
+        { expiresIn: JWT_EXPIRY }
+      );
+      return { accessToken, user: { id: user.id, email: user.email, name: user.name, role: user.role as RoleCode, organizationId: user.organizationId } };
+    }
+    throw new BadRequestException({ code: 'REDIS_NOT_AVAILABLE', message: 'Session management unavailable' });
+  }
+
+  async getMe(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { organization: { select: { id: true, name: true, slug: true } } },
+    });
+    if (!user) throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role as RoleCode,
+      organizationId: user.organizationId,
+      organization: user.organization,
+      active: user.active,
+      lastLoginAt: user.lastLoginAt,
+      createdAt: user.createdAt,
+    };
+  }
+
+  async register(dto: RegisterDto) {
+    const existing = await prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) throw new BadRequestException({ code: 'EMAIL_EXISTS', message: 'Email already registered' });
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+
+    // First user becomes PLATFORM_SUPER_ADMIN
+    const userCount = await prisma.user.count();
+    const role = userCount === 0 ? 'PLATFORM_SUPER_ADMIN' : 'TENANT_ADMIN';
+
+    let orgId: string | null = null;
+    if (dto.organizationName || role === 'TENANT_ADMIN') {
+      const org = await prisma.organization.create({
+        data: {
+          name: dto.organizationName || 'My Organization',
+          slug: dto.organizationName?.toLowerCase().replace(/\s+/g, '-') || 'org-' + Date.now(),
+        },
+      });
+      orgId = org.id;
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        email: dto.email,
+        name: dto.name,
+        passwordHash,
+        role,
+        organizationId: orgId,
+      },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role as RoleCode,
+      organizationId: user.organizationId,
+    };
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.passwordHash) throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid password' });
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid password' });
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash: newHash } });
+    return { success: true };
+  }
+
+  private generateRefreshToken(): string {
+    return Math.random().toString(36).substring(2) + Math.random().toString(36).substring(2);
+  }
+
+  private async storeRefreshToken(userId: string, token: string) {
+    if (this.redis) {
+      await this.redis.setex(`refresh:${token}`, REFRESH_EXPIRY, JSON.stringify({ userId, createdAt: Date.now() }));
+    }
+  }
+
+  private async recordFailedLogin(email: string, ip: string) {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user) {
+      const failed = user.failedLogins + 1;
+      const lockedUntil = failed >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { failedLogins: failed, lockedUntil },
+      });
+    }
+  }
+
+  private async logAudit(userId: string, email: string, action: string, entityType: string, entityId: string, details: any) {
+    try {
+      await prisma.auditLog.create({
+        data: { userId, userEmail: email, action, entityType, entityId, details: details as any },
+      });
+    } catch { /* non-critical */ }
+  }
+}

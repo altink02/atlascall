@@ -1,0 +1,55 @@
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { LeadsService } from './leads.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+
+@Controller('leads')
+@UseGuards(JwtAuthGuard)
+export class LeadsController {
+  constructor(private readonly leads: LeadsService) {}
+
+  @Get()
+  async list(@CurrentUser() user: any, @Query() query: unknown) {
+    return { success: true, data: await this.leads.list(user.sub, user.orgId, user.role, query), error: null };
+  }
+
+  @Get(':id')
+  async get(@Param('id') id: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.leads.get(id, user.sub, user.orgId, user.role), error: null };
+  }
+
+  @Get(':id/history')
+  async history(@Param('id') id: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.leads.getHistory(id, user.sub, user.orgId, user.role), error: null };
+  }
+
+  @Post()
+  async create(@CurrentUser() user: any, @Body() body: unknown) {
+    return { success: true, data: await this.leads.create(user.sub, user.orgId, user.role, body), error: null };
+  }
+
+  @Put(':id')
+  async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
+    return { success: true, data: await this.leads.update(id, user.sub, user.orgId, user.role, body), error: null };
+  }
+
+  @Delete(':id')
+  async delete(@Param('id') id: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.leads.delete(id, user.sub, user.orgId, user.role), error: null };
+  }
+
+  @Post(':id/notes')
+  async addNote(@Param('id') id: string, @CurrentUser() user: any, @Body() body: { note: string }) {
+    return { success: true, data: await this.leads.addNote(id, user.sub, user.orgId, user.role, body.note), error: null };
+  }
+
+  @Post('import')
+  async importCsv(@CurrentUser() user: any, @Body() body: { csvContent: string; columnMapping: Record<string, string> }) {
+    return { success: true, data: await this.leads.importCsv(user.sub, user.orgId, body.csvContent, body.columnMapping), error: null };
+  }
+
+  @Get('import/:jobId')
+  async importStatus(@Param('jobId') jobId: string) {
+    return { success: true, data: await this.leads.getImportStatus(jobId), error: null };
+  }
+}
