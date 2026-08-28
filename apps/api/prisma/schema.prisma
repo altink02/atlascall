@@ -59,6 +59,7 @@ model Organization {
   usageLedger  UsageLedgerEntry[]
   users        User[]
   recordings   CallRecording[]
+  leads        Lead[]
 }
 
 model Plan {
