@@ -7,9 +7,12 @@ import {
   NestFastifyApplication,
 } from "@nestjs/platform-fastify";
 import { AppModule } from "./app.module.js";
+import { bootstrapMigrate } from "./bootstrap-migrate.js";
 import { bootstrapSeed } from "./bootstrap-seed.js";
 
 async function bootstrap(): Promise<void> {
+  await bootstrapMigrate();
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({ logger: true, trustProxy: true }),
