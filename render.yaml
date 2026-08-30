@@ -1,0 +1,52 @@
+# Render Blueprint for AtlasCall Infrastructure
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: postgres
+    name: atlascall-db
+    plan: free
+    databaseName: atlascall
+    ipAllowList: []
+
+  - type: web
+    name: atlascall-api
+    runtime: node
+    buildCommand: pnpm install && pnpm --filter @atlascall/api run build
+    startCommand: pnpm --filter @atlascall/api run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: atlascall-db
+          property: connectionString
+      - key: APP_NAME
+        value: AtlasCall
+      - key: API_URL
+        value: https://atlascall-api.onrender.com
+      - key: APP_URL
+        fromService:
+          type: web
+          name: atlascall-web
+          envVarKey: APP_URL
+      - key: REDIS_URL
+        value: redis://localhost:6379
+      - key: SESSION_SECRET
+        generateValue: true
+
+  - type: web
+    name: atlascall-web
+    runtime: node
+    buildCommand: pnpm install && pnpm --filter @atlascall/web run build
+    startCommand: pnpm --filter @atlascall/web run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: atlascall-api
+          envVarKey: API_URL
+      - key: APP_URL
+        value: https://atlascall-web.vercel.app
