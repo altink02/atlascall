@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.build.json",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",

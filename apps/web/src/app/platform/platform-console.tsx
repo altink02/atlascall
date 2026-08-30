@@ -109,7 +109,8 @@ export function PlatformConsole({ dict }: Props) {
       </section>
 
       <h2 className={styles.sectionTitle}>{dict.platform.tenantsTitle}</h2>
-      <table className={styles.table}>
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
         <thead>
           <tr>
             <th>{dict.platform.colOrg}</th>
@@ -134,6 +135,7 @@ export function PlatformConsole({ dict }: Props) {
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

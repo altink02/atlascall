@@ -1,12 +1,12 @@
 import "server-only";
-import { getDemoRole } from "@/auth/get-role";
+import { getAuthContext } from "@/auth/get-auth-context";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 
 export async function getAppContext() {
   const locale = await getLocale();
-  const [dict, role] = await Promise.all([
+  const [dict, auth] = await Promise.all([
     getDictionary(locale),
-    getDemoRole(),
+    getAuthContext(),
   ]);
-  return { locale, dict, role };
+  return { locale, dict, ...auth };
 }

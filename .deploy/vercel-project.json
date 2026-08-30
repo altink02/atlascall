@@ -1,0 +1,8 @@
+{
+  "name": "atlascall-web",
+  "framework": "nextjs",
+  "gitRepository": {
+    "type": "github",
+    "repo": "tinikneyy/atlascall"
+  }
+}

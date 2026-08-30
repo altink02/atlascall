@@ -59,8 +59,8 @@ export function ReportsClient() {
 
           {/* Scheduled Reports */}
           <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>{rp.scheduledReports}</h2>
-          <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <div className={shared.tableScroll}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "36rem" }}>
               <thead>
                 <tr>
                   {["Report", "Frequency", "Recipients", "Last Sent", "Next Due", "Status", "Actions"].map((h) => (
@@ -85,8 +85,8 @@ export function ReportsClient() {
                     </td>
                     <td style={{ padding: "0.7rem 0.85rem" }}>
                       <div style={{ display: "flex", gap: "0.3rem" }}>
-                        <button style={{ width: 28, height: 28, borderRadius: "0.35rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.8rem" }} type="button">✏️</button>
-                        <button style={{ width: 28, height: 28, borderRadius: "0.35rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.8rem" }} type="button">🗑</button>
+                        <button className={shared.btnIcon} type="button" aria-label="Edit">✏️</button>
+                        <button className={shared.btnIcon} type="button" aria-label="Delete">🗑</button>
                       </div>
                     </td>
                   </tr>
@@ -100,37 +100,33 @@ export function ReportsClient() {
       {/* Agent Performance Report */}
       {activeReport === "agent_perf" && (
         <>
-          <button
-            onClick={() => setActiveReport(null)}
-            style={{ marginBottom: "1rem", padding: "0.4rem 0.75rem", borderRadius: "0.4rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", font: "inherit", fontSize: "0.85rem" }}
-            type="button"
-          >
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
             ← Back to Reports
           </button>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
             <h2 style={{ margin: 0 }}>👤 Agent Performance Report</h2>
             <div style={{ display: "flex", gap: "0.5rem" }}>
-              <button style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.4rem 0.85rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", font: "inherit", fontSize: "0.85rem", fontWeight: 600 }} type="button">📥 Export CSV</button>
-              <button style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.4rem 0.85rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", font: "inherit", fontSize: "0.85rem", fontWeight: 600 }} type="button">📄 Export PDF</button>
+              <button className={shared.btnSecondary} type="button">📥 Export CSV</button>
+              <button className={shared.btnSecondary} type="button">📄 Export PDF</button>
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.75rem", marginBottom: "1.5rem" }}>
+          <div className={shared.statsRow} style={{ marginBottom: "1.5rem" }}>
             {[
               { label: "Total Calls", value: "114" },
               { label: "Total Connected", value: "31" },
               { label: "Avg Conversion", value: "27.2%" },
               { label: "Total Talk Time", value: "355 min" },
             ].map(({ label, value }) => (
-              <div key={label} style={{ padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)", textAlign: "center" }}>
-                <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{value}</div>
-                <div style={{ fontSize: "0.72rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginTop: "0.2rem" }}>{label}</div>
+              <div key={label} className={shared.statCard}>
+                <span className={shared.statValue}>{value}</span>
+                <span className={shared.statLabel}>{label}</span>
               </div>
             ))}
           </div>
 
-          <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden", overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 600 }}>
+          <div className={shared.tableScroll}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "36rem" }}>
               <thead>
                 <tr>
                   {["Agent", "Calls Made", "Connected", "Conv. Rate", "Talk Time", "Avg Talk/Call", "Actions"].map((h) => (
@@ -155,7 +151,7 @@ export function ReportsClient() {
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.talkMin} min</td>
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.avgTalk}</td>
                     <td style={{ padding: "0.7rem 0.85rem" }}>
-                      <button style={{ padding: "0.3rem 0.6rem", borderRadius: "0.35rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.78rem" }} type="button">View Details</button>
+                      <button className={`${shared.btnSmall} ${shared.btnSecondary}`} type="button">View Details</button>
                     </td>
                   </tr>
                 ))}
@@ -172,8 +168,8 @@ export function ReportsClient() {
             ← Back to Reports
           </button>
           <h2 style={{ margin: "0 0 1.25rem" }}>📞 Campaign Performance Report</h2>
-          <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden", overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
+          <div className={shared.tableScroll}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "42rem" }}>
               <thead>
                 <tr>
                   {["Campaign", "State", "Leads", "Calls", "Connected", "Conv%", "Cost/Lead", "Revenue"].map((h) => (

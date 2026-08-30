@@ -2,6 +2,7 @@ import Link from "next/link";
 import styles from "../page.module.css";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
+import { SignupForm } from "./signup-form";
 
 type Props = {
   searchParams?: Promise<{ plan?: string }>;
@@ -15,37 +16,25 @@ export default async function SignupPage({ searchParams }: Props) {
 
   return (
     <main className={styles.hero}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          gap: "1rem",
-          alignItems: "center",
-        }}
-      >
+      <div className={styles.topBar}>
         <Link href="/" className={styles.fine}>
           ← {dict.brand}
         </Link>
         <LanguageSwitcher locale={locale} label={dict.language} />
       </div>
-      <h1
-        className={styles.brand}
-        style={{ fontSize: "clamp(2.2rem, 6vw, 3.4rem)" }}
-      >
-        {dict.signup.title}
-      </h1>
-      <p className={styles.tagline}>
-        {t(dict, "signup.selectedPlan", { plan })} {dict.signup.body}
-      </p>
-      <div className={styles.ctaRow}>
-        <Link href="/app" className={styles.primary}>
-          {dict.signup.enterDemo}
-        </Link>
-        <Link href="/#pricing" className={styles.secondary}>
-          {dict.signup.changePlan}
-        </Link>
-      </div>
-      <p className={styles.fine}>{dict.signup.noCharge}</p>
+      <SignupForm
+        title={dict.signup.title}
+        selectedPlan={`${t(dict, "signup.selectedPlan", { plan })} ${dict.signup.body}`}
+        nameLabel={dict.usersPage.colName}
+        orgLabel={dict.signup.orgName}
+        emailLabel={dict.login.email}
+        passwordLabel={dict.signup.password}
+        submitLabel={dict.signup.createAccount}
+        demoLabel={dict.signup.enterDemo}
+        loginPrompt={dict.login.noAccount}
+        loginLink={dict.login.submit}
+        noCharge={dict.signup.noCharge}
+      />
     </main>
   );
 }

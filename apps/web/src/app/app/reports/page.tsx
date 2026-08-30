@@ -5,7 +5,7 @@ import { ReportsClient } from "./reports-client";
 export default async function ReportsPage() {
   const { locale, dict, role } = await getAppContext();
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/reports">
+    <AppShell active="/app/reports">
       <ReportsClient />
     </AppShell>
   );

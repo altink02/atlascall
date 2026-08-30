@@ -50,50 +50,24 @@
 
 .searchBox input::placeholder { color: var(--muted); }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 2.5rem;
-  padding: 0 0.85rem;
-  border-radius: 0.5rem;
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-
 .btnPrimary {
-  background: var(--accent);
-  color: #fff;
-  border: none;
+  composes: btnPrimary from "../../../components/buttons.module.css";
 }
-
-.btnPrimary:hover { opacity: 0.85; }
 
 .btnSecondary {
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--fg);
+  composes: btnSecondary from "../../../components/buttons.module.css";
 }
-
-.btnSecondary:hover { border-color: var(--accent); color: var(--accent); }
 
 .btnDanger {
-  background: var(--error, #ef4444);
-  color: #fff;
-  border: none;
+  composes: btnDanger from "../../../components/buttons.module.css";
 }
 
-.btnDanger:hover { opacity: 0.85; }
+.btnGhost {
+  composes: btnGhost from "../../../components/buttons.module.css";
+}
 
 .btnSmall {
-  height: 2rem;
-  font-size: 0.8rem;
-  padding: 0 0.65rem;
+  composes: btnSmall from "../../../components/buttons.module.css";
 }
 
 /* Stats row */
@@ -702,4 +676,38 @@
   .columnMap { grid-template-columns: 1fr; }
   .columnMapArrow { display: none; }
   .columnMapLabel { text-align: left; }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbarLeft,
+  .toolbarRight {
+    width: 100%;
+  }
+
+  .searchBox {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .toolbarRight {
+    flex-wrap: wrap;
+  }
+
+  .toolbarRight .btnPrimary,
+  .toolbarRight .btnSecondary {
+    flex: 1 1 calc(50% - 0.25rem);
+  }
+
+  .bulkBar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .tableWrapper {
+    border-radius: var(--radius-md);
+    -webkit-overflow-scrolling: touch;
+  }
 }

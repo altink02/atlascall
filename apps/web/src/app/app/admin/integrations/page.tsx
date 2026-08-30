@@ -11,12 +11,7 @@ export default async function IntegrationsAdminPage() {
   }
 
   return (
-    <AppShell
-      dict={dict}
-      locale={locale}
-      role={role}
-      active="/app/admin/integrations"
-    >
+    <AppShell active="/app/admin/integrations">
       <IntegrationsClient dict={dict} />
     </AppShell>
   );

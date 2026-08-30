@@ -1,0 +1,40 @@
+import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { UsersService } from './users.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { CreateUserSchema, UpdateUserSchema } from './dto/users.dto.js';
+
+@Controller('users')
+@UseGuards(JwtAuthGuard)
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get()
+  async list(@CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.users.list(user.role, user.orgId ?? null),
+      error: null,
+    };
+  }
+
+  @Post()
+  async create(@CurrentUser() user: any, @Body() body: unknown) {
+    const dto = CreateUserSchema.parse(body);
+    return {
+      success: true,
+      data: await this.users.create(user.role, user.orgId ?? null, dto),
+      error: null,
+    };
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
+    const dto = UpdateUserSchema.parse(body);
+    return {
+      success: true,
+      data: await this.users.update(user.role, user.orgId ?? null, id, dto),
+      error: null,
+    };
+  }
+}

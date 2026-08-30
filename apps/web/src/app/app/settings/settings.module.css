@@ -42,3 +42,13 @@
   color: var(--accent);
   margin-top: 0.35rem;
 }
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    min-height: 2.75rem;
+  }
+}

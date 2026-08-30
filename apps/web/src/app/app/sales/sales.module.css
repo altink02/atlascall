@@ -287,11 +287,29 @@
     align-items: stretch;
   }
 
+  .headerActions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .headerActions .btn,
+  .headerActions .btnPrimary {
+    width: 100%;
+    justify-content: center;
+  }
+
   .summaryGrid {
     grid-template-columns: repeat(2, 1fr);
   }
 
   .board {
-    grid-template-columns: repeat(4, minmax(130px, 1fr));
+    grid-template-columns: repeat(2, minmax(140px, 1fr));
+  }
+}
+
+@media (max-width: 400px) {
+  .board {
+    grid-template-columns: 1fr;
+    overflow-x: visible;
   }
 }

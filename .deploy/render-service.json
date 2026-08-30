@@ -1,0 +1,29 @@
+{
+  "type": "web_service",
+  "name": "atlascall-api",
+  "ownerId": "tea-da48dnjncjis73b9a56g",
+  "repo": "https://github.com/tinikneyy/atlascall",
+  "branch": "main",
+  "autoDeploy": "yes",
+  "serviceDetails": {
+    "runtime": "node",
+    "plan": "free",
+    "region": "oregon",
+    "envSpecificDetails": {
+      "buildCommand": "pnpm install && pnpm -r --filter './packages/*' run build && pnpm --filter @atlascall/api run build",
+      "startCommand": "pnpm --filter @atlascall/api run start"
+    },
+    "healthCheckPath": "/health"
+  },
+  "envVars": [
+    { "key": "NODE_ENV", "value": "production" },
+    { "key": "NODE_VERSION", "value": "24" },
+    { "key": "APP_NAME", "value": "AtlasCall" },
+    { "key": "APP_URL", "value": "https://atlascall-web.vercel.app" },
+    { "key": "TELEPHONY_PROVIDER", "value": "mock" },
+    { "key": "FEATURE_WEBRTC", "value": "false" },
+    { "key": "FEATURE_PREDICTIVE", "value": "false" },
+    { "key": "FEATURE_AI", "value": "false" },
+    { "key": "COMPLIANCE_FAIL_CLOSED", "value": "true" }
+  ]
+}

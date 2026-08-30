@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ROLE_COOKIE } from "@/auth/role-config";
+import {
+  ACCESS_TOKEN_COOKIE,
+  AUTH_MODE_COOKIE,
+} from "@/auth/session-config";
 import { can, type RoleCode } from "@atlascall/rbac";
 
 const API_BASE = process.env.API_URL ?? "http://localhost:4000";
 
 function allowedForRole(path: string, role: RoleCode): boolean {
+  if (path.startsWith("users")) {
+    return can(role, "tenant.users.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
   if (path.startsWith("admin/integrations")) {
     return can(role, "platform.integrations.manage");
   }
@@ -27,7 +34,23 @@ function allowedForRole(path: string, role: RoleCode): boolean {
 
 async function proxy(request: NextRequest, path: string) {
   const jar = await cookies();
-  const role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
+  const mode = jar.get(AUTH_MODE_COOKIE)?.value;
+  const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+
+  let role: RoleCode;
+  if (mode === "real" && token) {
+    const meRes = await fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!meRes.ok) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const meJson = await meRes.json();
+    role = meJson.data.role as RoleCode;
+  } else {
+    role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
+  }
 
   if (!allowedForRole(path, role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -37,6 +60,9 @@ async function proxy(request: NextRequest, path: string) {
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  if (mode === "real" && token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
   const init: RequestInit = {
     method: request.method,
@@ -74,6 +100,10 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
 }
 
 export async function POST(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx);
+}
+
+export async function PATCH(request: NextRequest, ctx: Ctx) {
   return handle(request, ctx);
 }
 

@@ -17,7 +17,7 @@ export default async function BillingPage() {
   });
 
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/billing">
+    <AppShell active="/app/billing">
       <div className={shared.page}>
         <header className={shared.hero}>
           <div>

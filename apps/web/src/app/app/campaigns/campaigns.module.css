@@ -754,4 +754,21 @@
   .statsRow {
     grid-template-columns: 1fr 1fr;
   }
+
+  .modalFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modalFooter .btnPrimary,
+  .modalFooter .btnSecondary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .timeRow,
+  .retryRow {
+    grid-template-columns: 1fr;
+  }
 }

@@ -12,7 +12,7 @@ type Props = {
 export async function DemoPage({ active, title, lead, children }: Props) {
   const { locale, dict, role } = await getAppContext();
   return (
-    <AppShell dict={dict} locale={locale} role={role} active={active}>
+    <AppShell active={active}>
       <h1>{title}</h1>
       <p className={styles.lead}>{lead}</p>
       {children}

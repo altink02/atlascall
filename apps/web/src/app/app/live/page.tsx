@@ -5,7 +5,7 @@ import { LiveClient } from "./live-client";
 export default async function LivePage() {
   const { locale, dict, role } = await getAppContext();
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/live">
+    <AppShell active="/app/live">
       <LiveClient />
     </AppShell>
   );

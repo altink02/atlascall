@@ -11,7 +11,7 @@ export default async function RecordingsPage() {
   }
 
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/recordings">
+    <AppShell active="/app/recordings">
       <RecordingsClient locale={locale} />
     </AppShell>
   );

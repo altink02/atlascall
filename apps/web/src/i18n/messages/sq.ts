@@ -145,11 +145,24 @@ const sq: Dictionary = {
   signup: {
     title: "Krijo hapësirën tënde",
     selectedPlan: "Plan i zgjedhur: {plan}.",
-    body: "Ose hyr drejt e në demon interaktive të plotë.",
+    body: "Krijo llogari reale ose hyr në demon interaktive.",
     enterDemo: "Hyr në demon e plotë",
     changePlan: "Ndrysho planin",
     noCharge:
       "Asnjë kartë derisa Stripe. Thirrjet demo nuk prekin asnjë operator.",
+    createAccount: "Krijo llogarinë",
+    orgName: "Emri i organizatës",
+    password: "Fjalëkalimi (min. 8 karaktere)",
+  },
+  login: {
+    title: "Hyr",
+    subtitle: "Përdor email-in dhe fjalëkalimin e AtlasCall.",
+    email: "Email",
+    password: "Fjalëkalimi",
+    submit: "Hyr",
+    noAccount: "Nuk ke llogari?",
+    createAccount: "Krijo një",
+    sessionExpired: "Sesioni skadoi. Hyr përsëri.",
   },
   health: {
     title: "Statusi i sistemit",

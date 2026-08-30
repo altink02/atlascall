@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DEFAULT_PLANS } from "@atlascall/billing";
+import { MarketingNav } from "@/components/marketing-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { formatMoney, formatNumber, getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 import styles from "./page.module.css";
@@ -74,26 +75,17 @@ export default async function HomePage() {
   return (
     <div className={styles.page}>
       {/* ─── Navigation ─── */}
-      <header className={styles.nav}>
-        <div className={styles.navInner}>
-          <Link href="/" className={styles.logo}>
-            <span className={styles.logoIcon}>📞</span>
-            <span>{dict.brand}</span>
-          </Link>
-          <nav className={styles.navLinks} aria-label={dict.nav.primary}>
-            <a href="#features">{dict.nav.features}</a>
-            <a href="#demo">{dict.nav.application}</a>
-            <a href="#pricing">{dict.nav.pricing}</a>
-            <Link href="/health">{dict.nav.status}</Link>
-          </nav>
-          <div className={styles.navActions}>
-            <LanguageSwitcher locale={locale} label={dict.language} />
-            <Link href="/app" className={styles.btnNav}>
-              {dict.nav.openApp}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <MarketingNav
+        brand={dict.brand}
+        locale={locale}
+        languageLabel={dict.language}
+        features={dict.nav.features}
+        application={dict.nav.application}
+        pricing={dict.nav.pricing}
+        status={dict.nav.status}
+        openApp={dict.common.tryDemo}
+        login={dict.login.submit}
+      />
 
       {/* ─── Hero ─── */}
       <section className={styles.hero}>
@@ -110,13 +102,13 @@ export default async function HomePage() {
           {dict.home.tagline}
         </p>
         <div className={styles.heroCtas}>
-          <Link href="/app" className={styles.btnPrimary}>
+          <Link href="/api/demo/enter" className={styles.btnPrimary}>
             <span>🚀</span>
             {dict.common.tryDemo}
           </Link>
-          <a href="#features" className={styles.btnGhost}>
-            {dict.nav.features}
-          </a>
+          <Link href="/signup" className={styles.btnGhost}>
+            {dict.signup.createAccount}
+          </Link>
         </div>
         <p className={styles.heroFine}>{dict.home.fineprint}</p>
 

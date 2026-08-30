@@ -137,6 +137,19 @@ export type Dictionary = {
     enterDemo: string;
     changePlan: string;
     noCharge: string;
+    createAccount: string;
+    orgName: string;
+    password: string;
+  };
+  login: {
+    title: string;
+    subtitle: string;
+    email: string;
+    password: string;
+    submit: string;
+    noAccount: string;
+    createAccount: string;
+    sessionExpired: string;
   };
   health: {
     title: string;

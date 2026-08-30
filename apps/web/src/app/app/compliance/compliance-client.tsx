@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import styles from "../leads/leads.module.css";
+import cStyles from "./compliance.module.css";
 import { useDictionary } from "@/i18n/client-dict";
 
 export function ComplianceClient() {
@@ -39,31 +40,27 @@ export function ComplianceClient() {
 
   return (
     <div className={styles.container}>
-      <div style={{ marginBottom: "1.5rem" }}>
-        <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageCompliance}</h1>
-        <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-          {demo.pageComplianceLead}
-        </p>
+      <div className={cStyles.pageHead}>
+        <h1>{demo.pageCompliance}</h1>
+        <p>{demo.pageComplianceLead}</p>
       </div>
 
-      {/* Compliance Score */}
-      <div style={{ display: "flex", gap: "1rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>
+      <div className={cStyles.statsRow}>
         {[
           { label: "DNC Entries", value: dncList.length.toString(), icon: "🚫", ok: true },
           { label: "Consent Coverage", value: "94%", icon: "✓", ok: true },
           { label: "Compliance Blocks", value: "12", icon: "🛑", ok: false },
           { label: "Last Import", value: "2026-08-25", icon: "📥", ok: true },
         ].map(({ label, value, icon, ok }) => (
-          <div key={label} style={{ flex: 1, minWidth: 100, padding: "0.75rem 1rem", borderRadius: "0.6rem", border: `1px solid ${ok ? "var(--line)" : "#f59e0b"}`, background: "var(--panel)", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-            <span style={{ fontSize: "1.3rem" }}>{icon}</span>
-            <span style={{ fontSize: "1.1rem", fontWeight: 700 }}>{value}</span>
-            <span style={{ fontSize: "0.72rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</span>
+          <div key={label} className={`${cStyles.statCard} ${!ok ? cStyles.statCardWarn : ""}`}>
+            <span className={cStyles.statIcon}>{icon}</span>
+            <span className={cStyles.statValue}>{value}</span>
+            <span className={cStyles.statLabel}>{label}</span>
           </div>
         ))}
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
+      <div className={cStyles.tabRow}>
         {([
           { key: "suppression" as const, label: "🚫 Suppression List (DNC)" },
           { key: "consent" as const, label: "✓ Consent Tracking" },
@@ -72,18 +69,7 @@ export function ComplianceClient() {
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            style={{
-              padding: "0.5rem 1rem",
-              borderRadius: "0.5rem",
-              border: `1px solid ${activeTab === key ? "var(--accent)" : "var(--line)"}`,
-              background: activeTab === key ? "var(--accent)" : "transparent",
-              color: activeTab === key ? "#fff" : "var(--fg)",
-              font: "inherit",
-              fontSize: "0.88rem",
-              fontWeight: 600,
-              cursor: "pointer",
-              transition: "all 0.15s",
-            }}
+            className={`${cStyles.tabBtn} ${activeTab === key ? cStyles.tabBtnActive : ""}`}
             type="button"
           >
             {label}
@@ -136,23 +122,23 @@ export function ComplianceClient() {
 
           {suppressionTab === "list" && (
             <>
-              <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", flex: 1, minWidth: 200 }}>
-                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--muted)" }}>Add Phone Number</label>
+              <div className={cStyles.addForm}>
+                <div className={cStyles.formField}>
+                  <label className={cStyles.formLabel}>Add Phone Number</label>
                   <input
                     type="tel"
+                    className={cStyles.formInput}
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="+33612345678"
-                    style={{ height: "2.5rem", padding: "0 0.7rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "color-mix(in srgb, var(--bg) 60%, transparent)", color: "var(--fg)", font: "inherit", fontSize: "0.88rem" }}
                   />
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", minWidth: 160 }}>
-                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--muted)" }}>Reason</label>
+                <div className={cStyles.formField}>
+                  <label className={cStyles.formLabel}>Reason</label>
                   <select
+                    className={cStyles.formSelect}
                     value={suppressionReason}
                     onChange={(e) => setSuppressionReason(e.target.value)}
-                    style={{ height: "2.5rem", padding: "0 0.5rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "var(--panel)", color: "var(--fg)", font: "inherit", fontSize: "0.88rem" }}
                   >
                     <option value="user_requested">User Requested</option>
                     <option value="legal">Legal / Court Order</option>
@@ -161,11 +147,7 @@ export function ComplianceClient() {
                     <option value="other">Other</option>
                   </select>
                 </div>
-                <button
-                  onClick={handleAddDnc}
-                  style={{ height: "2.5rem", padding: "0 1rem", borderRadius: "0.45rem", border: "none", background: "var(--accent)", color: "#fff", font: "inherit", fontWeight: 600, cursor: "pointer" }}
-                  type="button"
-                >
+                <button onClick={handleAddDnc} className={cStyles.addBtn} type="button">
                   + Add to DNC
                 </button>
               </div>
@@ -224,25 +206,25 @@ export function ComplianceClient() {
       {/* Consent Tracking Tab */}
       {activeTab === "consent" && (
         <>
-          <div style={{ display: "flex", gap: "1rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>
+          <div className={cStyles.statsRow}>
             {[
               { label: "Leads with Consent", value: "142", pct: "94%", barColor: "#22c55e" },
               { label: "Consent Pending", value: "8", pct: "5%", barColor: "#f59e0b" },
               { label: "Consent Denied/Expired", value: "2", pct: "1%", barColor: "#ef4444" },
               { label: "Total Leads", value: "152", pct: "100%", barColor: "var(--muted)" },
             ].map(({ label, value, pct, barColor }) => (
-              <div key={label} style={{ flex: 1, minWidth: 100, padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                <span style={{ fontSize: "1.2rem", fontWeight: 700, color: barColor }}>{value}</span>
-                <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>{label}</span>
-                <div style={{ height: 3, borderRadius: 999, background: "var(--line)", marginTop: "0.25rem" }}>
-                  <div style={{ height: "100%", borderRadius: 999, background: barColor, width: pct }} />
+              <div key={label} className={cStyles.consentCard}>
+                <span className={cStyles.consentValue} style={{ color: barColor }}>{value}</span>
+                <span className={cStyles.statLabel}>{label}</span>
+                <div className={cStyles.consentBar}>
+                  <div className={cStyles.consentBarFill} style={{ background: barColor, width: pct }} />
                 </div>
               </div>
             ))}
           </div>
 
-          <h3 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>France Consent Requirements</h3>
-          <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden", marginBottom: "1rem" }}>
+          <h3 className={cStyles.sectionTitle}>France Consent Requirements</h3>
+          <div className={cStyles.panel}>
             {[
               { rule: "B2C Consumer Consent", required: "Explicit written or recorded verbal consent", source: "CNIL, Art. L.34-5 CPCE", status: "active" },
               { rule: "B2B Implied Consent", required: "Reasonable expectation of contact (soft opt-in)", source: "ARCEP + CNIL guidelines", status: "active" },
@@ -250,17 +232,13 @@ export function ComplianceClient() {
               { rule: "Consent Proof Storage", required: "Store evidence: source, date, wording version", source: "CNIL RGPD Art. 7", status: "active" },
               { rule: "Retention Limit", required: "Consent valid max 3 years or until withdrawal", source: "CNIL recommendation", status: "active" },
             ].map((rule, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: "0.5rem", padding: "0.85rem 1rem", borderBottom: i < 4 ? "1px solid var(--line)" : "none", alignItems: "center" }}>
+              <div key={i} className={cStyles.ruleRow}>
                 <div>
                   <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>{rule.rule}</span>
                   <p style={{ margin: "0.15rem 0 0", fontSize: "0.78rem", color: "var(--muted)" }}>{rule.required}</p>
                 </div>
-                <div style={{ fontSize: "0.72rem", color: "var(--muted)", borderLeft: "1px solid var(--line)", paddingLeft: "0.75rem" }}>
-                  Source: {rule.source}
-                </div>
-                <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#22c55e", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                  ✓ Active
-                </span>
+                <div className={cStyles.ruleSource}>Source: {rule.source}</div>
+                <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#22c55e" }}>✓ Active</span>
               </div>
             ))}
           </div>
@@ -270,15 +248,15 @@ export function ComplianceClient() {
       {/* Compliance Rules Tab */}
       {activeTab === "rules" && (
         <>
-          <h3 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>Active Calling Rules</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "1.5rem" }}>
+          <h3 className={cStyles.sectionTitle}>Active Calling Rules</h3>
+          <div className={cStyles.rulesGrid}>
             {[
               { icon: "🕐", title: "Calling Hours", value: "09:00 – 18:00", sub: "Mon–Fri (FR timezone)" },
               { icon: "🔁", title: "Max Attempts", value: "3 per lead", sub: "Per campaign" },
               { icon: "📏", title: "Retry Delay", value: "30 min minimum", sub: "After no-answer" },
               { icon: "🏳️", title: "Country Filter", value: "France only", sub: "E.164 +33 validation" },
             ].map(({ icon, title, value, sub }) => (
-              <div key={title} style={{ padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)" }}>
+              <div key={title} className={cStyles.ruleCard}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.35rem" }}>
                   <span>{icon}</span>
                   <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>{title}</span>
@@ -289,11 +267,11 @@ export function ComplianceClient() {
             ))}
           </div>
 
-          <h3 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>Compliance Check Engine</h3>
+          <h3 className={cStyles.sectionTitle}>Compliance Check Engine</h3>
           <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: "1rem" }}>
             Before every outbound call, the system checks all of the following in order:
           </p>
-          <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden" }}>
+          <div className={cStyles.panel}>
             {[
               { step: 1, check: "Suppression List Check", desc: "Is the phone number in the DNC?", result: "BLOCK if found" },
               { step: 2, check: "Consent Check", desc: "Does the lead have valid, non-expired consent?", result: "BLOCK if missing" },
@@ -302,18 +280,14 @@ export function ComplianceClient() {
               { step: 5, check: "Campaign State Check", desc: "Is the campaign in Running state?", result: "BLOCK if not" },
               { step: 6, check: "Phone Number Check", desc: "Is the CLI (caller ID) verified and active?", result: "BLOCK if invalid" },
               { step: 7, check: "Agent Eligibility", desc: "Is the assigned agent active and authorized?", result: "BLOCK if not" },
-            ].map(({ step, check, desc, result }, i) => (
-              <div key={step} style={{ display: "grid", gridTemplateColumns: "2rem 1fr auto", gap: "0.5rem", padding: "0.75rem 1rem", borderBottom: i < 6 ? "1px solid var(--line)" : "none", alignItems: "center" }}>
-                <span style={{ width: 28, height: 28, borderRadius: "50%", background: "color-mix(in srgb, var(--accent) 20%, transparent)", color: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.82rem", flexShrink: 0 }}>
-                  {step}
-                </span>
+            ].map(({ step, check, desc, result }) => (
+              <div key={step} className={cStyles.checkRow}>
+                <span className={cStyles.stepNum}>{step}</span>
                 <div>
                   <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>{check}</span>
                   <p style={{ margin: "0.1rem 0 0", fontSize: "0.78rem", color: "var(--muted)" }}>{desc}</p>
                 </div>
-                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#ef4444", background: "color-mix(in srgb, #ef4444 10%, transparent)", padding: "0.2rem 0.5rem", borderRadius: "0.3rem" }}>
-                  {result}
-                </span>
+                <span className={cStyles.checkResult}>{result}</span>
               </div>
             ))}
           </div>

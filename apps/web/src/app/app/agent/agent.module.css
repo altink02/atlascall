@@ -975,6 +975,16 @@
     padding: 0 1rem 1rem;
   }
 
+  .header {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .headerRight {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .statsRow {
     display: none;
   }
@@ -989,5 +999,16 @@
 
   .callbackFields {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 400px) {
+  .callButtonRow {
+    grid-template-columns: 1fr;
+  }
+
+  .statChip {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
   }
 }

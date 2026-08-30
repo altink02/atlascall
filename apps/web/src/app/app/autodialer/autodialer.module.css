@@ -214,3 +214,45 @@
   50% { transform: scale(1.08); }
   100% { transform: scale(1); }
 }
+
+@media (max-width: 768px) {
+  .callBody {
+    padding: 1rem;
+  }
+
+  .timer {
+    font-size: 2rem;
+  }
+
+  .actions {
+    max-width: none;
+    width: 100%;
+  }
+
+  .actionBig {
+    min-height: 3rem;
+    width: 100%;
+  }
+
+  .dispGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dispBtn {
+    min-height: 2.75rem;
+  }
+
+  .queueList {
+    max-height: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .cliRow {
+    flex-wrap: wrap;
+  }
+
+  .leadName {
+    font-size: 1.1rem;
+  }
+}

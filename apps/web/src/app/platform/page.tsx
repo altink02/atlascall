@@ -12,7 +12,7 @@ export default async function PlatformPage() {
   }
 
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/platform">
+    <AppShell active="/platform">
       <h1>{dict.platform.title}</h1>
       <p className={styles.lead}>{dict.platform.lead}</p>
       <PlatformConsole dict={dict} />

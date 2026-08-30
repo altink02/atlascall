@@ -5,7 +5,7 @@ import { AppClient } from "./app-client";
 export default async function AppHomePage() {
   const { locale, dict, role } = await getAppContext();
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app">
+    <AppShell active="/app">
       <AppClient />
     </AppShell>
   );

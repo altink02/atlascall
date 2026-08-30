@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { AppShell } from "@/components/app-shell";
 import styles from "./agent.module.css";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/types";
@@ -379,8 +378,7 @@ export function AgentClient({ locale, dict, role }: Props) {
   };
 
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/agent">
-      <div className={styles.workspace}>
+    <div className={styles.workspace}>
         <header className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.avatar}>MA</div>
@@ -612,6 +610,5 @@ export function AgentClient({ locale, dict, role }: Props) {
           </div>
         </footer>
       </div>
-    </AppShell>
   );
 }

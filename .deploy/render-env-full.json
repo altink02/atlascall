@@ -1,0 +1,13 @@
+[
+  {"key": "NODE_ENV", "value": "production"},
+  {"key": "NODE_VERSION", "value": "24"},
+  {"key": "APP_NAME", "value": "AtlasCall"},
+  {"key": "APP_URL", "value": "https://web-tini6.vercel.app"},
+  {"key": "TELEPHONY_PROVIDER", "value": "mock"},
+  {"key": "FEATURE_WEBRTC", "value": "false"},
+  {"key": "FEATURE_PREDICTIVE", "value": "false"},
+  {"key": "FEATURE_AI", "value": "false"},
+  {"key": "COMPLIANCE_FAIL_CLOSED", "value": "true"},
+  {"key": "DATABASE_URL", "fromDatabase": {"id": "dpg-daa2pm8n74is739lkep0-a", "property": "connectionString"}},
+  {"key": "SESSION_SECRET", "generateValue": true}
+]

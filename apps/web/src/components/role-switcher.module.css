@@ -11,7 +11,7 @@
 }
 
 .select {
-  min-height: 2.2rem;
+  min-height: 2.75rem;
   border-radius: 0.45rem;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--panel) 85%, transparent);
@@ -19,4 +19,5 @@
   padding: 0 0.55rem;
   font: inherit;
   cursor: pointer;
+  width: 100%;
 }

@@ -6,7 +6,7 @@ export default async function CampaignsPage() {
   const { locale, dict, role } = await getAppContext();
 
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/campaigns">
+    <AppShell active="/app/campaigns">
       <CampaignsClient />
     </AppShell>
   );

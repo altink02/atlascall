@@ -5,7 +5,7 @@ import { LeadsClient } from "./leads-client";
 export default async function LeadsPage() {
   const { locale, dict, role } = await getAppContext();
   return (
-    <AppShell dict={dict} locale={locale} role={role} active="/app/leads">
+    <AppShell active="/app/leads">
       <LeadsClient />
     </AppShell>
   );

@@ -145,11 +145,24 @@ const en: Dictionary = {
   signup: {
     title: "Create your workspace",
     selectedPlan: "Selected plan: {plan}.",
-    body: "Or jump straight into the full interactive demo.",
+    body: "Create a real account with email and password, or jump into the demo.",
     enterDemo: "Enter full demo",
     changePlan: "Change plan",
     noCharge:
       "No card charged until Stripe is configured. Demo calls never hit a carrier.",
+    createAccount: "Create account",
+    orgName: "Organization name",
+    password: "Password (min 8 characters)",
+  },
+  login: {
+    title: "Sign in",
+    subtitle: "Use your AtlasCall account email and password.",
+    email: "Email",
+    password: "Password",
+    submit: "Sign in",
+    noAccount: "No account yet?",
+    createAccount: "Create one",
+    sessionExpired: "Your session expired. Please sign in again.",
   },
   health: {
     title: "System status",

@@ -29,3 +29,6 @@ apps/web/tsconfig.tsbuildinfo
 # pnpm project — ignore npm lockfile
 package-lock.json
 
+
+.vercel
+.env*

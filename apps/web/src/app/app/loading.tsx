@@ -13,22 +13,13 @@ export default function AppLoading() {
           animation: "pulse 1.2s ease-in-out infinite",
         }}
       />
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: "0.65rem",
-          marginBottom: "1.25rem",
-        }}
-      >
+      <div className={shared.statsRow} style={{ marginBottom: "1.25rem" }}>
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
+            className={shared.statCard}
             style={{
               height: "4.5rem",
-              borderRadius: "0.7rem",
-              border: "1px solid var(--line)",
-              background: "color-mix(in srgb, var(--panel) 60%, transparent)",
               animation: "pulse 1.2s ease-in-out infinite",
             }}
           />

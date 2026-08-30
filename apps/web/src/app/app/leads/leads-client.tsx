@@ -249,13 +249,13 @@ export function LeadsClient() {
             </select>
           </div>
           <div className={styles.toolbarRight}>
-            <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={exportCsv} type="button">
+            <button className={styles.btnSecondary} onClick={exportCsv} type="button">
               📤 {lp.exportCsv}
             </button>
-            <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setShowImport(true)} type="button">
+            <button className={styles.btnSecondary} onClick={() => setShowImport(true)} type="button">
               📥 {lp.importCsv}
             </button>
-            <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => setShowAddForm(true)} type="button">
+            <button className={styles.btnPrimary} onClick={() => setShowAddForm(true)} type="button">
               + {lp.addLead}
             </button>
           </div>
@@ -265,11 +265,11 @@ export function LeadsClient() {
         {selected.size > 0 && (
           <div className={styles.bulkBar}>
             <span className={styles.bulkBarText}>{t(dict, "leadsPage.selected", { count: String(selected.size) })}</span>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.assignAgent}</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.addTag}</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.changeStatus}</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} type="button">{lp.suppress}</button>
-            <button className={`${styles.btn} ${styles.btnSmall}`} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">{lp.clear}</button>
+            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.assignAgent}</button>
+            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.addTag}</button>
+            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.changeStatus}</button>
+            <button className={styles.btnDanger} type="button">{lp.suppress}</button>
+            <button className={`${styles.btnSmall} ${styles.btnGhost}`} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">{lp.clear}</button>
           </div>
         )}
 
@@ -393,7 +393,7 @@ export function LeadsClient() {
                     </p>
                   </div>
                   <div className={styles.modalFooter}>
-                    <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={resetImport} type="button">Cancel</button>
+                    <button className={styles.btnSecondary} onClick={resetImport} type="button">Cancel</button>
                   </div>
                 </>
               )}
@@ -437,9 +437,9 @@ export function LeadsClient() {
                     </div>
                   </div>
                   <div className={styles.modalFooter}>
-                    <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setImportStep(1)} type="button">← Back</button>
+                    <button className={styles.btnSecondary} onClick={() => setImportStep(1)} type="button">← Back</button>
                     <button
-                      className={`${styles.btn} ${styles.btnPrimary}`}
+                      className={styles.btnPrimary}
                       onClick={() => setImportStep(3)}
                       type="button"
                       disabled={!csvHeaders.some((h) => columnMapping[h] === "phone") || !csvHeaders.some((h) => columnMapping[h] === "firstName")}
@@ -479,8 +479,8 @@ export function LeadsClient() {
                     </p>
                   </div>
                   <div className={styles.modalFooter}>
-                    <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setImportStep(2)} type="button" disabled={importProgress > 0}>← Back</button>
-                    <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={simulateImport} type="button" disabled={importProgress > 0}>Start Import</button>
+                    <button className={styles.btnSecondary} onClick={() => setImportStep(2)} type="button" disabled={importProgress > 0}>← Back</button>
+                    <button className={styles.btnPrimary} onClick={simulateImport} type="button" disabled={importProgress > 0}>Start Import</button>
                   </div>
                 </>
               )}
@@ -506,8 +506,8 @@ export function LeadsClient() {
                     </div>
                   </div>
                   <div className={styles.modalFooter}>
-                    <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={resetImport} type="button">Close</button>
-                    <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => { resetImport(); setShowImport(false); }} type="button">View Leads</button>
+                    <button className={styles.btnSecondary} onClick={resetImport} type="button">Close</button>
+                    <button className={styles.btnPrimary} onClick={() => { resetImport(); setShowImport(false); }} type="button">View Leads</button>
                   </div>
                 </>
               )}
@@ -562,8 +562,8 @@ export function LeadsClient() {
               </div>
             </div>
             <div className={styles.modalFooter}>
-              <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setShowAddForm(false)} type="button">Cancel</button>
-              <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={handleAddLead} type="button">Save Lead</button>
+              <button className={styles.btnSecondary} onClick={() => setShowAddForm(false)} type="button">Cancel</button>
+              <button className={styles.btnPrimary} onClick={handleAddLead} type="button">Save Lead</button>
             </div>
           </div>
         </div>
