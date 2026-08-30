@@ -273,14 +273,18 @@ export class AuthService {
   }
 
   private async recordFailedLogin(email: string, ip: string) {
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
-      const failed = user.failedLogins + 1;
-      const lockedUntil = failed >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { failedLogins: failed, lockedUntil },
-      });
+    try {
+      const user = await prisma.user.findUnique({ where: { email } });
+      if (user) {
+        const failed = user.failedLogins + 1;
+        const lockedUntil = failed >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { failedLogins: failed, lockedUntil },
+        });
+      }
+    } catch {
+      /* non-critical — don't block login flow on tracking errors */
     }
   }
 

@@ -42,6 +42,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST;
       code = 'DATABASE_ERROR';
       message = 'Database operation failed';
+      if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+        console.error('[api] prisma', exception.code, exception.meta, exception.message);
+        if (exception.code === 'P2021' || exception.code === 'P2022') {
+          message = 'Database schema is out of date — migrations may not have run';
+        }
+      }
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const body = exception.getResponse() as Record<string, unknown> | string;
