@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { sign, verify } from 'jsonwebtoken';
+import { sign } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';

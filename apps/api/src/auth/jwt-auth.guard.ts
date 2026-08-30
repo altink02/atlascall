@@ -1,7 +1,7 @@
 import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
-import { verify } from 'jsonwebtoken';
+import { verify } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import { PrismaClient } from '@prisma/client';
 
