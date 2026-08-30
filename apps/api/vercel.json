@@ -1,0 +1,4 @@
+{
+  "$comment": "AtlasCall API runs on Render (atlascall-api.onrender.com), not Vercel.",
+  "ignoreCommand": "node -e \"console.log('Skip: API deploys on Render'); process.exit(0)\""
+}
