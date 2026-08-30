@@ -1,4 +1,5 @@
 {
   "installCommand": "pnpm install",
-  "framework": "nextjs"
+  "buildCommand": "pnpm -r --filter './packages/*' run build && pnpm --filter @atlascall/web build",
+  "outputDirectory": "apps/web/.next"
 }
