@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import shared from "@/components/module-page.module.css";
+import { ModuleInfo } from "@/components/module-info";
 import { useDictionary } from "@/i18n/client-dict";
+import type { AuthMode } from "@/auth/session-config";
+import { proxyJson, type ReportsSummary } from "@/lib/live-api";
 
 const REPORTS = [
   { id: "agent_perf", name: "Agent Performance", icon: "👤", desc: "Calls, talk time, conversions, and scores per agent" },
@@ -21,13 +24,39 @@ const AGENT_DATA = [
   { name: "Sofia Agent", calls: 29, connected: 8, rate: 28, talkMin: 95, avgTalk: "3:17" },
 ];
 
-export function ReportsClient() {
+export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const dict = useDictionary();
   const rp = dict.reportsPage;
   const demo = dict.demo;
+  const mi = dict.moduleInfo;
+  const isLive = authMode === "real";
   const [activeReport, setActiveReport] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState("2026-08-01");
   const [dateTo, setDateTo] = useState("2026-08-28");
+  const [summary, setSummary] = useState<ReportsSummary | null>(null);
+  const [agentData, setAgentData] = useState(AGENT_DATA);
+
+  const loadSummary = useCallback(async () => {
+    if (!isLive) return;
+    const res = await proxyJson<ReportsSummary>(`reports/summary?from=${dateFrom}&to=${dateTo}`);
+    if (res.ok && res.data) {
+      setSummary(res.data);
+      setAgentData(
+        res.data.agentPerformance.map((a) => ({
+          name: a.agentName,
+          calls: a.calls,
+          connected: a.answered,
+          rate: a.connectRate,
+          talkMin: a.talkMinutes,
+          avgTalk: a.calls > 0 ? `${Math.floor(a.talkMinutes / a.calls)}:${String(Math.round(((a.talkMinutes / a.calls) % 1) * 60)).padStart(2, "0")}` : "0:00",
+        })),
+      );
+    }
+  }, [isLive, dateFrom, dateTo]);
+
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary]);
 
   return (
     <div className={shared.page}>
@@ -41,8 +70,18 @@ export function ReportsClient() {
           <input type="date" className={shared.input} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           <span className={shared.heroLead} style={{ margin: 0 }}>to</span>
           <input type="date" className={shared.input} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <ModuleInfo
+            buttonLabel={mi.button}
+            closeLabel={mi.close}
+            whoLabel={mi.whoUses}
+            workflowLabel={mi.workflow}
+            rulesLabel={mi.rules}
+            content={mi.reports}
+          />
         </div>
       </header>
+
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
 
       {/* Report Cards */}
       {activeReport === null && (
@@ -113,10 +152,10 @@ export function ReportsClient() {
 
           <div className={shared.statsRow} style={{ marginBottom: "1.5rem" }}>
             {[
-              { label: "Total Calls", value: "114" },
-              { label: "Total Connected", value: "31" },
-              { label: "Avg Conversion", value: "27.2%" },
-              { label: "Total Talk Time", value: "355 min" },
+              { label: "Total Calls", value: isLive && summary ? String(summary.overview.totalCalls) : "114" },
+              { label: "Total Connected", value: isLive && summary ? String(summary.overview.answered) : "31" },
+              { label: "Avg Conversion", value: isLive && summary ? `${summary.overview.connectRate}%` : "27.2%" },
+              { label: "Total Talk Time", value: isLive && summary ? `${summary.overview.totalTalkMinutes} min` : "355 min" },
             ].map(({ label, value }) => (
               <div key={label} className={shared.statCard}>
                 <span className={shared.statValue}>{value}</span>
@@ -135,8 +174,8 @@ export function ReportsClient() {
                 </tr>
               </thead>
               <tbody>
-                {AGENT_DATA.map((a, i) => (
-                  <tr key={a.name} style={{ borderBottom: i < AGENT_DATA.length - 1 ? "1px solid var(--line)" : "none" }}>
+                {agentData.map((a, i) => (
+                  <tr key={a.name} style={{ borderBottom: i < agentData.length - 1 ? "1px solid var(--line)" : "none" }}>
                     <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600 }}>{a.name}</td>
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.calls}</td>
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.connected}</td>
@@ -178,12 +217,12 @@ export function ReportsClient() {
                 </tr>
               </thead>
               <tbody>
-                {[
-                  { name: "FR B2B Sales — Paris", state: "running", leads: 150, calls: 98, connected: 38, rate: 25, cost: "0.82€", rev: "12 400€" },
-                  { name: "FR SMB Outreach", state: "paused", leads: 89, calls: 42, connected: 21, rate: 24, cost: "1.10€", rev: "6 200€" },
-                  { name: "Q3 Enterprise", state: "ready", leads: 0, calls: 0, connected: 0, rate: 0, cost: "—", rev: "0€" },
-                ].map((r, i) => (
-                  <tr key={r.name} style={{ borderBottom: i < 2 ? "1px solid var(--line)" : "none" }}>
+                {(isLive && summary ? summary.campaignPerformance : [
+                  { name: "FR B2B Sales — Paris", state: "running", leads: 150, connected: 38, connectRate: 25 },
+                  { name: "FR SMB Outreach", state: "paused", leads: 89, connected: 21, connectRate: 24 },
+                  { name: "Q3 Enterprise", state: "ready", leads: 0, connected: 0, connectRate: 0 },
+                ]).map((r, i, arr) => (
+                  <tr key={r.name} style={{ borderBottom: i < arr.length - 1 ? "1px solid var(--line)" : "none" }}>
                     <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, fontSize: "0.9rem" }}>{r.name}</td>
                     <td style={{ padding: "0.7rem 0.85rem" }}>
                       <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.2rem 0.5rem", borderRadius: "999px", border: `1px solid ${r.state === "running" ? "#22c55e" : r.state === "paused" ? "#f59e0b" : "#8b5cf6"}`, color: r.state === "running" ? "#22c55e" : r.state === "paused" ? "#f59e0b" : "#8b5cf6", textTransform: "capitalize" }}>
@@ -191,11 +230,11 @@ export function ReportsClient() {
                       </span>
                     </td>
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.leads}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.calls}</td>
+                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{isLive ? r.connected : (r as { calls?: number }).calls ?? 0}</td>
                     <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.connected}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.rate}%</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", color: "var(--muted)" }}>{r.cost}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", fontWeight: 700, color: "#22c55e" }}>{r.rev}</td>
+                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.connectRate ?? (r as { rate?: number }).rate ?? 0}%</td>
+                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", color: "var(--muted)" }}>—</td>
+                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", fontWeight: 700, color: "#22c55e" }}>—</td>
                   </tr>
                 ))}
               </tbody>

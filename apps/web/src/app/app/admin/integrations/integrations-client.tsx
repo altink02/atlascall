@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
 import styles from "./integrations.module.css";
 import type { Dictionary } from "@/i18n/types";
 
@@ -218,34 +220,39 @@ export function IntegrationsClient({ dict }: Props) {
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <p className={styles.eyebrow}>Platform Admin</p>
-          <h1>{dict.integrations.title}</h1>
-          <p className={styles.lead}>{dict.integrations.lead}</p>
-        </div>
-        <button type="button" className={styles.refreshBtn} onClick={() => void load()} disabled={loading || busy}>
-          {loading ? "Loading…" : "Refresh"}
-        </button>
-      </header>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={dict.nav.groupPlatform}
+        title={dict.integrations.title}
+        lead={dict.integrations.lead}
+        actions={
+          <button
+            type="button"
+            className={shared.btnSecondary}
+            onClick={() => void load()}
+            disabled={loading || busy}
+          >
+            {loading ? dict.common.loading : dict.common.refresh}
+          </button>
+        }
+      />
 
-      <div className={styles.statsRow}>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>Providers</span>
-          <strong className={styles.statValue}>{stats.total}</strong>
+      <div className={shared.statsRow}>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{stats.total}</span>
+          <span className={shared.statLabel}>{dict.integrations.statProviders}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>Enabled</span>
-          <strong className={styles.statValue}>{stats.enabledCount}</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{stats.enabledCount}</span>
+          <span className={shared.statLabel}>{dict.common.enabled}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>Configured</span>
-          <strong className={styles.statValue}>{stats.liveCount}</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{stats.liveCount}</span>
+          <span className={shared.statLabel}>{dict.integrations.statConfigured}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>Adapters pending</span>
-          <strong className={styles.statValue}>{stats.pendingCount}</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{stats.pendingCount}</span>
+          <span className={shared.statLabel}>{dict.integrations.statPending}</span>
         </article>
       </div>
 
@@ -405,7 +412,7 @@ export function IntegrationsClient({ dict }: Props) {
               <footer className={styles.detailActions}>
                 <button
                   type="button"
-                  className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
+                  className={shared.btnPrimary}
                   disabled={busy}
                   onClick={() => void save()}
                 >
@@ -413,7 +420,7 @@ export function IntegrationsClient({ dict }: Props) {
                 </button>
                 <button
                   type="button"
-                  className={`${styles.actionBtn} ${styles.actionBtnSecondary}`}
+                  className={shared.btnSecondary}
                   disabled={busy}
                   onClick={() => void runTest()}
                 >

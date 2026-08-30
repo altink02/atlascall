@@ -3,10 +3,10 @@ import { AppShell } from "@/components/app-shell";
 import { SettingsClient } from "./settings-client";
 
 export default async function SettingsPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { authMode } = await getAppContext();
   return (
     <AppShell active="/app/settings">
-      <SettingsClient />
+      <SettingsClient authMode={authMode} />
     </AppShell>
   );
 }

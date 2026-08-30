@@ -1,55 +1,81 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Req, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject } from '@nestjs/common';
 import { LeadsService } from './leads.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { PermissionsGuard } from '../auth/permissions.guard.js';
+import { RequirePermissions } from '../auth/rbac.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 
+const READ_PERMS = ['agent.desktop', 'agent.autodial', 'tenant.leads.manage', 'ops.live.view'] as const;
+const MANAGE_PERMS = ['tenant.leads.manage'] as const;
+
 @Controller('leads')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class LeadsController {
   constructor(@Inject(LeadsService) private readonly leads: LeadsService) {}
 
   @Get()
+  @RequirePermissions(...READ_PERMS)
   async list(@CurrentUser() user: any, @Query() query: unknown) {
     return { success: true, data: await this.leads.list(user.sub, user.orgId, user.role, query), error: null };
   }
 
+  @Get('imports/history')
+  @RequirePermissions(...MANAGE_PERMS)
+  async importHistory(@CurrentUser() user: any) {
+    return { success: true, data: await this.leads.listImportJobs(user.orgId, user.role), error: null };
+  }
+
+  @Get('import/:jobId')
+  @RequirePermissions(...MANAGE_PERMS)
+  async importStatus(@Param('jobId') jobId: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.leads.getImportStatus(jobId, user.sub, user.orgId, user.role), error: null };
+  }
+
   @Get(':id')
+  @RequirePermissions(...READ_PERMS)
   async get(@Param('id') id: string, @CurrentUser() user: any) {
     return { success: true, data: await this.leads.get(id, user.sub, user.orgId, user.role), error: null };
   }
 
   @Get(':id/history')
+  @RequirePermissions(...READ_PERMS)
   async history(@Param('id') id: string, @CurrentUser() user: any) {
     return { success: true, data: await this.leads.getHistory(id, user.sub, user.orgId, user.role), error: null };
   }
 
+  @Post('import')
+  @RequirePermissions(...MANAGE_PERMS)
+  async importCsv(@CurrentUser() user: any, @Body() body: { csvContent: string; columnMapping: Record<string, string> }) {
+    return { success: true, data: await this.leads.importCsv(user.sub, user.orgId, body.csvContent, body.columnMapping), error: null };
+  }
+
+  @Post('bulk')
+  @RequirePermissions(...MANAGE_PERMS)
+  async bulk(@CurrentUser() user: any, @Body() body: unknown) {
+    return { success: true, data: await this.leads.bulkAction(user.sub, user.orgId, user.role, body as { action: string; leadIds: string[]; tags?: string[] }), error: null };
+  }
+
   @Post()
+  @RequirePermissions(...MANAGE_PERMS)
   async create(@CurrentUser() user: any, @Body() body: unknown) {
     return { success: true, data: await this.leads.create(user.sub, user.orgId, user.role, body), error: null };
   }
 
   @Put(':id')
+  @RequirePermissions(...MANAGE_PERMS)
   async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
     return { success: true, data: await this.leads.update(id, user.sub, user.orgId, user.role, body), error: null };
   }
 
   @Delete(':id')
+  @RequirePermissions(...MANAGE_PERMS)
   async delete(@Param('id') id: string, @CurrentUser() user: any) {
     return { success: true, data: await this.leads.delete(id, user.sub, user.orgId, user.role), error: null };
   }
 
   @Post(':id/notes')
+  @RequirePermissions(...READ_PERMS)
   async addNote(@Param('id') id: string, @CurrentUser() user: any, @Body() body: { note: string }) {
     return { success: true, data: await this.leads.addNote(id, user.sub, user.orgId, user.role, body.note), error: null };
-  }
-
-  @Post('import')
-  async importCsv(@CurrentUser() user: any, @Body() body: { csvContent: string; columnMapping: Record<string, string> }) {
-    return { success: true, data: await this.leads.importCsv(user.sub, user.orgId, body.csvContent, body.columnMapping), error: null };
-  }
-
-  @Get('import/:jobId')
-  async importStatus(@Param('jobId') jobId: string, @CurrentUser() user: any) {
-    return { success: true, data: await this.leads.getImportStatus(jobId, user.sub, user.orgId, user.role), error: null };
   }
 }

@@ -40,6 +40,49 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
       role === "PLATFORM_SUPER_ADMIN"
     );
   }
+  if (path.startsWith("leads")) {
+    if (method === "GET") {
+      return (
+        can(role, "tenant.leads.manage") ||
+        role === "AGENT" ||
+        role === "SUPERVISOR"
+      );
+    }
+    return can(role, "tenant.leads.manage") || role === "SUPERVISOR";
+  }
+  if (path.startsWith("calls/")) {
+    return can(role, "agent.autodial") || can(role, "agent.desktop");
+  }
+  if (path.startsWith("callbacks")) {
+    return can(role, "agent.callbacks.own") || can(role, "tenant.leads.manage") || can(role, "ops.live.view");
+  }
+  if (path.startsWith("notifications")) {
+    return true;
+  }
+  if (path.startsWith("campaigns")) {
+    if (method === "GET") {
+      return can(role, "tenant.campaigns.manage") || can(role, "tenant.leads.manage") || can(role, "ops.live.view");
+    }
+    return can(role, "tenant.campaigns.manage");
+  }
+  if (path.startsWith("compliance/")) {
+    return can(role, "tenant.settings.manage") || can(role, "tenant.campaigns.manage") || can(role, "agent.autodial");
+  }
+  if (path.startsWith("dialer/")) {
+    return can(role, "agent.autodial") || can(role, "agent.desktop") || can(role, "tenant.campaigns.manage");
+  }
+  if (path.startsWith("live/")) {
+    return can(role, "ops.live.view");
+  }
+  if (path.startsWith("reports/")) {
+    return can(role, "reports.tenant") || can(role, "platform.reports.cross_tenant");
+  }
+  if (path.startsWith("recordings")) {
+    return can(role, "ops.recordings.review") || can(role, "reports.tenant");
+  }
+  if (path.startsWith("platform/")) {
+    return role === "PLATFORM_SUPER_ADMIN";
+  }
   return false;
 }
 

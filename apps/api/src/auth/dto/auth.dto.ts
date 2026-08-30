@@ -24,6 +24,11 @@ export const ChangePasswordSchema = z.object({
   newPassword: z.string().min(8),
 });
 
+export const UpdateProfileSchema = z.object({
+  name: z.string().min(2).optional(),
+  email: z.string().email().optional(),
+});
+
 export type LoginDto = z.infer<typeof LoginSchema>;
 export type RegisterDto = z.infer<typeof RegisterSchema>;
 export type ChangePasswordDto = z.infer<typeof ChangePasswordSchema>;

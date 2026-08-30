@@ -66,6 +66,7 @@ export default async function HomePage() {
         pricing={dict.nav.pricing}
         tutorial={dict.home.tutorialTitle}
         faq={dict.home.faqTitle}
+        support={dict.nav.support}
         status={dict.nav.status}
         openApp={dict.common.tryDemo}
         login={dict.login.submit}
@@ -305,6 +306,23 @@ export default async function HomePage() {
               </Link>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section id="support" className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.nav.support}</span>
+          <h2>{dict.home.supportTitle}</h2>
+          <p>{dict.home.supportLead}</p>
+        </div>
+        <div className={styles.ctaPanel}>
+          <p>
+            <a href={`mailto:${dict.home.supportEmail}`}>{dict.home.supportEmail}</a>
+          </p>
+          <div className={styles.heroCtas}>
+            <Link href="/login" className={styles.btnPrimary}>{dict.home.supportCtaLogin}</Link>
+            <Link href="/api/demo/enter" className={styles.btnSecondary}>{dict.home.supportCtaDemo}</Link>
+          </div>
         </div>
       </section>
 

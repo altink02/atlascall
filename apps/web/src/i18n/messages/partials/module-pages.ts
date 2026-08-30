@@ -138,6 +138,9 @@ export const modulePagesEn = {
     passwordMinError: "Password must be at least 8 characters",
     loadError: "Could not load users. Is the API connected?",
     createError: "Failed to create user",
+    updateError: "Failed to update user",
+    activateUser: "Activate user",
+    deactivateUser: "Deactivate user",
   },
   recordingsPage: {
     searchPlaceholder: "Search by agent or lead…",
@@ -413,6 +416,9 @@ export const modulePagesFr = {
     passwordMinError: "Le mot de passe doit contenir au moins 8 caractères",
     loadError: "Impossible de charger les utilisateurs. L'API est-elle connectée ?",
     createError: "Échec de la création de l'utilisateur",
+    updateError: "Échec de la mise à jour de l'utilisateur",
+    activateUser: "Activer l'utilisateur",
+    deactivateUser: "Désactiver l'utilisateur",
   },
   recordingsPage: {
     searchPlaceholder: "Rechercher par agent ou lead…",
@@ -688,6 +694,9 @@ export const modulePagesSq = {
     passwordMinError: "Fjalëkalimi duhet të ketë të paktën 8 karaktere",
     loadError: "Nuk u ngarkuan përdoruesit. A është lidhur API-ja?",
     createError: "Krijimi i përdoruesit dështoi",
+    updateError: "Përditësimi i përdoruesit dështoi",
+    activateUser: "Aktivizo përdoruesin",
+    deactivateUser: "Çaktivizo përdoruesin",
   },
   recordingsPage: {
     searchPlaceholder: "Kërko sipas agjentit ose lead-it…",

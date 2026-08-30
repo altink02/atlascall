@@ -42,6 +42,7 @@ type Props = {
     registrationFailed: string;
     serverUnreachable: string;
     loadingLabel: string;
+    pendingApproval: string;
   };
 };
 
@@ -101,7 +102,17 @@ export function SignupForm({ plan, labels }: Props) {
       });
       const json = await res.json();
       if (!res.ok) {
+        const code = json?.error?.code;
+        if (code === "ACCOUNT_PENDING") {
+          setError(labels.pendingApproval);
+          return;
+        }
         setError(json?.error?.message ?? json?.message ?? labels.registrationFailed);
+        return;
+      }
+      if (json?.data?.pendingApproval) {
+        router.push("/signup/pending");
+        router.refresh();
         return;
       }
       router.push("/app/billing");

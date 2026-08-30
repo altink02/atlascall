@@ -16,6 +16,7 @@ type Props = {
   pricing: string;
   tutorial: string;
   faq: string;
+  support: string;
   status: string;
   openApp: string;
   login: string;
@@ -33,6 +34,7 @@ export function MarketingNav({
   pricing,
   tutorial,
   faq,
+  support,
   status,
   openApp,
   login,
@@ -53,6 +55,7 @@ export function MarketingNav({
           <a href="#tutorial">{tutorial}</a>
           <a href="#features">{features}</a>
           <a href="#pricing">{pricing}</a>
+          <a href="#support">{support}</a>
           <a href="#faq">{faq}</a>
           <Link href="/health">{status}</Link>
         </nav>
@@ -83,6 +86,7 @@ export function MarketingNav({
           <a href="#tutorial" onClick={() => setOpen(false)}>{tutorial}</a>
           <a href="#features" onClick={() => setOpen(false)}>{features}</a>
           <a href="#pricing" onClick={() => setOpen(false)}>{pricing}</a>
+          <a href="#support" onClick={() => setOpen(false)}>{support}</a>
           <a href="#faq" onClick={() => setOpen(false)}>{faq}</a>
           <Link href="/health" onClick={() => setOpen(false)}>{status}</Link>
           <Link href="/login" onClick={() => setOpen(false)}>{login}</Link>

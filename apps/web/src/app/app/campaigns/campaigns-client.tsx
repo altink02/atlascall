@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { DEMO_CAMPAIGNS, type DemoCampaign } from "@/demo/seed";
 import styles from "./campaigns.module.css";
 import shared from "@/components/module-page.module.css";
+import { ModuleInfo } from "@/components/module-info";
+import { useToast } from "@/components/app-toast";
 import { useDictionary } from "@/i18n/client-dict";
+import type { AuthMode } from "@/auth/session-config";
+import { mapApiCampaign, proxyJson, type ApiCampaign } from "@/lib/live-api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -15,7 +19,8 @@ type CampaignState =
   | "running"
   | "paused"
   | "stopped"
-  | "completed";
+  | "completed"
+  | "archived";
 type DialMode = "manual" | "preview" | "progressive" | "predictive" | "autodial";
 
 interface ExtendedCampaign {
@@ -162,11 +167,15 @@ const INITIAL_DATA: ExtendedCampaign[] = [
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
-export function CampaignsClient() {
+export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const dict = useDictionary();
   const demo = dict.demo;
   const cp = dict.campaignsPage;
-  const [campaigns, setCampaigns] = useState<ExtendedCampaign[]>(INITIAL_DATA);
+  const mi = dict.moduleInfo;
+  const { notify } = useToast();
+  const isLive = authMode === "real";
+  const [campaigns, setCampaigns] = useState<ExtendedCampaign[]>(isLive ? [] : INITIAL_DATA);
+  const [loading, setLoading] = useState(isLive);
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<CampaignState | "all">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -194,6 +203,20 @@ export function CampaignsClient() {
     action: "start" | "stop";
     campaignName: string;
   } | null>(null);
+
+  const loadCampaigns = useCallback(async () => {
+    if (!isLive) return;
+    setLoading(true);
+    const res = await proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=100");
+    if (res.ok && res.data) {
+      setCampaigns(res.data.campaigns.map(mapApiCampaign));
+    }
+    setLoading(false);
+  }, [isLive]);
+
+  useEffect(() => {
+    void loadCampaigns();
+  }, [loadCampaigns]);
 
   // ─── Filtered list ───────────────────────────────────────────────────────────
 
@@ -236,7 +259,27 @@ export function CampaignsClient() {
 
   // ─── State transitions ──────────────────────────────────────────────────────
 
-  function applyTransition(id: string, action: "start" | "stop") {
+  async function applyTransition(id: string, action: "start" | "stop") {
+    if (isLive) {
+      const camp = campaigns.find((c) => c.id === id);
+      let apiAction: string = action === "start" ? "start" : "pause";
+      if (action === "start" && camp) {
+        if (camp.state === "draft") apiAction = "test";
+        else if (camp.state === "testing") apiAction = "activate";
+        else if (camp.state === "ready" || camp.state === "paused") apiAction = "start";
+      } else if (action === "stop") {
+        apiAction = camp?.state === "running" ? "pause" : "stop";
+      }
+      const res = await proxyJson(`campaigns/${id}/action`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: apiAction }),
+      });
+      if (!res.ok) notify(res.error ?? "Action failed", "error");
+      else notify("Campaign updated", "success");
+      await loadCampaigns();
+      setConfirmAction(null);
+      return;
+    }
     setCampaigns((prev) =>
       prev.map((c) => {
         if (c.id !== id) return c;
@@ -274,20 +317,31 @@ export function CampaignsClient() {
         setConfirmAction({ campaignId: id, action: "start", campaignName: name });
         return;
       }
-      applyTransition(id, "start");
+      void applyTransition(id, "start");
     } else {
       setConfirmAction({ campaignId: id, action: "stop", campaignName: name });
     }
   }
 
-  function handleEmergencyStop() {
-    setCampaigns((prev) =>
-      prev.map((c) =>
-        c.state === "running"
-          ? ({ ...c, state: "stopped" as CampaignState })
-          : c
-      )
-    );
+  async function handleEmergencyStop() {
+    if (isLive) {
+      const running = campaigns.filter((c) => c.state === "running");
+      for (const c of running) {
+        await proxyJson(`campaigns/${c.id}/action`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "stop" }),
+        });
+      }
+      await loadCampaigns();
+    } else {
+      setCampaigns((prev) =>
+        prev.map((c) =>
+          c.state === "running"
+            ? ({ ...c, state: "stopped" as CampaignState })
+            : c
+        )
+      );
+    }
     setShowEmergencyStop(false);
     setSelected(new Set());
   }
@@ -339,7 +393,33 @@ export function CampaignsClient() {
     setWSuppression(true);
   }
 
-  function handleWizardCreate() {
+  async function handleWizardCreate() {
+    if (isLive) {
+      const dayMap: Record<string, string> = {
+        Mon: "mon", Tue: "tue", Wed: "wed", Thu: "thu", Fri: "fri", Sat: "sat", Sun: "sun",
+      };
+      const res = await proxyJson("campaigns", {
+        method: "POST",
+        body: JSON.stringify({
+          name: wName || "Untitled Campaign",
+          description: wDesc,
+          dialMode: wMode === "autodial" ? "progressive" : wMode,
+          maxAttempts: wMaxAttempts,
+          retryDelayMin: wRetryDelay,
+          callingHoursStart: wStartTime,
+          callingHoursEnd: wEndTime,
+          workingDays: [...wDays].map((d) => dayMap[d] ?? d.toLowerCase()),
+        }),
+      });
+      if (!res.ok) {
+        notify(res.error ?? "Create failed", "error");
+        return;
+      }
+      await loadCampaigns();
+      resetWizard();
+      notify("Campaign created", "success");
+      return;
+    }
     const newCamp: ExtendedCampaign = {
       id: `camp_${Date.now()}`,
       name: wName || "Untitled Campaign",
@@ -375,6 +455,7 @@ export function CampaignsClient() {
       paused:    { color: "#b7791f", borderColor: "#b7791f33", background: "#b7791f18" },
       stopped:   { color: "#c53030", borderColor: "#c5303033", background: "#c5303018" },
       completed: { color: "#319795", borderColor: "#31979533", background: "#31979518" },
+      archived:  { color: "#718096", borderColor: "#71809633", background: "#71809618" },
     };
     return styles[state] ?? {};
   }
@@ -425,8 +506,19 @@ export function CampaignsClient() {
           >
             {cp.createCampaign?.replace("+ ", "") ?? "Create campaign"}
           </button>
+          <ModuleInfo
+            buttonLabel={mi.button}
+            closeLabel={mi.close}
+            whoLabel={mi.whoUses}
+            workflowLabel={mi.workflow}
+            rulesLabel={mi.rules}
+            content={mi.campaigns}
+          />
         </div>
       </header>
+
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       <div className={styles.toolbar}>
         <div className={styles.toolbarSearch}>
@@ -757,12 +849,10 @@ export function CampaignsClient() {
               <button
                 type="button"
                 className={styles.btnPrimary}
-                onClick={() =>
-                  applyTransition(
-                    confirmAction.campaignId,
-                    confirmAction.action
-                  )
-                }
+                onClick={() => {
+                  void applyTransition(confirmAction.campaignId, confirmAction.action);
+                  setConfirmAction(null);
+                }}
               >
                 {confirmAction.action === "start" ? "Launch" : "Pause"}
               </button>

@@ -136,6 +136,22 @@ export const DEFAULT_SCRIPTA: ScriptaDoc = {
       title: 'Closing',
       content: 'Proposer une démo de 15 minutes. Confirmer email et créneau.',
     },
+    {
+      id: 'objection-price',
+      title: 'Objection — Price',
+      content:
+        '« Nous sommes déjà équipés » → Montrer le ROI : réduction des coûts opérateur et conformité intégrée.',
+    },
+    {
+      id: 'objection-time',
+      title: 'Objection — No time',
+      content: '« Pas le temps » → Proposer 10 minutes demain ou un créneau fixe la semaine prochaine.',
+    },
+    {
+      id: 'objection-email',
+      title: 'Objection — Send email',
+      content: '« Envoyez un email » → Offrir un résumé après un appel de 5 minutes pour personnaliser.',
+    },
   ],
   bodyText: '',
   notes: 'Rappeler: mentionner conformité RGPD et support 24/7.',

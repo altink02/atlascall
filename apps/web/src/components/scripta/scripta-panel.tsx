@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import type { ScriptaDoc } from "@/lib/scripta";
 import {
   DEFAULT_SCRIPTA,
-  SCRIPTA_STORAGE_KEY,
   getActiveScripta,
   interpolateScript,
   readScriptaStore,
+  writeScriptaStore,
 } from "@/lib/scripta";
+import { useToast } from "@/components/app-toast";
 import styles from "./scripta-panel.module.css";
 
 type LeadCtx = {
@@ -18,39 +19,92 @@ type LeadCtx = {
   agentName?: string;
 };
 
+type Labels = {
+  empty: string;
+  adminNotes: string;
+  files: string;
+  save: string;
+  saved: string;
+  objectionHandlers?: string;
+};
+
 type Props = {
   lead: LeadCtx;
   agentName?: string;
-  /** Demo: read from localStorage. Real: fetch /api/proxy/scripts/active */
   authMode?: "demo" | "real";
+  canEdit?: boolean;
+  /** Option D: agents edit personal copy, not master script */
+  usePersonalCopy?: boolean;
+  labels: Labels;
 };
 
-export function ScriptaPanel({ lead, agentName = "Agent", authMode = "demo" }: Props) {
+export function ScriptaPanel({
+  lead,
+  agentName = "Agent",
+  authMode = "demo",
+  canEdit = false,
+  usePersonalCopy = false,
+  labels,
+}: Props) {
+  const { notify } = useToast();
   const [script, setScript] = useState<ScriptaDoc | null>(null);
+  const [copyId, setCopyId] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [draftText, setDraftText] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function load() {
+    if (authMode === "real") {
+      try {
+        const activeRes = await fetch("/api/proxy/scripts/active");
+        if (!activeRes.ok) throw new Error("no active");
+        const activeJson = await activeRes.json();
+        const master = activeJson.data as ScriptaDoc | null;
+        if (!master) return;
+
+        if (usePersonalCopy && canEdit) {
+          const copyRes = await fetch(`/api/proxy/scripts/${master.id}/agent-copy`);
+          if (copyRes.ok) {
+            const copyJson = await copyRes.json();
+            const copy = copyJson.data as {
+              id: string;
+              bodyText: string;
+              sections: unknown[];
+              notes: string;
+              masterName: string;
+            };
+            setCopyId(copy.id);
+            setScript({
+              ...master,
+              name: copy.masterName ?? master.name,
+              bodyText: copy.bodyText,
+              sections: (copy.sections as ScriptaDoc["sections"]) ?? master.sections,
+              notes: copy.notes ?? master.notes,
+            });
+            setDraftText(copy.bodyText ?? "");
+            return;
+          }
+        }
+
+        setScript(master);
+        setDraftText(master.bodyText ?? "");
+        setCopyId(null);
+        return;
+      } catch {
+        /* fall through */
+      }
+    }
+    const stored = readScriptaStore();
+    const active = getActiveScripta(stored.length ? stored : [DEFAULT_SCRIPTA]);
+    setScript(active);
+    setDraftText(active?.bodyText ?? "");
+  }
 
   useEffect(() => {
-    async function load() {
-      if (authMode === "real") {
-        try {
-          const res = await fetch("/api/proxy/scripts/active");
-          if (res.ok) {
-            const json = await res.json();
-            if (json.data) {
-              setScript(json.data as ScriptaDoc);
-              return;
-            }
-          }
-        } catch { /* fall through */ }
-      }
-      const stored = readScriptaStore();
-      const active = getActiveScripta(stored.length ? stored : [DEFAULT_SCRIPTA]);
-      setScript(active);
-    }
-    load();
-
-    const onUpdate = () => load();
+    void load();
+    const onUpdate = () => void load();
     window.addEventListener("scripta-updated", onUpdate);
     window.addEventListener("storage", onUpdate);
     return () => {
@@ -59,10 +113,48 @@ export function ScriptaPanel({ lead, agentName = "Agent", authMode = "demo" }: P
     };
   }, [authMode]);
 
+  async function saveScript() {
+    if (!script || !canEdit) return;
+    setSaving(true);
+    const updated: ScriptaDoc = {
+      ...script,
+      bodyText: draftText,
+      sections: [{ id: "main", title: "Script", content: draftText }],
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (authMode === "real") {
+      try {
+        const url = usePersonalCopy && copyId
+          ? `/api/proxy/scripts/agent-copy/${copyId}`
+          : `/api/proxy/scripts/${script.id}`;
+        const res = await fetch(url, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ bodyText: draftText, sections: updated.sections }),
+        });
+        if (!res.ok) throw new Error("Save failed");
+      } catch {
+        notify(labels.save, "error");
+        setSaving(false);
+        return;
+      }
+    }
+
+    const stored = readScriptaStore();
+    const next = stored.map((s) => (s.id === script.id ? updated : s));
+    writeScriptaStore(next.length ? next : [updated]);
+    setScript(updated);
+    setEditing(false);
+    setSaving(false);
+    notify(labels.saved, "success");
+    window.dispatchEvent(new Event("scripta-updated"));
+  }
+
   if (!script) {
     return (
       <div className={styles.empty}>
-        <p>No Scripta published yet. Ask your admin to create one in Scripta.</p>
+        <p>{labels.empty}</p>
       </div>
     );
   }
@@ -82,74 +174,117 @@ export function ScriptaPanel({ lead, agentName = "Agent", authMode = "demo" }: P
         ? [{ id: "main", title: "Script", content: script.bodyText }]
         : [];
 
+  const talkSections = sections.filter((s) => !s.id.startsWith("objection"));
+  const objectionSections = sections.filter((s) => s.id.startsWith("objection"));
+
   return (
     <div className={styles.panel}>
-      <button type="button" className={styles.header} onClick={() => setExpanded(!expanded)}>
-        <div>
-          <span className={styles.brand}>Scripta</span>
-          <span className={styles.title}>{script.name}</span>
-          <span className={styles.version}>v{script.versionNum ?? script.version}</span>
-        </div>
-        <span className={`${styles.chevron} ${expanded ? styles.open : ""}`} aria-hidden="true">
-          ▼
-        </span>
-      </button>
+      <div className={styles.headerRow}>
+        <button type="button" className={styles.header} onClick={() => setExpanded(!expanded)}>
+          <div>
+            <span className={styles.brand}>Scripta</span>
+            <span className={styles.title}>{script.name}</span>
+            <span className={styles.version}>v{script.versionNum ?? script.version}</span>
+          </div>
+          <span className={`${styles.chevron} ${expanded ? styles.open : ""}`} aria-hidden="true">
+            ▼
+          </span>
+        </button>
+        {canEdit && expanded ? (
+          <button
+            type="button"
+            className={styles.editBtn}
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? labels.save : "✎"}
+          </button>
+        ) : null}
+      </div>
 
       {expanded && (
         <div className={styles.body}>
-          {sections.map((section) => {
-            const isOpen = openSections[section.id] !== false;
-            return (
-              <div key={section.id} className={styles.section}>
-                <button
-                  type="button"
-                  className={styles.sectionHead}
-                  onClick={() =>
-                    setOpenSections((prev) => ({ ...prev, [section.id]: !isOpen }))
-                  }
-                >
-                  <span>{section.title}</span>
-                  <span className={styles.sectionChevron}>{isOpen ? "▲" : "▼"}</span>
-                </button>
-                {isOpen && (
-                  <div className={styles.sectionBody}>
-                    {interpolateScript(section.content, ctx)
-                      .split("\n")
-                      .map((line, i) => (
-                        <p key={i}>{line || "\u00A0"}</p>
-                      ))}
+          {editing && canEdit ? (
+            <>
+              <textarea
+                className={styles.editArea}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+                rows={8}
+              />
+              <button type="button" className={styles.saveBtn} disabled={saving} onClick={() => void saveScript()}>
+                {labels.save}
+              </button>
+            </>
+          ) : (
+            talkSections.map((section) => {
+              const isOpen = openSections[section.id] !== false;
+              return (
+                <div key={section.id} className={styles.section}>
+                  <button
+                    type="button"
+                    className={styles.sectionHead}
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, [section.id]: !isOpen }))
+                    }
+                  >
+                    <span>{section.title}</span>
+                    <span className={styles.sectionChevron}>{isOpen ? "▲" : "▼"}</span>
+                  </button>
+                  {isOpen && (
+                    <div className={styles.sectionBody}>
+                      {interpolateScript(section.content, ctx)
+                        .split("\n")
+                        .map((line, i) => (
+                          <p key={i}>{line || "\u00A0"}</p>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+
+          {!editing && objectionSections.length > 0 ? (
+            <div className={styles.objectionsBlock}>
+              <h4 className={styles.notesTitle}>{labels.objectionHandlers ?? "Objections"}</h4>
+              {objectionSections.map((section) => {
+                const isOpen = openSections[section.id] === true;
+                return (
+                  <div key={section.id} className={styles.objectionItem}>
+                    <button
+                      type="button"
+                      className={styles.objectionHead}
+                      onClick={() =>
+                        setOpenSections((prev) => ({ ...prev, [section.id]: !isOpen }))
+                      }
+                    >
+                      {section.title.replace(/^Objection —\s*/i, "")}
+                    </button>
+                    {isOpen ? (
+                      <p className={styles.objectionBody}>{interpolateScript(section.content, ctx)}</p>
+                    ) : null}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ) : null}
 
           {script.notes ? (
             <div className={styles.notesBlock}>
-              <h4 className={styles.notesTitle}>Admin notes</h4>
+              <h4 className={styles.notesTitle}>{labels.adminNotes}</h4>
               <p>{interpolateScript(script.notes, ctx)}</p>
             </div>
           ) : null}
 
           {script.attachments?.length > 0 ? (
             <div className={styles.attachments}>
-              <h4 className={styles.notesTitle}>Files</h4>
+              <h4 className={styles.notesTitle}>{labels.files}</h4>
               <ul>
                 {script.attachments.map((att) => (
                   <li key={att.id}>
-                    {att.mimeType.startsWith("text/") || att.name.match(/\.(txt|md|csv)$/i) ? (
-                      <details>
-                        <summary>{att.name}</summary>
-                        <pre className={styles.filePreview}>{att.content.slice(0, 4000)}</pre>
-                      </details>
-                    ) : (
-                      <a
-                        href={`data:${att.mimeType};base64,${att.content}`}
-                        download={att.name}
-                      >
-                        {att.name}
-                      </a>
-                    )}
+                    <a href={`data:${att.mimeType};base64,${att.content}`} download={att.name}>
+                      {att.name}
+                    </a>
                   </li>
                 ))}
               </ul>

@@ -15,6 +15,8 @@ import {
 } from "@atlascall/rbac";
 import type { AuthUser } from "@/auth/get-auth-context";
 import type { AuthMode } from "@/auth/session-config";
+import { ToastProvider } from "@/components/app-toast";
+import { NotificationCenter } from "@/components/notification-center";
 import styles from "./app-shell.module.css";
 
 type Props = {
@@ -51,23 +53,27 @@ const HREF: Record<NavItemId, string> = {
 
 const GROUPS: Record<RoleCode, { labelKey: keyof Dictionary["nav"]; items: NavItemId[] }[]> = {
   PLATFORM_SUPER_ADMIN: [
-    { labelKey: "groupPlatform", items: ["platform", "support", "integrations"] },
+    { labelKey: "groupPlatform", items: ["platform", "integrations"] },
     { labelKey: "groupOperations", items: ["dashboard", "live", "recordings", "reports"] },
-    { labelKey: "groupSettings", items: ["numbers", "billing", "compliance", "status"] },
+    { labelKey: "groupAccount", items: ["numbers", "billing", "compliance", "status"] },
   ],
   TENANT_ADMIN: [
-    { labelKey: "groupOperations", items: ["dashboard", "agent", "autodialer", "leads", "campaigns", "live"] },
-    { labelKey: "groupManagement", items: ["support", "users", "scripts", "sales", "reports", "recordings", "callbacks"] },
-    { labelKey: "groupSettings", items: ["numbers", "billing", "compliance", "status"] },
+    { labelKey: "groupOperations", items: ["dashboard"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "live", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "campaigns"] },
+    { labelKey: "groupManagement", items: ["users", "scripts", "sales", "reports", "recordings"] },
+    { labelKey: "groupAccount", items: ["support", "numbers", "billing", "compliance", "status"] },
   ],
   SUPERVISOR: [
-    { labelKey: "groupOperations", items: ["dashboard", "agent", "leads", "campaigns", "live"] },
-    { labelKey: "groupManagement", items: ["support", "scripts", "reports", "recordings"] },
-    { labelKey: "groupSettings", items: ["status"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live"] },
+    { labelKey: "groupCalling", items: ["agent", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "campaigns"] },
+    { labelKey: "groupManagement", items: ["scripts", "reports", "recordings", "support", "status"] },
   ],
   AGENT: [
-    { labelKey: "groupOperations", items: ["dashboard", "agent", "autodialer", "callbacks", "leads"] },
-    { labelKey: "groupManagement", items: ["support", "status"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "dashboard"] },
+    { labelKey: "groupAccount", items: ["support", "status"] },
   ],
 };
 
@@ -196,9 +202,14 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
           <p className={styles.crumb}>
             {dict.brand} · {isDemo ? dict.common.demoBanner : user?.name ?? dict.roles[role]}
           </p>
+          <NotificationCenter mode={mode} />
         </header>
         <div className={styles.content}>
-          <DictionaryProvider dict={dict}>{children}</DictionaryProvider>
+          <div className={styles.contentInner}>
+            <DictionaryProvider dict={dict}>
+              <ToastProvider>{children}</ToastProvider>
+            </DictionaryProvider>
+          </div>
         </div>
       </main>
     </div>

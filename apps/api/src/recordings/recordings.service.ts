@@ -1,0 +1,120 @@
+import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { createReadStream, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Response } from 'express';
+import {
+  signRecording,
+  verifyRecordingSignature,
+  silentWav,
+} from '../common/recording-sign.js';
+
+const prisma = new PrismaClient();
+
+@Injectable()
+export class RecordingsService {
+  async list(userOrgId: string | null, userRole: string, filter: { agentId?: string; campaignId?: string; from?: string; to?: string }) {
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+
+    const where: Record<string, unknown> = userRole === 'PLATFORM_SUPER_ADMIN' ? {} : { organizationId: userOrgId };
+    if (filter.from || filter.to) {
+      where.createdAt = {
+        ...(filter.from ? { gte: new Date(filter.from) } : {}),
+        ...(filter.to ? { lte: new Date(filter.to) } : {}),
+      };
+    }
+
+    const rows = await prisma.callRecording.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return rows.map((r) => {
+      const playback = this.buildPlaybackMeta(r.id, r.durationSec);
+      return {
+        id: r.id,
+        callId: r.callId,
+        leadName: r.leadName,
+        agentName: r.agentName,
+        campaignName: r.campaignName,
+        direction: r.direction,
+        durationSec: r.durationSec,
+        mimeType: r.mimeType,
+        sizeBytes: r.sizeBytes,
+        retainedUntil: r.retainedUntil?.toISOString() ?? null,
+        createdAt: r.createdAt.toISOString(),
+        hasAudio: true,
+        playbackUrl: playback.url,
+        playbackExpiresAt: playback.expiresAt,
+      };
+    });
+  }
+
+  async get(id: string, userOrgId: string | null, userRole: string) {
+    const row = await prisma.callRecording.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Recording not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && row.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    const playback = this.buildPlaybackMeta(row.id, row.durationSec);
+    return {
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      retainedUntil: row.retainedUntil?.toISOString() ?? null,
+      playbackUrl: playback.url,
+      playbackExpiresAt: playback.expiresAt,
+    };
+  }
+
+  getPlayback(id: string, userOrgId: string | null, userRole: string) {
+    return this.get(id, userOrgId, userRole).then((row) => {
+      const playback = this.buildPlaybackMeta(id, row.durationSec);
+      return {
+        id,
+        url: playback.url,
+        expiresAt: playback.expiresAt,
+        mimeType: row.mimeType,
+        durationSec: row.durationSec,
+      };
+    });
+  }
+
+  async streamPublic(id: string, expires: string, sig: string, res: Response) {
+    const expiresMs = Number(expires);
+    if (!verifyRecordingSignature(id, expiresMs, sig)) {
+      throw new BadRequestException({ code: 'INVALID_SIGNATURE', message: 'Link expired or invalid' });
+    }
+
+    const row = await prisma.callRecording.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Recording not found' });
+
+    const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
+    const filePath = join(root, row.storagePath);
+
+    res.setHeader('Content-Type', row.mimeType || 'audio/wav');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+
+    if (existsSync(filePath)) {
+      createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    const wav = silentWav(Math.max(1, Math.min(row.durationSec || 1, 30)));
+    res.setHeader('Content-Length', String(wav.length));
+    res.send(wav);
+  }
+
+  private buildPlaybackMeta(id: string, _durationSec: number) {
+    const expiresMs = Date.now() + 3_600_000;
+    const sig = signRecording(id, expiresMs);
+    const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? 'http://localhost:3000';
+    const url = `${webBase}/api/recordings/${id}/stream?expires=${expiresMs}&sig=${sig}`;
+    return {
+      url,
+      expiresAt: new Date(expiresMs).toISOString(),
+    };
+  }
+}

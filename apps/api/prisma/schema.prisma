@@ -145,6 +145,12 @@ enum UserRole {
   AGENT
 }
 
+enum RegistrationStatus {
+  pending
+  approved
+  rejected
+}
+
 model AuditLog {
   id         String   @id @default(cuid())
   userId     String
@@ -168,8 +174,12 @@ model User {
   role             UserRole
   organizationId   String?
   organization     Organization? @relation(fields: [organizationId], references: [id])
-  active           Boolean   @default(true)
-  createdAt        DateTime  @default(now())
+  active               Boolean            @default(true)
+  registrationStatus   RegistrationStatus @default(approved)
+  approvedAt           DateTime?
+  approvedById         String?
+  rejectionReason      String?
+  createdAt            DateTime           @default(now())
   updatedAt        DateTime  @updatedAt
   passwordHash     String?
   refreshTokenHash String?
@@ -369,20 +379,25 @@ model Call {
 }
 
 model Callback {
-  id          String         @id @default(cuid())
-  leadId      String
-  lead        Lead           @relation(fields: [leadId], references: [id])
-  agentId     String?
-  scheduledAt DateTime
-  timezone    String         @default("Europe/Paris")
-  reason      String?
-  notes       String?
-  status      CallbackStatus @default(scheduled)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id             String         @id @default(cuid())
+  organizationId String
+  leadId         String
+  lead           Lead           @relation(fields: [leadId], references: [id])
+  agentId        String?
+  createdById    String?
+  callId         String?
+  campaignId     String?
+  scheduledAt    DateTime
+  timezone       String         @default("Europe/Paris")
+  reason         String?
+  notes          String?
+  status         CallbackStatus @default(scheduled)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   @@index([leadId])
-  @@index([agentId, status])
+  @@index([organizationId, agentId, status])
+  @@index([organizationId, scheduledAt])
   @@index([scheduledAt])
 }
 
@@ -418,28 +433,41 @@ model Product {
 }
 
 model Campaign {
-  id               String         @id @default(cuid())
-  organizationId   String
-  name             String
-  description      String?
-  scriptId         String?
-  dialMode         DialMode       @default(preview)
-  state            CampaignState @default(draft)
-  phoneNumberId    String?
-  maxAttempts      Int            @default(3)
-  retryDelayMin    Int            @default(30)
-  concurrency      Int            @default(1)
-  callingHoursStart String        @default("09:00")
-  callingHoursEnd   String        @default("18:00")
-  workingDays      String[]       @default(["mon","tue","wed","thu","fri"])
-  startDate        DateTime?
-  endDate          DateTime?
-  leadCount        Int            @default(0)
-  connectedCount   Int            @default(0)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id                String         @id @default(cuid())
+  organizationId    String
+  name              String
+  description       String?
+  scriptId          String?
+  dialMode          DialMode       @default(preview)
+  state             CampaignState  @default(draft)
+  phoneNumberId     String?
+  maxAttempts       Int            @default(3)
+  retryDelayMin     Int            @default(30)
+  concurrency       Int            @default(1)
+  callingHoursStart String         @default("09:00")
+  callingHoursEnd   String         @default("18:00")
+  workingDays       String[]       @default(["mon", "tue", "wed", "thu", "fri"])
+  startDate         DateTime?
+  endDate           DateTime?
+  leadCount         Int            @default(0)
+  connectedCount    Int            @default(0)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  agents CampaignAgent[]
 
   @@index([organizationId, state])
+}
+
+model CampaignAgent {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  agentId    String
+  assignedAt DateTime @default(now())
+
+  @@unique([campaignId, agentId])
+  @@index([agentId])
 }
 
 model Script {
@@ -459,11 +487,30 @@ model Script {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  agentCopies ScriptAgentCopy[]
+
   @@index([organizationId, published])
 }
 
+model ScriptAgentCopy {
+  id             String   @id @default(cuid())
+  scriptId       String
+  script         Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  agentId        String
+  organizationId String
+  campaignId     String?
+  bodyText       String?
+  sections       Json     @default("[]")
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([scriptId, agentId, campaignId])
+  @@index([agentId, organizationId])
+}
+
 model SuppressionEntry {
-  id              String             @id @default(cuid())
+  id              String            @id @default(cuid())
   organizationId  String
   phone           String
   phoneNormalized String
@@ -476,4 +523,139 @@ model SuppressionEntry {
 
   @@unique([organizationId, phoneNormalized])
   @@index([organizationId, permanent, expiresAt])
+}
+
+enum NotificationType {
+  callback_due
+  callback_missed
+  import_complete
+  import_failed
+  support_reply
+  campaign_state
+  system
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  userId         String
+  organizationId String?
+  type           NotificationType @default(system)
+  title          String
+  body           String?
+  href           String?
+  read           Boolean          @default(false)
+  metadata       Json             @default("{}")
+  createdAt      DateTime         @default(now())
+
+  @@index([userId, read, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+enum SupportTicketStatus {
+  open
+  answered
+  closed
+}
+
+model SupportTicket {
+  id               String              @id @default(cuid())
+  organizationId   String?
+  subject          String
+  organizationName String
+  contactEmail     String
+  contactName      String
+  contactUserId    String?
+  status           SupportTicketStatus @default(open)
+  unreadByAdmin    Int                 @default(0)
+  unreadByClient   Int                 @default(0)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  messages         SupportMessage[]
+
+  @@index([organizationId, updatedAt])
+  @@index([contactEmail])
+}
+
+model SupportMessage {
+  id         String        @id @default(cuid())
+  ticketId   String
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderRole String
+  senderName String
+  body       String
+  createdAt  DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+enum LeadImportStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+model LeadImportJob {
+  id             String           @id @default(cuid())
+  organizationId String
+  userId         String
+  status         LeadImportStatus @default(pending)
+  fileName       String?
+  totalRows      Int              @default(0)
+  imported       Int              @default(0)
+  skipped        Int              @default(0)
+  errors         Int              @default(0)
+  errorDetails   Json?
+  createdAt      DateTime         @default(now())
+  completedAt    DateTime?
+
+  @@index([organizationId, createdAt])
+  @@index([userId])
+}
+
+enum AgentPresenceStatus {
+  offline
+  ready
+  on_call
+  paused
+  wrap_up
+}
+
+model AgentPresence {
+  id             String              @id @default(cuid())
+  userId         String              @unique
+  organizationId String
+  status         AgentPresenceStatus @default(offline)
+  pauseReason    String?
+  currentCallId  String?
+  campaignId     String?
+  updatedAt      DateTime            @updatedAt
+
+  @@index([organizationId, status])
+}
+
+model LeadNote {
+  id        String   @id @default(cuid())
+  leadId    String
+  authorId  String
+  authorName String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model DialerHopperEntry {
+  id             String   @id @default(cuid())
+  organizationId String
+  campaignId     String
+  leadId         String
+  priority       Int      @default(0)
+  lockedByAgent  String?
+  lockedAt       DateTime?
+  createdAt      DateTime @default(now())
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, priority])
+  @@index([organizationId])
 }

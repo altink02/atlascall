@@ -1,30 +1,96 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { DEMO_LEADS, DEMO_CAMPAIGNS } from "@/demo/seed";
 import type { DemoLead } from "@/demo/seed";
 import shared from "@/components/module-page.module.css";
 import styles from "./autodialer.module.css";
+import { ModuleInfo } from "@/components/module-info";
+import { useToast } from "@/components/app-toast";
 import { useDictionary } from "@/i18n/client-dict";
 import { t } from "@/i18n/format";
+import type { AuthMode } from "@/auth/session-config";
+import { mapApiCampaign, proxyJson, type ApiCampaign } from "@/lib/live-api";
 
 type DialState = "idle" | "queued" | "dialing" | "ringing" | "connected" | "failed";
 
-const CAMPAIGN = DEMO_CAMPAIGNS[0]!;
+type LeadRow = { id: string; name: string; company: string; phone: string; attempts: number };
 
-export function AutodialerClient() {
+const MODES = ["manual", "preview", "progressive"] as const;
+
+type Props = { authMode?: AuthMode };
+
+export function AutodialerClient({ authMode = "demo" }: Props) {
   const dict = useDictionary();
   const au = dict.autodialerUi;
+  const mi = dict.moduleInfo;
   const demo = dict.demo;
+  const { notify } = useToast();
+  const isLive = authMode === "real";
+
+  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const [campaignName, setCampaignName] = useState(DEMO_CAMPAIGNS[0]?.name ?? "Campaign");
+  const [dialerNumber, setDialerNumber] = useState(DEMO_CAMPAIGNS[0]?.dialerNumber ?? "—");
   const [dialState, setDialState] = useState<DialState>("idle");
-  const [queueSize, setQueueSize] = useState(DEMO_LEADS.length);
+  const [queueSize, setQueueSize] = useState(isLive ? 0 : DEMO_LEADS.length);
   const [callCount, setCallCount] = useState(0);
   const [connectedCount, setConnectedCount] = useState(0);
   const [failedCount, setFailedCount] = useState(0);
-  const [currentLead, setCurrentLead] = useState<DemoLead | null>(null);
+  const [currentLead, setCurrentLead] = useState<LeadRow | null>(null);
+  const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const [callSeconds, setCallSeconds] = useState(0);
-  const [selectedMode, setSelectedMode] = useState("preview");
+  const [selectedMode, setSelectedMode] = useState<(typeof MODES)[number]>("preview");
+  const [queuePreview, setQueuePreview] = useState<LeadRow[]>([]);
+  const [loading, setLoading] = useState(isLive);
+  const [telephonyHint, setTelephonyHint] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const loadCampaign = useCallback(async () => {
+    if (!isLive) return;
+    setLoading(true);
+    const res = await proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=50");
+    if (res.ok && res.data?.campaigns?.length) {
+      const running = res.data.campaigns.find((c) => c.state === "running")
+        ?? res.data.campaigns.find((c) => c.state === "ready")
+        ?? res.data.campaigns[0];
+      if (running) {
+        const mapped = mapApiCampaign(running);
+        setCampaignId(running.id);
+        setCampaignName(mapped.name);
+        setDialerNumber(mapped.dialerNumber);
+        setQueueSize(mapped.leads);
+        setSelectedMode(
+          mapped.mode === "manual" || mapped.mode === "preview" || mapped.mode === "progressive"
+            ? mapped.mode
+            : "preview",
+        );
+      }
+    }
+    const status = await proxyJson<{ telephonyConfigured?: boolean; telephonyProvider?: string }>("billing/status");
+    if (status.ok && status.data && !status.data.telephonyConfigured) {
+      setTelephonyHint("Add TELEPHONY_PROVIDER + API keys for live calls. Mock/simulated until then.");
+    }
+    setLoading(false);
+  }, [isLive]);
+
+  useEffect(() => {
+    void loadCampaign();
+  }, [loadCampaign]);
+
+  const previewLead = queuePreview[0] ?? (isLive ? null : DEMO_LEADS[0] ?? null);
+  const displayLead = currentLead ?? (previewLead ? {
+    id: previewLead.id,
+    name: previewLead.name,
+    company: previewLead.company,
+    phone: previewLead.phone,
+    attempts: previewLead.attempts,
+  } : null);
+
+  const modeLabel = (mode: (typeof MODES)[number]) => {
+    if (mode === "manual") return au.modeManual;
+    if (mode === "preview") return au.modePreview;
+    return au.modeProgressive;
+  };
 
   useEffect(() => {
     if (dialState === "connected") {
@@ -38,15 +104,94 @@ export function AutodialerClient() {
     };
   }, [dialState]);
 
-  const startQueue = () => {
-    setDialState("queued");
-    const next = DEMO_LEADS[callCount % DEMO_LEADS.length]!;
-    setCurrentLead(next);
-    setTimeout(() => {
-      setDialState("dialing");
-      setTimeout(() => {
+  const startQueue = async () => {
+    if (isLive) {
+      if (!campaignId) {
+        notify(au.queueEmptySub, "error");
+        return;
+      }
+      setDialState("queued");
+      const res = await proxyJson<{
+        blocked?: boolean;
+        reasons?: string[];
+        call?: { id: string; status: string };
+        lead?: { id: string; firstName: string; lastName: string; company?: string; phone: string; attemptCount?: number };
+        provider?: { status: string };
+        telephonyMode?: string;
+      }>("dialer/dial", {
+        method: "POST",
+        body: JSON.stringify({ campaignId }),
+      });
+
+      if (!res.ok) {
+        notify(res.error ?? au.statusFailed, "error");
+        setDialState("idle");
+        return;
+      }
+
+      const data = res.data!;
+      if (data.blocked) {
+        notify(data.reasons?.join(", ") ?? "Blocked by compliance", "error");
+        setDialState("idle");
+        setFailedCount((c) => c + 1);
+        void loadCampaign();
+        return;
+      }
+
+      if (!data.lead || !data.call) {
+        notify(au.queueEmpty, "info");
+        setDialState("idle");
+        return;
+      }
+
+      const lead: LeadRow = {
+        id: data.lead.id,
+        name: `${data.lead.firstName} ${data.lead.lastName}`.trim(),
+        company: data.lead.company ?? "—",
+        phone: data.lead.phone,
+        attempts: data.lead.attemptCount ?? 0,
+      };
+      setCurrentLead(lead);
+      setCurrentCallId(data.call.id);
+      setCallCount((c) => c + 1);
+
+      const st = data.call.status;
+      if (st === "answered" || data.provider?.status === "answered") {
+        setDialState("connected");
+        setConnectedCount((c) => c + 1);
+      } else if (st === "ringing" || data.provider?.status === "ringing") {
         setDialState("ringing");
-        setTimeout(() => {
+        window.setTimeout(() => {
+          setDialState("connected");
+          setConnectedCount((c) => c + 1);
+        }, 2000);
+      } else if (st === "failed" || st === "busy" || st === "no_answer") {
+        setDialState("failed");
+        setFailedCount((c) => c + 1);
+        window.setTimeout(() => {
+          setDialState("idle");
+          setCurrentLead(null);
+          setCurrentCallId(null);
+          void loadCampaign();
+        }, 800);
+      } else {
+        setDialState("connected");
+        setConnectedCount((c) => c + 1);
+      }
+      setQueueSize((q) => Math.max(0, q - 1));
+      return;
+    }
+
+    // Demo mode
+    const lead = DEMO_LEADS[Math.max(0, DEMO_LEADS.length - queueSize)] ?? DEMO_LEADS[0];
+    if (queueSize <= 0 || !lead) return;
+    setDialState("queued");
+    setCurrentLead({ id: lead.id, name: lead.name, company: lead.company, phone: lead.phone, attempts: lead.attempts });
+    window.setTimeout(() => {
+      setDialState("dialing");
+      window.setTimeout(() => {
+        setDialState("ringing");
+        window.setTimeout(() => {
           setDialState("connected");
           setCallCount((c) => c + 1);
           setConnectedCount((c) => c + 1);
@@ -59,38 +204,52 @@ export function AutodialerClient() {
     if (dialState === "connected" || dialState === "ringing" || dialState === "dialing") {
       setDialState("failed");
       setFailedCount((c) => c + 1);
-      setTimeout(() => setDialState("idle"), 500);
+      window.setTimeout(() => {
+        setDialState("idle");
+        setCurrentLead(null);
+        setCurrentCallId(null);
+        if (isLive) void loadCampaign();
+      }, 500);
     }
   };
 
-  const handleDisposition = () => {
+  const handleDisposition = async (disposition: string) => {
+    if (isLive && currentCallId) {
+      await proxyJson("dialer/wrap-up", {
+        method: "POST",
+        body: JSON.stringify({ callId: currentCallId, disposition }),
+      });
+    }
     setQueueSize((q) => Math.max(0, q - 1));
     setDialState("idle");
-    if (queueSize <= 1) setCurrentLead(null);
+    setCurrentLead(null);
+    setCurrentCallId(null);
+    if (isLive) void loadCampaign();
   };
 
   const fmtTime = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
   const statusLabel =
-    dialState === "idle"
-      ? au.statusReady
-      : dialState === "queued"
-        ? au.statusQueued
-        : dialState === "dialing"
-          ? au.statusDialing
-          : dialState === "ringing"
-            ? au.statusRinging
-            : dialState === "connected"
-              ? au.statusConnected
+    dialState === "idle" ? au.statusReady
+      : dialState === "queued" ? au.statusQueued
+        : dialState === "dialing" ? au.statusDialing
+          : dialState === "ringing" ? au.statusRinging
+            : dialState === "connected" ? au.statusConnected
               : au.statusFailed;
 
   const avatarClass =
-    dialState === "connected"
-      ? `${styles.avatar} ${styles.avatarConnected}`
-      : dialState === "ringing" || dialState === "dialing"
-        ? `${styles.avatar} ${styles.avatarRinging}`
+    dialState === "connected" ? `${styles.avatar} ${styles.avatarConnected}`
+      : dialState === "ringing" || dialState === "dialing" ? `${styles.avatar} ${styles.avatarRinging}`
         : styles.avatar;
+
+  const visibleQueue = useMemo(() => {
+    if (isLive) return queuePreview;
+    const idx = Math.max(0, DEMO_LEADS.length - queueSize);
+    return DEMO_LEADS.slice(idx, idx + Math.min(queueSize, 10)).map((l) => ({
+      id: l.id, name: l.name, company: l.company, phone: l.phone, attempts: l.attempts,
+    }));
+  }, [isLive, queuePreview, queueSize]);
 
   return (
     <div className={shared.page}>
@@ -99,23 +258,35 @@ export function AutodialerClient() {
           <p className={shared.eyebrow}>{au.eyebrow}</p>
           <h1 className={shared.heroTitle}>{demo.pageAutodialer}</h1>
           <p className={shared.heroLead}>
-            {dict.common.campaign}: <strong>{CAMPAIGN.name}</strong> · {dict.common.mode}: <strong>{selectedMode}</strong>
+            {dict.common.campaign}: <strong>{campaignName}</strong> · {dict.common.mode}:{" "}
+            <strong>{modeLabel(selectedMode)}</strong>
           </p>
         </div>
-        <div className={shared.chipRow}>
-          <span className={styles.statusMuted}>{dict.common.mode}</span>
-          {["manual", "preview", "progressive"].map((mode) => (
+        <div className={shared.heroActions}>
+          {MODES.map((mode) => (
             <button
               key={mode}
               type="button"
               className={selectedMode === mode ? shared.chipActive : shared.chip}
               onClick={() => setSelectedMode(mode)}
             >
-              {mode}
+              {modeLabel(mode)}
             </button>
           ))}
+          <ModuleInfo
+            buttonLabel={mi.button}
+            closeLabel={mi.close}
+            whoLabel={mi.whoUses}
+            workflowLabel={mi.workflow}
+            rulesLabel={mi.rules}
+            content={mi.autodialer}
+          />
         </div>
       </header>
+
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {telephonyHint ? <p className={shared.heroLead}>{telephonyHint}</p> : null}
+      {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       <div className={shared.statsRow}>
         {[
@@ -130,9 +301,7 @@ export function AutodialerClient() {
           },
         ].map(({ label, value, color }) => (
           <article key={label} className={shared.statCard}>
-            <span className={shared.statValue} style={{ color }}>
-              {value}
-            </span>
+            <span className={shared.statValue} style={{ color }}>{value}</span>
             <span className={shared.statLabel}>{label}</span>
           </article>
         ))}
@@ -145,66 +314,48 @@ export function AutodialerClient() {
             <span className={styles.statusMuted}>{statusLabel}</span>
           </div>
           <div className={styles.callBody}>
-            {currentLead ? (
+            {displayLead && (queueSize > 0 || dialState !== "idle") ? (
               <div className={styles.callCenter}>
                 <div className={styles.cliRow}>
-                  <span className={styles.cliNumber}>{CAMPAIGN.dialerNumber}</span>
+                  <span className={styles.cliNumber}>{dialerNumber}</span>
                   <span className={styles.cliBadge}>{au.cli}</span>
                 </div>
                 <div className={avatarClass}>
                   {dialState === "connected" ? "🔊" : dialState === "ringing" ? "📲" : "📞"}
                 </div>
-                <h2 className={styles.leadName}>{currentLead.name}</h2>
-                <p className={styles.leadCompany}>{currentLead.company}</p>
-                <p className={styles.leadPhone}>{currentLead.phone}</p>
-                {dialState === "connected" && (
-                  <div className={styles.timer}>{fmtTime(callSeconds)}</div>
-                )}
+                <h2 className={styles.leadName}>{displayLead.name}</h2>
+                <p className={styles.leadCompany}>{displayLead.company}</p>
+                <p className={styles.leadPhone}>{displayLead.phone}</p>
+                {dialState === "connected" && <div className={styles.timer}>{fmtTime(callSeconds)}</div>}
                 <div className={styles.actions}>
                   {dialState === "idle" && (
-                    <button
-                      type="button"
-                      className={`${styles.actionBig} ${styles.actionSuccess}`}
-                      onClick={startQueue}
-                    >
+                    <button type="button" className={`${styles.actionBig} ${styles.actionSuccess}`} onClick={() => void startQueue()}>
                       {au.startQueue} ({queueSize})
                     </button>
                   )}
                   {(dialState === "dialing" || dialState === "ringing") && (
-                    <button
-                      type="button"
-                      className={`${styles.actionBig} ${styles.actionDanger}`}
-                      onClick={hangup}
-                    >
+                    <button type="button" className={`${styles.actionBig} ${styles.actionDanger}`} onClick={hangup}>
                       {dict.common.cancel}
                     </button>
                   )}
                   {dialState === "connected" && (
                     <>
-                      <button
-                        type="button"
-                        className={`${styles.actionBig} ${styles.actionDanger}`}
-                        onClick={hangup}
-                      >
+                      <button type="button" className={`${styles.actionBig} ${styles.actionDanger}`} onClick={hangup}>
                         {demo.hangup}
                       </button>
                       <div className={styles.dispGrid}>
-                        {[au.interested, au.callback, au.noAnswer, au.busy].map((disp) => (
-                          <button
-                            key={disp}
-                            type="button"
-                            className={styles.dispBtn}
-                            onClick={handleDisposition}
-                          >
-                            {disp}
-                          </button>
-                        ))}
+                        {[au.interested, au.callback, au.noAnswer, au.busy].map((disp, i) => {
+                          const codes = ["interested", "callback", "no_answer", "busy"];
+                          return (
+                            <button key={disp} type="button" className={styles.dispBtn} onClick={() => void handleDisposition(codes[i] ?? "contacted")}>
+                              {disp}
+                            </button>
+                          );
+                        })}
                       </div>
                     </>
                   )}
-                  {dialState === "queued" && (
-                    <p className={styles.statusMuted}>{au.waitingLead}</p>
-                  )}
+                  {dialState === "queued" && <p className={styles.statusMuted}>{au.waitingLead}</p>}
                 </div>
               </div>
             ) : (
@@ -220,19 +371,14 @@ export function AutodialerClient() {
         <div className={styles.callPanel}>
           <div className={shared.panelHead}>
             <span className={shared.panelHeadTitle}>{au.queue}</span>
-            <span className={styles.statusMuted}>({queueSize} leads)</span>
+            <span className={styles.statusMuted}>({queueSize} {au.queueLeadsLabel})</span>
           </div>
           <div className={styles.queueList}>
-            {DEMO_LEADS.slice(0, Math.min(queueSize, 10)).map((lead, idx) => {
+            {visibleQueue.map((lead, idx) => {
               const active = idx === 0 && dialState !== "idle";
               return (
-                <div
-                  key={lead.id}
-                  className={active ? `${styles.queueItem} ${styles.queueItemActive}` : styles.queueItem}
-                >
-                  <span className={active ? `${styles.queueNum} ${styles.queueNumActive}` : styles.queueNum}>
-                    {idx + 1}
-                  </span>
+                <div key={lead.id} className={active ? `${styles.queueItem} ${styles.queueItemActive}` : styles.queueItem}>
+                  <span className={active ? `${styles.queueNum} ${styles.queueNumActive}` : styles.queueNum}>{idx + 1}</span>
                   <div className={styles.queueMeta}>
                     <p className={styles.queueName}>{lead.name}</p>
                     <p className={styles.queuePhone}>{lead.phone}</p>

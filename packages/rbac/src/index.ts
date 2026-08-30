@@ -114,7 +114,6 @@ export function navForRole(role: RoleCode): NavItemId[] {
     case "PLATFORM_SUPER_ADMIN":
       return [
         "platform",
-        "support",
         "dashboard",
         "live",
         "recordings",
@@ -152,6 +151,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "recordings",
         "leads",
         "campaigns",
+        "callbacks",
         "reports",
         "agent",
         "status",

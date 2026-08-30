@@ -94,6 +94,9 @@ Proposer une démo de 15 minutes. Confirmer email et créneau.`,
     { id: 'opening', title: 'Opening', content: "Bonjour {{firstName}}, je m'appelle {{agentName}} de AtlasCall." },
     { id: 'discovery', title: 'Discovery', content: 'Questions sur téléphonie et équipe commerciale.' },
     { id: 'closing', title: 'Closing', content: 'Proposer une démo de 15 minutes.' },
+    { id: 'objection-price', title: 'Objection — Price', content: 'ROI vs coût opérateur actuel.' },
+    { id: 'objection-time', title: 'Objection — No time', content: 'Proposer 10 min demain.' },
+    { id: 'objection-email', title: 'Objection — Email', content: 'Résumé personnalisé après 5 min.' },
   ],
   attachments: [],
   published: true,
@@ -166,6 +169,109 @@ async function ensureDefaultScripta(orgId: string) {
   });
 }
 
+async function ensureDemoData(orgId: string) {
+  const agent = await prisma.user.findFirst({ where: { email: 'agent@demo-atlascall.io' } });
+  const script = await prisma.script.findFirst({ where: { organizationId: orgId, published: true } });
+  if (!agent || !script) return;
+
+  let campaign = await prisma.campaign.findFirst({ where: { organizationId: orgId, name: 'FR B2B Sales — Paris' } });
+  if (!campaign) {
+    campaign = await prisma.campaign.create({
+      data: {
+        organizationId: orgId,
+        name: 'FR B2B Sales — Paris',
+        description: 'Demo outbound campaign',
+        scriptId: script.id,
+        dialMode: 'preview',
+        state: 'ready',
+        maxAttempts: 3,
+        leadCount: 3,
+      },
+    });
+    await prisma.campaignAgent.create({
+      data: { campaignId: campaign.id, agentId: agent.id },
+    });
+  }
+
+  const leads = [
+    { firstName: 'Camille', lastName: 'Dupont', company: 'Nord Soft', phone: '+33611000001' },
+    { firstName: 'Jonas', lastName: 'Berg', company: 'Alpine Retail', phone: '+33611000002' },
+    { firstName: 'Elena', lastName: 'Krasniqi', company: 'Balkan Trade', phone: '+33611000003' },
+  ];
+
+  for (const l of leads) {
+    const phoneNormalized = l.phone;
+    const existing = await prisma.lead.findFirst({ where: { organizationId: orgId, phoneNormalized } });
+    let lead = existing;
+    if (!lead) {
+      lead = await prisma.lead.create({
+        data: {
+          organizationId: orgId,
+          firstName: l.firstName,
+          lastName: l.lastName,
+          company: l.company,
+          phone: l.phone,
+          phoneNormalized,
+          consentStatus: 'granted',
+          consentSource: 'demo',
+          consentDate: new Date(),
+        },
+      });
+    }
+    await prisma.dialerHopperEntry.upsert({
+      where: { campaignId_leadId: { campaignId: campaign.id, leadId: lead.id } },
+      create: { organizationId: orgId, campaignId: campaign.id, leadId: lead.id },
+      update: {},
+    });
+
+    const cbExists = await prisma.callback.findFirst({ where: { leadId: lead.id, agentId: agent.id } });
+    if (!cbExists) {
+      const scheduledAt = new Date();
+      scheduledAt.setHours(scheduledAt.getHours() + (l.firstName === 'Jonas' ? -2 : 24));
+      await prisma.callback.create({
+        data: {
+          organizationId: orgId,
+          leadId: lead.id,
+          agentId: agent.id,
+          createdById: agent.id,
+          campaignId: campaign.id,
+          scheduledAt,
+          reason: 'Demo follow-up',
+          notes: 'Seeded callback',
+          status: scheduledAt <= new Date() ? 'due' : 'scheduled',
+        },
+      });
+    }
+  }
+
+  await prisma.agentPresence.upsert({
+    where: { userId: agent.id },
+    create: { userId: agent.id, organizationId: orgId, status: 'ready', campaignId: campaign.id },
+    update: { status: 'ready', campaignId: campaign.id },
+  });
+
+  const existingRec = await prisma.callRecording.count({ where: { organizationId: orgId } });
+  if (existingRec === 0) {
+    const demoLead = await prisma.lead.findFirst({ where: { organizationId: orgId } });
+    if (demoLead) {
+      await prisma.callRecording.create({
+        data: {
+          organizationId: orgId,
+          callId: `seed-call-${demoLead.id}`,
+          leadName: `${demoLead.firstName} ${demoLead.lastName}`,
+          agentName: agent.name,
+          campaignName: campaign.name,
+          direction: 'outbound',
+          durationSec: 45,
+          storagePath: `demo/${demoLead.id}.wav`,
+          mimeType: 'audio/wav',
+          sizeBytes: 0,
+        },
+      });
+    }
+  }
+}
+
 export async function runSeed() {
   console.log('Seeding AtlasCall accounts…');
   await ensurePlans();
@@ -177,6 +283,7 @@ export async function runSeed() {
   }
 
   await ensureDefaultScripta(demoOrg.id);
+  await ensureDemoData(demoOrg.id);
 
   await prisma.subscription.upsert({
     where: { organizationId: demoOrg.id },

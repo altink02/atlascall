@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { ModuleInfo } from "@/components/module-info";
 import styles from "./scripts.module.css";
 import type { AuthMode } from "@/auth/session-config";
 import type { Dictionary } from "@/i18n/types";
@@ -33,6 +36,7 @@ function emptyForm() {
 
 export function ScriptsClient({ dict, authMode }: Props) {
   const sp = dict.scriptsPage;
+  const mi = dict.moduleInfo;
   const [scripts, setScripts] = useState<ScriptaDoc[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -221,22 +225,37 @@ export function ScriptsClient({ dict, authMode }: Props) {
   const activeScript = getActiveScripta(scripts);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div className={styles.headerInfo}>
-          <p className={styles.eyebrow}>Scripta</p>
-          <h1>{dict.nav.scripts}</h1>
-          <p>{sp.lead}</p>
-          {activeScript ? (
-            <p className={styles.activeHint}>
-              {sp.activeScript}: <strong>{activeScript.name}</strong> (v{activeScript.versionNum})
-            </p>
-          ) : null}
-        </div>
-        <button type="button" className={styles.primaryBtn} onClick={startCreate}>
-          {sp.newScript}
-        </button>
-      </div>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={dict.nav.scripts}
+        title={dict.nav.scripts}
+        lead={
+          <>
+            {sp.lead}
+            {activeScript ? (
+              <span className={styles.activeHint}>
+                {" "}
+                {sp.activeScript}: <strong>{activeScript.name}</strong> (v{activeScript.versionNum})
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            <button type="button" className={shared.btnPrimary} onClick={startCreate}>
+              {sp.newScript}
+            </button>
+            <ModuleInfo
+              buttonLabel={mi.button}
+              closeLabel={mi.close}
+              whoLabel={mi.whoUses}
+              workflowLabel={mi.workflow}
+              rulesLabel={mi.rules}
+              content={mi.scripts}
+            />
+          </>
+        }
+      />
 
       {error ? <p className={styles.errorBanner}>{error}</p> : null}
 

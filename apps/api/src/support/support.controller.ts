@@ -22,55 +22,63 @@ export class SupportController {
   constructor(@Inject(SupportService) private readonly support: SupportService) {}
 
   @Get('tickets')
-  list(@CurrentUser() user: any) {
+  async list(@CurrentUser() user: any) {
     const data =
       user.role === 'PLATFORM_SUPER_ADMIN'
-        ? this.support.listForAdmin()
-        : this.support.listForClient(user.email);
+        ? await this.support.listForAdmin()
+        : await this.support.listForClient(user.email, user.orgId);
     return { success: true, data, error: null };
   }
 
   @Get('unread')
-  unread(@CurrentUser() user: any) {
+  async unread(@CurrentUser() user: any) {
     if (user.role !== 'PLATFORM_SUPER_ADMIN') {
       return { success: true, data: { count: 0 }, error: null };
     }
-    return { success: true, data: { count: this.support.adminUnreadCount() }, error: null };
+    return { success: true, data: { count: await this.support.adminUnreadCount() }, error: null };
   }
 
   @Get('tickets/:id')
-  get(@Param('id') id: string, @CurrentUser() user: any) {
+  async get(@Param('id') id: string, @CurrentUser() user: any) {
     return {
       success: true,
-      data: this.support.get(id, user.role, user.email),
+      data: await this.support.get(id, user.role, user.email),
       error: null,
     };
   }
 
   @Post('tickets')
-  create(@Body() body: unknown) {
+  async create(@Body() body: unknown, @CurrentUser() user: any) {
     const dto = CreateTicketSchema.parse(body);
-    return { success: true, data: this.support.create(dto), error: null };
+    return {
+      success: true,
+      data: await this.support.create({
+        ...dto,
+        organizationId: user.orgId ?? null,
+        contactUserId: user.sub ?? null,
+      }),
+      error: null,
+    };
   }
 
   @Post('tickets/:id/reply')
-  reply(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
+  async reply(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
     const dto = ReplySchema.parse(body);
     const senderRole = user.role === 'PLATFORM_SUPER_ADMIN' ? 'admin' as const : 'client' as const;
-    const senderName = user.role === 'PLATFORM_SUPER_ADMIN' ? 'Platform Support' : (user.email ?? 'Client');
+    const senderName = user.role === 'PLATFORM_SUPER_ADMIN' ? 'Platform Support' : (user.name ?? user.email ?? 'Client');
     return {
       success: true,
-      data: this.support.reply(id, senderRole, senderName, dto.body, user.role, user.email),
+      data: await this.support.reply(id, senderRole, senderName, dto.body, user.role, user.email),
       error: null,
     };
   }
 
   @Post('tickets/:id/read')
-  markRead(@Param('id') id: string, @CurrentUser() user: any) {
+  async markRead(@Param('id') id: string, @CurrentUser() user: any) {
     const reader = user.role === 'PLATFORM_SUPER_ADMIN' ? 'admin' as const : 'client' as const;
     return {
       success: true,
-      data: this.support.markRead(id, reader, user.role, user.email),
+      data: await this.support.markRead(id, reader, user.role, user.email),
       error: null,
     };
   }

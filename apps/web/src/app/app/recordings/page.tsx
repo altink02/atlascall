@@ -5,14 +5,14 @@ import { can } from "@atlascall/rbac";
 import { RecordingsClient } from "./recordings-client";
 
 export default async function RecordingsPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { locale, role, authMode } = await getAppContext();
   if (!can(role, "ops.recordings.review")) {
     redirect("/app");
   }
 
   return (
     <AppShell active="/app/recordings">
-      <RecordingsClient locale={locale} />
+      <RecordingsClient locale={locale} authMode={authMode} />
     </AppShell>
   );
 }

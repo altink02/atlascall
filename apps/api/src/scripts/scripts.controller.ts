@@ -71,4 +71,41 @@ export class ScriptsController {
       error: null,
     };
   }
+
+  @Get(':id/agent-copy')
+  async agentCopy(
+    @Param('id') scriptId: string,
+    @CurrentUser() user: { sub: string; orgId?: string | null },
+  ) {
+    return {
+      success: true,
+      data: await this.scripts.getAgentCopy(user.sub, user.orgId ?? null, scriptId),
+      error: null,
+    };
+  }
+
+  @Patch('agent-copy/:copyId')
+  async updateAgentCopy(
+    @Param('copyId') copyId: string,
+    @CurrentUser() user: { sub: string; orgId?: string | null },
+    @Body() body: { bodyText?: string; sections?: unknown[]; notes?: string },
+  ) {
+    return {
+      success: true,
+      data: await this.scripts.updateAgentCopy(user.sub, user.orgId ?? null, copyId, body),
+      error: null,
+    };
+  }
+
+  @Post('agent-copy/:copyId/reset')
+  async resetAgentCopy(
+    @Param('copyId') copyId: string,
+    @CurrentUser() user: { role: string; orgId?: string | null },
+  ) {
+    return {
+      success: true,
+      data: await this.scripts.resetAgentCopy(copyId, user.role, user.orgId ?? null),
+      error: null,
+    };
+  }
 }

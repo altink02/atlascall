@@ -38,6 +38,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(registerJson, { status: registerRes.status });
     }
 
+    const regData = (registerJson as { data?: { pendingApproval?: boolean } }).data;
+    if (regData?.pendingApproval) {
+      return NextResponse.json({
+        success: true,
+        data: regData,
+      });
+    }
+
     const loginRes = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },

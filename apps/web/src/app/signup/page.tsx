@@ -57,6 +57,7 @@ export default async function SignupPage() {
             registrationFailed: dict.signup.registrationFailed,
             serverUnreachable: dict.signup.serverUnreachable,
             loadingLabel: dict.common.loading,
+            pendingApproval: s.pendingApproval,
           }}
         />
       </Suspense>

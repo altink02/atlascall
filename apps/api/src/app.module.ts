@@ -11,6 +11,15 @@ import { UsersModule } from './users/users.module.js';
 import { CallsModule } from './calls/calls.module.js';
 import { SupportModule } from './support/support.module.js';
 import { ScriptsModule } from './scripts/scripts.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { CallbacksModule } from './callbacks/callbacks.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { ComplianceModule } from './compliance/compliance.module.js';
+import { DialerModule } from './dialer/dialer.module.js';
+import { LiveModule } from './live/live.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { RecordingsModule } from './recordings/recordings.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { PrismaClient } from '@prisma/client';
 
@@ -29,6 +38,15 @@ const prisma = new PrismaClient();
     CallsModule,
     SupportModule,
     ScriptsModule,
+    PlatformModule,
+    CallbacksModule,
+    NotificationsModule,
+    CampaignsModule,
+    ComplianceModule,
+    DialerModule,
+    LiveModule,
+    ReportsModule,
+    RecordingsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

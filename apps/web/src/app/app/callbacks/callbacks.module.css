@@ -206,5 +206,26 @@
 
 @media (max-width: 640px) {
   .callbackCard { grid-template-columns: 1fr; }
-  .callbackActions { flex-direction: row; align-items: center; }
+  .callbackActions { flex-direction: row; align-items: center; flex-wrap: wrap; }
+}
+
+.overdueBadge {
+  font-size: 0.72rem;
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  color: #ef4444;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 1px solid #ef4444;
+}
+
+.reasonLine {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0;
+}
+
+.completedHint {
+  font-size: 0.78rem;
+  color: var(--muted);
 }

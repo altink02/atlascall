@@ -1,117 +1,187 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { PrismaClient, SupportTicketStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
-export type SupportMessage = {
-  id: string;
-  ticketId: string;
-  senderRole: 'client' | 'admin';
-  senderName: string;
-  body: string;
-  createdAt: string;
-};
+const prisma = new PrismaClient();
 
-export type SupportTicket = {
+function toTicketDto(row: {
   id: string;
   subject: string;
   organizationName: string;
   contactEmail: string;
   contactName: string;
-  status: 'open' | 'answered' | 'closed';
+  status: SupportTicketStatus;
   unreadByAdmin: number;
   unreadByClient: number;
-  createdAt: string;
-  updatedAt: string;
-  messages: SupportMessage[];
-};
+  createdAt: Date;
+  updatedAt: Date;
+  messages: {
+    id: string;
+    ticketId: string;
+    senderRole: string;
+    senderName: string;
+    body: string;
+    createdAt: Date;
+  }[];
+}) {
+  return {
+    id: row.id,
+    subject: row.subject,
+    organizationName: row.organizationName,
+    contactEmail: row.contactEmail,
+    contactName: row.contactName,
+    status: row.status,
+    unreadByAdmin: row.unreadByAdmin,
+    unreadByClient: row.unreadByClient,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    messages: row.messages.map((m) => ({
+      id: m.id,
+      ticketId: m.ticketId,
+      senderRole: m.senderRole,
+      senderName: m.senderName,
+      body: m.body,
+      createdAt: m.createdAt.toISOString(),
+    })),
+  };
+}
 
 @Injectable()
 export class SupportService {
-  private tickets = new Map<string, SupportTicket>();
+  constructor(private readonly notifications: NotificationsService) {}
 
-  listForAdmin(): SupportTicket[] {
-    return [...this.tickets.values()].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
+  async listForAdmin() {
+    const rows = await prisma.supportTicket.findMany({
+      orderBy: { updatedAt: 'desc' },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+    return rows.map(toTicketDto);
   }
 
-  listForClient(email: string): SupportTicket[] {
-    return [...this.tickets.values()]
-      .filter((t) => t.contactEmail.toLowerCase() === email.toLowerCase())
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  async listForClient(email: string, orgId?: string | null) {
+    const rows = await prisma.supportTicket.findMany({
+      where: {
+        OR: [
+          { contactEmail: { equals: email, mode: 'insensitive' } },
+          ...(orgId ? [{ organizationId: orgId }] : []),
+        ],
+      },
+      orderBy: { updatedAt: 'desc' },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+    return rows.map(toTicketDto);
   }
 
-  get(id: string, userRole: string, userEmail?: string): SupportTicket {
-    const ticket = this.tickets.get(id);
+  async get(id: string, userRole: string, userEmail?: string) {
+    const ticket = await prisma.supportTicket.findUnique({
+      where: { id },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
     if (!ticket) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Ticket not found' });
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && ticket.contactEmail.toLowerCase() !== (userEmail ?? '').toLowerCase()) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
-    return ticket;
+    return toTicketDto(ticket);
   }
 
-  create(input: {
+  async create(input: {
     subject: string;
     organizationName: string;
     contactEmail: string;
     contactName: string;
     message: string;
-  }): SupportTicket {
-    const id = 'tkt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-    const now = new Date().toISOString();
-    const msg: SupportMessage = {
-      id: 'msg_' + Date.now(),
-      ticketId: id,
-      senderRole: 'client',
-      senderName: input.contactName,
-      body: input.message,
-      createdAt: now,
-    };
-    const ticket: SupportTicket = {
-      id,
-      subject: input.subject,
-      organizationName: input.organizationName,
-      contactEmail: input.contactEmail,
-      contactName: input.contactName,
-      status: 'open',
-      unreadByAdmin: 1,
-      unreadByClient: 0,
-      createdAt: now,
-      updatedAt: now,
-      messages: [msg],
-    };
-    this.tickets.set(id, ticket);
-    return ticket;
-  }
-
-  reply(id: string, senderRole: 'client' | 'admin', senderName: string, body: string, userRole: string, userEmail?: string): SupportTicket {
-    const ticket = this.get(id, userRole, userEmail);
-    const now = new Date().toISOString();
-    ticket.messages.push({
-      id: 'msg_' + Date.now(),
-      ticketId: id,
-      senderRole,
-      senderName,
-      body,
-      createdAt: now,
+    organizationId?: string | null;
+    contactUserId?: string | null;
+  }) {
+    const ticket = await prisma.supportTicket.create({
+      data: {
+        subject: input.subject,
+        organizationName: input.organizationName,
+        contactEmail: input.contactEmail,
+        contactName: input.contactName,
+        organizationId: input.organizationId ?? null,
+        contactUserId: input.contactUserId ?? null,
+        unreadByAdmin: 1,
+        messages: {
+          create: {
+            senderRole: 'client',
+            senderName: input.contactName,
+            body: input.message,
+          },
+        },
+      },
+      include: { messages: true },
     });
-    ticket.updatedAt = now;
-    if (senderRole === 'admin') {
-      ticket.status = 'answered';
-      ticket.unreadByClient += 1;
-    } else {
-      ticket.status = 'open';
-      ticket.unreadByAdmin += 1;
+
+    const admins = await prisma.user.findMany({
+      where: { role: 'PLATFORM_SUPER_ADMIN', active: true },
+      select: { id: true },
+    });
+    for (const admin of admins) {
+      await this.notifications.create({
+        userId: admin.id,
+        type: 'system',
+        title: 'New support ticket',
+        body: input.subject,
+        href: '/platform',
+        metadata: { ticketId: ticket.id },
+      });
     }
-    return ticket;
+
+    return toTicketDto({ ...ticket, messages: ticket.messages });
   }
 
-  markRead(id: string, reader: 'admin' | 'client', userRole: string, userEmail?: string): SupportTicket {
-    const ticket = this.get(id, userRole, userEmail);
-    if (reader === 'admin') ticket.unreadByAdmin = 0;
-    else ticket.unreadByClient = 0;
-    return ticket;
+  async reply(
+    id: string,
+    senderRole: 'client' | 'admin',
+    senderName: string,
+    body: string,
+    userRole: string,
+    userEmail?: string,
+  ) {
+    await this.get(id, userRole, userEmail);
+
+    await prisma.supportMessage.create({
+      data: { ticketId: id, senderRole, senderName, body },
+    });
+
+    const ticket = await prisma.supportTicket.update({
+      where: { id },
+      data: {
+        status: senderRole === 'admin' ? 'answered' : 'open',
+        unreadByAdmin: senderRole === 'client' ? { increment: 1 } : 0,
+        unreadByClient: senderRole === 'admin' ? { increment: 1 } : 0,
+      },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+
+    if (senderRole === 'admin' && ticket.contactUserId) {
+      await this.notifications.create({
+        userId: ticket.contactUserId,
+        organizationId: ticket.organizationId,
+        type: 'support_reply',
+        title: 'Support replied',
+        body: ticket.subject,
+        href: '/app/support',
+        metadata: { ticketId: id },
+      });
+    }
+
+    return toTicketDto(ticket);
   }
 
-  adminUnreadCount(): number {
-    return [...this.tickets.values()].reduce((n, t) => n + t.unreadByAdmin, 0);
+  async markRead(id: string, reader: 'admin' | 'client', userRole: string, userEmail?: string) {
+    await this.get(id, userRole, userEmail);
+    const ticket = await prisma.supportTicket.update({
+      where: { id },
+      data: reader === 'admin' ? { unreadByAdmin: 0 } : { unreadByClient: 0 },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+    return toTicketDto(ticket);
+  }
+
+  async adminUnreadCount() {
+    const count = await prisma.supportTicket.aggregate({ _sum: { unreadByAdmin: true } });
+    return count._sum.unreadByAdmin ?? 0;
   }
 }

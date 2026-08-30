@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -16,6 +17,7 @@ import {
   LoginSchema,
   RefreshSchema,
   RegisterSchema,
+  UpdateProfileSchema,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -75,6 +77,17 @@ export class AuthController {
     return {
       success: true,
       data: await this.auth.changePassword(userId, dto.currentPassword, dto.newPassword),
+      error: null,
+    };
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  async updateMe(@CurrentUser('sub') userId: string, @Body() body: unknown) {
+    const dto = parseOrThrow(UpdateProfileSchema, body);
+    return {
+      success: true,
+      data: await this.auth.updateProfile(userId, dto),
       error: null,
     };
   }

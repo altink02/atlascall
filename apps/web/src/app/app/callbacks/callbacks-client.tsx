@@ -1,21 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { useToast } from "@/components/app-toast";
+import { ModuleInfo } from "@/components/module-info";
 import styles from "./callbacks.module.css";
 import { useDictionary } from "@/i18n/client-dict";
-import { t } from "@/i18n/format";
+import type { AuthMode } from "@/auth/session-config";
 
-type CallbackStatus = "scheduled" | "due" | "completed" | "missed" | "cancelled";
+type CallbackStatus = "scheduled" | "due" | "in_progress" | "completed" | "missed" | "cancelled";
 
 type Callback = {
   id: string;
+  leadId?: string;
   leadName: string;
   leadCompany: string;
   phone: string;
   agentName: string;
   scheduledAt: string;
-  timezone: string;
   reason: string;
   notes: string;
   status: CallbackStatus;
@@ -23,151 +27,294 @@ type Callback = {
 };
 
 const DEMO_CALLBACKS: Callback[] = [
-  { id: "cb_1", leadName: "Jonas Berg", leadCompany: "Alpine Retail", phone: "+33611000002", agentName: "Marie Agent", scheduledAt: "2026-08-28T10:00:00", timezone: "Europe/Paris", reason: "Follow-up on proposal", notes: "Interested in Scale plan. Wants to discuss pricing.", status: "due", campaignName: "FR B2B Sales — Paris" },
-  { id: "cb_2", leadName: "Camille Dupont", leadCompany: "Nord Soft", phone: "+33611000001", agentName: "Marie Agent", scheduledAt: "2026-08-29T14:00:00", timezone: "Europe/Paris", reason: "Demo follow-up", notes: "Very interested. Demo went well. Send proposal.", status: "scheduled", campaignName: "FR B2B Sales — Paris" },
-  { id: "cb_3", leadName: "Elena Krasniqi", leadCompany: "Balkan Trade", phone: "+33611000003", agentName: "Luc Agent", scheduledAt: "2026-08-27T09:00:00", timezone: "Europe/Paris", reason: "Second follow-up", notes: "Left voicemail.", status: "missed", campaignName: "FR SMB Outreach" },
-  { id: "cb_4", leadName: "Marc Petit", leadCompany: "Seine Logistics", phone: "+33611000004", agentName: "Marie Agent", scheduledAt: "2026-08-26T11:00:00", timezone: "Europe/Paris", reason: "Initial contact", notes: "Connected. Wants more info.", status: "completed", campaignName: "FR B2B Sales — Paris" },
-  { id: "cb_5", leadName: "Sara Hoxha", leadCompany: "Adriatic Foods", phone: "+33611000005", agentName: "Sofia Agent", scheduledAt: "2026-08-28T16:00:00", timezone: "Europe/Paris", reason: "Contract review", notes: "Legal needs to review contract.", status: "scheduled", campaignName: "FR B2B Sales — Paris" },
+  { id: "cb_1", leadName: "Jonas Berg", leadCompany: "Alpine Retail", phone: "+33611000002", agentName: "Marie Agent", scheduledAt: "2026-08-28T10:00:00", reason: "Follow-up on proposal", notes: "Interested in Scale plan.", status: "due", campaignName: "FR B2B Sales — Paris" },
+  { id: "cb_2", leadName: "Camille Dupont", leadCompany: "Nord Soft", phone: "+33611000001", agentName: "Marie Agent", scheduledAt: "2026-08-29T14:00:00", reason: "Demo follow-up", notes: "Very interested.", status: "scheduled", campaignName: "FR B2B Sales — Paris" },
+  { id: "cb_3", leadName: "Elena Krasniqi", leadCompany: "Balkan Trade", phone: "+33611000003", agentName: "Luc Agent", scheduledAt: "2026-08-27T09:00:00", reason: "Second follow-up", notes: "Left voicemail.", status: "missed", campaignName: "FR SMB Outreach" },
 ];
 
 type Tab = "all" | "due" | "scheduled" | "completed" | "missed";
 
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
+type Props = { locale: string; mode?: AuthMode };
 
 function isDue(scheduledAt: string): boolean {
   return new Date(scheduledAt) <= new Date();
 }
 
-export function CallbacksClient() {
+function normalizeStatus(status: CallbackStatus, scheduledAt: string): CallbackStatus {
+  if (status === "scheduled" && isDue(scheduledAt)) return "due";
+  return status;
+}
+
+export function CallbacksClient({ locale, mode = "demo" }: Props) {
   const dict = useDictionary();
   const cp = dict.callbacksPage;
   const demo = dict.demo;
+  const mi = dict.moduleInfo;
+  const { notify } = useToast();
+  const isLive = mode === "real";
   const [activeTab, setActiveTab] = useState<Tab>("all");
-  const [callbacks] = useState<Callback[]>(DEMO_CALLBACKS);
+  const [callbacks, setCallbacks] = useState<Callback[]>(isLive ? [] : DEMO_CALLBACKS);
+  const [loading, setLoading] = useState(isLive);
+
+  useEffect(() => {
+    if (!isLive) return;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/proxy/callbacks?limit=100", { cache: "no-store" });
+        if (!res.ok) throw new Error("fetch failed");
+        const json = await res.json();
+        if (!cancelled && json.success) {
+          setCallbacks(
+            (json.data.callbacks ?? []).map((cb: Callback & { campaignId?: string }) => ({
+              ...cb,
+              campaignName: cb.campaignName ?? cb.campaignId ?? "—",
+              status: normalizeStatus(cb.status, cb.scheduledAt),
+            })),
+          );
+        }
+      } catch {
+        if (!cancelled) notify(cp.loadError, "error");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLive, notify, cp.loadError]);
+
+  const formatDateTime = (iso: string) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+
+  const tabLabels: Record<Tab, string> = {
+    all: cp.tabAll,
+    due: cp.dueNow,
+    scheduled: cp.upcoming,
+    completed: cp.completed,
+    missed: cp.missed,
+  };
+
+  const counts = useMemo(() => ({
+    all: callbacks.length,
+    due: callbacks.filter((c) => normalizeStatus(c.status, c.scheduledAt) === "due").length,
+    scheduled: callbacks.filter((c) => c.status === "scheduled" && !isDue(c.scheduledAt)).length,
+    completed: callbacks.filter((c) => c.status === "completed").length,
+    missed: callbacks.filter((c) => c.status === "missed").length,
+  }), [callbacks]);
 
   const filtered = callbacks.filter((cb) => {
-    if (activeTab === "due") return cb.status === "due" || (cb.status === "scheduled" && isDue(cb.scheduledAt));
+    const status = normalizeStatus(cb.status, cb.scheduledAt);
+    if (activeTab === "due") return status === "due";
+    if (activeTab === "scheduled") return cb.status === "scheduled" && !isDue(cb.scheduledAt);
     if (activeTab !== "all") return cb.status === activeTab;
     return true;
   });
 
-  const counts: Record<string, number> = {
-    all: callbacks.length,
-    due: callbacks.filter((c) => c.status === "due" || (c.status === "scheduled" && isDue(c.scheduledAt))).length,
-    scheduled: callbacks.filter((c) => c.status === "scheduled").length,
-    completed: callbacks.filter((c) => c.status === "completed").length,
-    missed: callbacks.filter((c) => c.status === "missed").length,
-  };
+  function statusLabel(status: CallbackStatus, overdue: boolean) {
+    if (status === "due" || overdue) return cp.statusDueNow;
+    if (status === "scheduled") return cp.statusScheduled;
+    if (status === "completed") return cp.statusCompleted;
+    if (status === "cancelled") return cp.cancel;
+    return cp.statusMissed;
+  }
+
+  function handleCallNow(cb: Callback) {
+    notify(cp.calling.replace("{name}", cb.leadName), "info");
+    window.location.href = `/app/agent?phone=${encodeURIComponent(cb.phone)}&lead=${encodeURIComponent(cb.leadName)}${cb.leadId ? `&leadId=${cb.leadId}` : ""}`;
+  }
+
+  async function handleReschedule(cb: Callback) {
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    next.setHours(10, 0, 0, 0);
+    const scheduledAt = next.toISOString();
+
+    if (isLive) {
+      const res = await fetch(`/api/proxy/callbacks/${cb.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheduledAt, status: "scheduled" }),
+      });
+      if (!res.ok) {
+        notify(cp.loadError, "error");
+        return;
+      }
+    }
+
+    setCallbacks((prev) =>
+      prev.map((item) =>
+        item.id === cb.id ? { ...item, status: "scheduled", scheduledAt } : item,
+      ),
+    );
+    notify(cp.rescheduled.replace("{name}", cb.leadName), "success");
+  }
+
+  async function handleComplete(cb: Callback) {
+    if (isLive) {
+      await fetch(`/api/proxy/callbacks/${cb.id}/complete`, { method: "PATCH" });
+    }
+    setCallbacks((prev) => prev.map((item) => (item.id === cb.id ? { ...item, status: "completed" } : item)));
+    notify(`${cb.leadName}: ${cp.statusCompleted}`, "success");
+  }
+
+  async function handleCancel(cb: Callback) {
+    if (isLive) {
+      await fetch(`/api/proxy/callbacks/${cb.id}/cancel`, { method: "PATCH" });
+    }
+    setCallbacks((prev) => prev.filter((item) => item.id !== cb.id));
+    notify(`${cb.leadName}: ${cp.cancel}`, "info");
+  }
 
   return (
-    <div className={styles.callbacksContainer}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
-        <div>
-          <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageCallbacks}</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-            {demo.pageCallbacksLead}
-          </p>
-        </div>
-        <Link href="/app/agent" className={styles.callbackBtnPrimary} style={{ textDecoration: "none" }}>
-          📞 {cp.startCalling}
-        </Link>
-      </div>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={dict.nav.callbacks}
+        title={demo.pageCallbacks}
+        lead={demo.pageCallbacksLead}
+        actions={
+          <>
+            <Link href="/app/agent" className={shared.btnPrimary}>
+              📞 {cp.startCalling}
+            </Link>
+            <ModuleInfo
+              buttonLabel={mi.button}
+              closeLabel={mi.close}
+              whoLabel={mi.whoUses}
+              workflowLabel={mi.workflow}
+              rulesLabel={mi.rules}
+              content={mi.callbacks}
+            />
+          </>
+        }
+      />
 
-      {/* Summary */}
-      <div className={styles.summaryRow}>
+      {isLive ? <p className={shared.bannerLive}>{cp.liveBanner}</p> : null}
+      {loading ? <p className={shared.heroLead}>…</p> : null}
+
+      <div className={shared.statsRow}>
         {[
-          { label: cp.dueNow, value: counts.due, color: "#ef4444" },
-          { label: cp.upcoming, value: counts.scheduled, color: "#3b82f6" },
-          { label: cp.completed, value: counts.completed, color: "#22c55e" },
-          { label: cp.missed, value: counts.missed, color: "#f59e0b" },
-          { label: cp.tabAll, value: counts.all, color: "var(--fg)" },
-        ].map(({ label, value, color }) => (
-          <div key={label} className={styles.summaryCard}>
-            <span className={styles.summaryValue} style={{ color }}>{value}</span>
-            <span className={styles.summaryLabel}>{label}</span>
-          </div>
+          { key: "due" as const, label: cp.dueNow, color: "#ef4444" },
+          { key: "scheduled" as const, label: cp.upcoming, color: "#3b82f6" },
+          { key: "completed" as const, label: cp.completed, color: "#22c55e" },
+          { key: "missed" as const, label: cp.missed, color: "#f59e0b" },
+        ].map(({ key, label, color }) => (
+          <button
+            key={key}
+            type="button"
+            className={shared.statCard}
+            style={{ cursor: "pointer", textAlign: "center" }}
+            onClick={() => setActiveTab(key === "scheduled" ? "scheduled" : key)}
+          >
+            <span className={shared.statValue} style={{ color }}>
+              {counts[key]}
+            </span>
+            <span className={shared.statLabel}>{label}</span>
+          </button>
         ))}
       </div>
 
-      {/* Tabs */}
-      <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
+      <div className={shared.toolbar}>
+        <div className={shared.toolbarLeft}>
           {(["all", "due", "scheduled", "completed", "missed"] as Tab[]).map((tab) => (
             <button
               key={tab}
-              className={`${styles.tab} ${activeTab === tab ? styles.active : ""}`}
-              onClick={() => setActiveTab(tab)}
               type="button"
+              className={activeTab === tab ? shared.chipActive : shared.chip}
+              onClick={() => setActiveTab(tab)}
             >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-              {counts[tab]! > 0 && <span className={styles.tabBadge}>{counts[tab]!}</span>}
+              {tabLabels[tab]}
+              {counts[tab] > 0 ? ` (${counts[tab]})` : ""}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Callback Cards */}
-      {filtered.length === 0 ? (
-        <div className={styles.emptyState}>
+      {filtered.length === 0 && !loading ? (
+        <div className={shared.emptyState}>
           <div className={styles.emptyIcon}>📅</div>
-          <p className={styles.emptyTitle}>No callbacks</p>
-          <p className={styles.emptyText}>
-            No callbacks in this category. Callbacks are created after a call when you select "Schedule Callback" as the disposition.
-          </p>
+          <p>{cp.emptyTitle}</p>
+          <p className={shared.heroLead}>{cp.emptyText}</p>
         </div>
       ) : (
         filtered.map((cb) => {
+          const status = normalizeStatus(cb.status, cb.scheduledAt);
           const overdue = cb.status === "scheduled" && isDue(cb.scheduledAt);
-          const status = overdue ? "due" : cb.status;
+          const canAct = status === "scheduled" || status === "due" || status === "missed";
+
           return (
-            <div key={cb.id} className={`${styles.callbackCard} ${styles[status]}`}>
+            <article key={cb.id} className={`${styles.callbackCard} ${styles[status === "cancelled" ? "missed" : status]}`}>
               <div className={styles.callbackInfo}>
                 <div className={styles.callbackName}>
                   {cb.leadName}
                   {status === "due" && (
-                    <span style={{ fontSize: "0.72rem", background: "color-mix(in srgb, #ef4444 15%, transparent)", color: "#ef4444", padding: "0.1rem 0.4rem", borderRadius: 999, fontWeight: 600, border: "1px solid #ef4444" }}>
-                      OVERDUE
-                    </span>
+                    <span className={styles.overdueBadge}>{cp.statusOverdue}</span>
                   )}
                 </div>
                 <div className={styles.callbackCompany}>{cb.leadCompany}</div>
                 <div className={styles.callbackMeta}>
-                  <span>📞</span>
                   <span>{cb.phone}</span>
                   <span>·</span>
-                  <span>📅</span>
                   <span>{formatDateTime(cb.scheduledAt)}</span>
                   <span>·</span>
-                  <span>👤 {cb.agentName}</span>
-                  <span>·</span>
-                  <span>{cb.campaignName}</span>
+                  <span>{cb.agentName}</span>
+                  {cb.campaignName ? (
+                    <>
+                      <span>·</span>
+                      <span>{cb.campaignName}</span>
+                    </>
+                  ) : null}
                 </div>
-                <div style={{ fontSize: "0.8rem", color: "var(--muted)", marginTop: "0.25rem" }}>
-                  <strong>Reason:</strong> {cb.reason}
-                </div>
-                {cb.notes && <div className={styles.callbackNotes}>"{cb.notes}"</div>}
+                <p className={styles.reasonLine}>
+                  <strong>{cp.reasonLabel}:</strong> {cb.reason}
+                </p>
+                {cb.notes ? <div className={styles.callbackNotes}>&ldquo;{cb.notes}&rdquo;</div> : null}
               </div>
               <div className={styles.callbackActions}>
-                <span className={`${styles.callbackStatusBadge} ${styles[status]}`}>
-                  {status === "due" ? "DUE NOW" : status.toUpperCase()}
+                <span className={`${styles.callbackStatusBadge} ${styles[status === "cancelled" ? "missed" : status]}`}>
+                  {statusLabel(status, overdue)}
                 </span>
-                {(status === "scheduled" || status === "due") && (
+                {canAct ? (
                   <>
-                    <button className={`${styles.callbackBtn} ${styles.callbackBtnPrimary}`} type="button">📞 Call Now</button>
-                    <button className={`${styles.callbackBtn} ${styles.callbackBtnSecondary}`} type="button">✏️ Reschedule</button>
+                    <button
+                      type="button"
+                      className={`${styles.callbackBtn} ${styles.callbackBtnPrimary}`}
+                      onClick={() => handleCallNow(cb)}
+                    >
+                      📞 {cp.callNow}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.callbackBtn} ${styles.callbackBtnSecondary}`}
+                      onClick={() => handleReschedule(cb)}
+                    >
+                      ✏️ {cp.reschedule}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.callbackBtn} ${styles.callbackBtnSecondary}`}
+                      onClick={() => handleComplete(cb)}
+                    >
+                      ✓ {cp.complete}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.callbackBtn} ${styles.callbackBtnSecondary}`}
+                      onClick={() => handleCancel(cb)}
+                    >
+                      ✕ {cp.cancel}
+                    </button>
                   </>
-                )}
-                {status === "completed" && (
-                  <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>✓ Completed</span>
-                )}
-                {status === "missed" && (
-                  <button className={`${styles.callbackBtn} ${styles.callbackBtnSecondary}`} type="button">🔄 Reschedule</button>
+                ) : (
+                  <span className={styles.completedHint}>✓ {cp.statusCompleted}</span>
                 )}
               </div>
-            </div>
+            </article>
           );
         })
       )}

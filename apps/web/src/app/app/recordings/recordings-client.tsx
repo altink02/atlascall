@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useDictionary } from "@/i18n/client-dict";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { ModuleInfo } from "@/components/module-info";
 import { DEMO_RECORDINGS, type DemoRecording } from "@/demo/seed";
 import styles from "./recordings.module.css";
+import type { AuthMode } from "@/auth/session-config";
+import { proxyJson, type ApiRecording } from "@/lib/live-api";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -62,13 +67,16 @@ function estimateStorageGB(recordings: DemoRecording[]): string {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-type Props = { locale: string };
+type Props = { locale: string; authMode?: AuthMode };
 
-export function RecordingsClient({ locale }: Props) {
+export function RecordingsClient({ locale, authMode = "demo" }: Props) {
   const dict = useDictionary();
   const rp = dict.recordingsPage;
   const demo = dict.demo;
-  const [recordings, setRecordings] = useState<DemoRecording[]>(DEMO_RECORDINGS);
+  const mi = dict.moduleInfo;
+  const isLive = authMode === "real";
+  const [recordings, setRecordings] = useState<DemoRecording[]>(isLive ? [] : DEMO_RECORDINGS);
+  const [loading, setLoading] = useState(isLive);
   const [search, setSearch] = useState("");
   const [campaignFilter, setCampaignFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -81,6 +89,35 @@ export function RecordingsClient({ locale }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<DemoRecording | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const load = useCallback(async () => {
+    if (!isLive) return;
+    setLoading(true);
+    const qs = new URLSearchParams();
+    if (dateFrom) qs.set("from", dateFrom);
+    if (dateTo) qs.set("to", dateTo);
+    const res = await proxyJson<ApiRecording[]>(`recordings?${qs.toString()}`);
+    if (res.ok && res.data) {
+      setRecordings(
+        res.data.map((r) => ({
+          id: r.id,
+          callId: r.callId,
+          agentName: r.agentName ?? "—",
+          leadName: r.leadName ?? "—",
+          campaignName: r.campaignName ?? "—",
+          durationSec: r.durationSec,
+          when: r.createdAt,
+          retainedUntil: r.retainedUntil ?? new Date(Date.now() + 30 * 86400000).toISOString(),
+          playUrl: r.playbackUrl ?? (r.hasAudio ? `/api/recordings/${r.id}/stream` : ""),
+        })),
+      );
+    }
+    setLoading(false);
+  }, [isLive, dateFrom, dateTo]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   // ─── Unique campaigns for filter ──────────────────────────────────────────
 
@@ -218,10 +255,25 @@ export function RecordingsClient({ locale }: Props) {
   }, [selected?.id]);
 
   return (
-    <>
-      {/* ── Page heading ─────────────────────────────────────────────────── */}
-      <h1>{demo.pageRecordings}</h1>
-      <p className="lead">{demo.pageRecordingsLead}</p>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={dict.nav.recordings}
+        title={dict.recordingsPage.title ?? demo.pageRecordings}
+        lead={dict.recordingsPage.lead ?? demo.pageRecordingsLead}
+        actions={
+          <ModuleInfo
+            buttonLabel={mi.button}
+            closeLabel={mi.close}
+            whoLabel={mi.whoUses}
+            workflowLabel={mi.workflow}
+            rulesLabel={mi.rules}
+            content={mi.recordings}
+          />
+        }
+      />
+
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       <div className={styles.toolbar}>
@@ -284,26 +336,23 @@ export function RecordingsClient({ locale }: Props) {
       </div>
 
       {/* ── Stats row ───────────────────────────────────────────────────── */}
-      <div className={styles.statsRow}>
-        <div className={styles.statCard}>
-          <h3>{rp.statTotal}</h3>
-          <p className={styles.statValue}>{totalCount}</p>
-        </div>
-        <div className={styles.statCard}>
-          <h3>{rp.statDuration}</h3>
-          <p className={styles.statValue}>{totalDuration}</p>
-        </div>
-        <div className={styles.statCard}>
-          <h3>Storage Used</h3>
-          <p className={styles.statValue}>{storageUsed}</p>
-        </div>
-        <div className={styles.statCard}>
-          <h3>Expiring Soon</h3>
-          <p className={styles.statValue}>
-            {expiringSoonCount}
-            <span> of {totalCount}</span>
-          </p>
-        </div>
+      <div className={shared.statsRow}>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{totalCount}</span>
+          <span className={shared.statLabel}>{rp.statTotal}</span>
+        </article>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{totalDuration}</span>
+          <span className={shared.statLabel}>{rp.statDuration}</span>
+        </article>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{storageUsed}</span>
+          <span className={shared.statLabel}>{rp.statStorage}</span>
+        </article>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{expiringSoonCount}</span>
+          <span className={shared.statLabel}>{rp.statExpiring}</span>
+        </article>
       </div>
 
       {/* ── Storage bar ─────────────────────────────────────────────────── */}
@@ -537,6 +586,6 @@ export function RecordingsClient({ locale }: Props) {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

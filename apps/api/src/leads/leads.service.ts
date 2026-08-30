@@ -136,16 +136,26 @@ export class LeadsService {
 
   async getHistory(id: string, userId: string, userOrgId: string | null, userRole: string) {
     await this.get(id, userId, userOrgId, userRole);
-    const [calls, callbacks, sales] = await Promise.all([
+    const [calls, callbacks, sales, notes] = await Promise.all([
       prisma.call.findMany({ where: { leadId: id }, orderBy: { startedAt: 'desc' }, take: 20 }),
       prisma.callback.findMany({ where: { leadId: id }, orderBy: { scheduledAt: 'desc' } }),
       prisma.sale.findMany({ where: { leadId: id }, orderBy: { createdAt: 'desc' } }),
+      prisma.leadNote.findMany({ where: { leadId: id }, orderBy: { createdAt: 'desc' }, take: 50 }),
     ]);
-    return { calls, callbacks, sales };
+    return { calls, callbacks, sales, notes };
   }
 
   async addNote(id: string, userId: string, userOrgId: string | null, userRole: string, note: string) {
     await this.get(id, userId, userOrgId, userRole);
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    await prisma.leadNote.create({
+      data: {
+        leadId: id,
+        authorId: userId,
+        authorName: user?.name ?? 'Agent',
+        body: note,
+      },
+    });
     const lead = await prisma.lead.update({
       where: { id },
       data: {
@@ -155,6 +165,40 @@ export class LeadsService {
     });
     await this.logAudit(userId, 'LEAD_NOTE_ADDED', 'Lead', id, { noteLength: note.length });
     return lead;
+  }
+
+  async listImportJobs(userOrgId: string | null, userRole: string) {
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+    const where = userRole === 'PLATFORM_SUPER_ADMIN' ? {} : { organizationId: userOrgId! };
+    return prisma.leadImportJob.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+  }
+
+  async bulkAction(userId: string, userOrgId: string | null, userRole: string, body: { action: string; leadIds: string[]; assignTo?: string; tags?: string[] }) {
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    const leads = await prisma.lead.findMany({
+      where: { id: { in: body.leadIds }, organizationId: userOrgId, deletedAt: null },
+    });
+    if (leads.length === 0) throw new NotFoundException({ code: 'NOT_FOUND', message: 'No leads found' });
+
+    if (body.action === 'delete') {
+      await prisma.lead.updateMany({
+        where: { id: { in: body.leadIds }, organizationId: userOrgId },
+        data: { deletedAt: new Date() },
+      });
+    } else if (body.action === 'tag' && body.tags?.length) {
+      for (const lead of leads) {
+        const merged = [...new Set([...lead.tags, ...body.tags])];
+        await prisma.lead.update({ where: { id: lead.id }, data: { tags: merged } });
+      }
+    }
+
+    return { affected: leads.length };
   }
 
   async importCsv(userId: string, userOrgId: string, fileContent: string, columnMapping: Record<string, string>) {

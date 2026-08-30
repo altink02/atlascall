@@ -159,4 +159,85 @@ export class ScriptsService {
     await prisma.script.delete({ where: { id } });
     return { success: true };
   }
+
+  /** Option D: get or create agent personal copy */
+  async getAgentCopy(agentId: string, orgId: string | null, scriptId: string, campaignId?: string | null) {
+    if (!orgId) throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+
+    const master = await prisma.script.findUnique({ where: { id: scriptId } });
+    if (!master) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Script not found' });
+
+    let copy = await prisma.scriptAgentCopy.findFirst({
+      where: {
+        scriptId,
+        agentId,
+        campaignId: campaignId ?? null,
+      },
+    });
+
+    if (!copy) {
+      copy = await prisma.scriptAgentCopy.create({
+        data: {
+          scriptId,
+          agentId,
+          organizationId: orgId,
+          campaignId: campaignId ?? null,
+          bodyText: master.bodyText,
+          sections: master.sections as object,
+          notes: master.notes,
+        },
+      });
+    }
+
+    return {
+      id: copy.id,
+      scriptId: copy.scriptId,
+      agentId: copy.agentId,
+      campaignId: copy.campaignId,
+      bodyText: copy.bodyText ?? master.bodyText ?? '',
+      sections: (copy.sections as unknown[])?.length ? copy.sections : master.sections,
+      notes: copy.notes ?? master.notes ?? '',
+      masterName: master.name,
+      isPersonalCopy: true,
+    };
+  }
+
+  async updateAgentCopy(
+    agentId: string,
+    orgId: string | null,
+    copyId: string,
+    body: { bodyText?: string; sections?: unknown[]; notes?: string },
+  ) {
+    const copy = await prisma.scriptAgentCopy.findUnique({ where: { id: copyId } });
+    if (!copy) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Copy not found' });
+    if (copy.agentId !== agentId) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Not your copy' });
+    if (orgId && copy.organizationId !== orgId) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+
+    const updated = await prisma.scriptAgentCopy.update({
+      where: { id: copyId },
+      data: {
+        ...(body.bodyText !== undefined ? { bodyText: body.bodyText } : {}),
+        ...(body.sections !== undefined ? { sections: body.sections as object } : {}),
+        ...(body.notes !== undefined ? { notes: body.notes } : {}),
+      },
+    });
+    return updated;
+  }
+
+  async resetAgentCopy(copyId: string, role: string, orgId: string | null) {
+    if (!canManage(role)) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Insufficient permissions' });
+    const copy = await prisma.scriptAgentCopy.findUnique({ where: { id: copyId } });
+    if (!copy) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Copy not found' });
+    const master = await prisma.script.findUnique({ where: { id: copy.scriptId } });
+    if (!master) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Master script not found' });
+
+    return prisma.scriptAgentCopy.update({
+      where: { id: copyId },
+      data: {
+        bodyText: master.bodyText,
+        sections: master.sections as object,
+        notes: master.notes,
+      },
+    });
+  }
 }

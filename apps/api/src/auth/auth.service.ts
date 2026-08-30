@@ -69,7 +69,43 @@ export class AuthService {
     }
 
     if (!user.active) {
+      if (user.registrationStatus === 'pending') {
+        throw new UnauthorizedException({
+          code: 'ACCOUNT_PENDING',
+          message: 'Your registration is pending platform admin approval.',
+        });
+      }
+      if (user.registrationStatus === 'rejected') {
+        throw new UnauthorizedException({
+          code: 'ACCOUNT_REJECTED',
+          message: user.rejectionReason || 'Your registration was not approved.',
+        });
+      }
       throw new UnauthorizedException({ code: 'ACCOUNT_DISABLED', message: 'Account is disabled' });
+    }
+
+    if (user.registrationStatus === 'pending') {
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_PENDING',
+        message: 'Your registration is pending platform admin approval.',
+      });
+    }
+
+    if (user.registrationStatus === 'rejected') {
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_REJECTED',
+        message: user.rejectionReason || 'Your registration was not approved.',
+      });
+    }
+
+    if (user.organizationId) {
+      const org = await prisma.organization.findUnique({ where: { id: user.organizationId } });
+      if (org?.manualSuspend) {
+        throw new UnauthorizedException({
+          code: 'ORG_SUSPENDED',
+          message: 'Your organization has been suspended. Contact platform support.',
+        });
+      }
     }
 
     // Reset failed logins on successful login
@@ -168,8 +204,43 @@ export class AuthService {
       organizationId: user.organizationId,
       organization: user.organization,
       active: user.active,
+      registrationStatus: user.registrationStatus,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
+    };
+  }
+
+  async updateProfile(userId: string, data: { name?: string | undefined; email?: string | undefined }) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+
+    if (data.email && data.email !== user.email) {
+      const existing = await prisma.user.findUnique({ where: { email: data.email } });
+      if (existing) {
+        throw new BadRequestException({ code: 'EMAIL_EXISTS', message: 'Email already in use' });
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+      },
+      include: { organization: { select: { id: true, name: true, slug: true } } },
+    });
+
+    return {
+      id: updated.id,
+      email: updated.email,
+      name: updated.name,
+      role: updated.role as RoleCode,
+      organizationId: updated.organizationId,
+      organization: updated.organization,
+      active: updated.active,
+      registrationStatus: updated.registrationStatus,
+      lastLoginAt: updated.lastLoginAt,
+      createdAt: updated.createdAt,
     };
   }
 
@@ -223,6 +294,8 @@ export class AuthService {
       orgId = org.id;
     }
 
+    const isPending = role === 'TENANT_ADMIN';
+
     const user = await prisma.user.create({
       data: {
         email: dto.email,
@@ -230,6 +303,9 @@ export class AuthService {
         passwordHash,
         role,
         organizationId: orgId,
+        active: !isPending,
+        registrationStatus: isPending ? 'pending' : 'approved',
+        ...(isPending ? {} : { approvedAt: new Date() }),
       },
     });
 
@@ -239,6 +315,8 @@ export class AuthService {
       name: user.name,
       role: user.role as RoleCode,
       organizationId: user.organizationId,
+      pendingApproval: isPending,
+      registrationStatus: user.registrationStatus,
     };
   }
 

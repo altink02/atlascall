@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { ModuleInfo } from "@/components/module-info";
 import styles from "./numbers.module.css";
 import type { Dictionary } from "@/i18n/types";
 
@@ -35,6 +38,7 @@ type Props = { dict: Dictionary };
 
 export function NumbersClient({ dict }: Props) {
   const np = dict.numbersPage;
+  const mi = dict.moduleInfo;
   const [catalog, setCatalog] = useState<DidNumber[]>([]);
   const [assigned, setAssigned] = useState<DidNumber[]>([]);
   const [providers, setProviders] = useState<ProviderReadiness[]>([]);
@@ -146,42 +150,50 @@ export function NumbersClient({ dict }: Props) {
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <p className={styles.eyebrow}>{np.eyebrow}</p>
-          <h1>{np.title}</h1>
-          <p className={styles.lead}>{np.lead}</p>
-        </div>
-        <div className={styles.heroActions}>
-          <button type="button" className={styles.btnSecondary} onClick={() => setShowPorting(true)}>
-            {np.porting}
-          </button>
-          <button type="button" className={styles.btnSecondary} onClick={() => void load()} disabled={loading}>
-            {loading ? np.loading : np.refresh}
-          </button>
-          <button type="button" className={styles.btnPrimary} onClick={() => setTab("catalog")} disabled={busy}>
-            {np.orderNew}
-          </button>
-        </div>
-      </header>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={np.eyebrow}
+        title={np.title}
+        lead={np.lead}
+        actions={
+          <>
+            <button type="button" className={shared.btnSecondary} onClick={() => setShowPorting(true)}>
+              {np.porting}
+            </button>
+            <button type="button" className={shared.btnSecondary} onClick={() => void load()} disabled={loading}>
+              {loading ? np.loading : np.refresh}
+            </button>
+            <button type="button" className={shared.btnPrimary} onClick={() => setTab("catalog")} disabled={busy}>
+              {np.orderNew}
+            </button>
+            <ModuleInfo
+              buttonLabel={mi.button}
+              closeLabel={mi.close}
+              whoLabel={mi.whoUses}
+              workflowLabel={mi.workflow}
+              rulesLabel={mi.rules}
+              content={mi.numbers}
+            />
+          </>
+        }
+      />
 
-      <div className={styles.statsRow}>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>{np.statTotal}</span>
-          <strong className={styles.statValue}>{catalog.length}</strong>
+      <div className={shared.statsRow}>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{catalog.length}</span>
+          <span className={shared.statLabel}>{np.statTotal}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>{np.statAvailable}</span>
-          <strong className={styles.statValue}>{available.length}</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{available.length}</span>
+          <span className={shared.statLabel}>{np.statAvailable}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>{np.statAssigned}</span>
-          <strong className={styles.statValue}>{assigned.length}</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{assigned.length}</span>
+          <span className={shared.statLabel}>{np.statAssigned}</span>
         </article>
-        <article className={styles.statCard}>
-          <span className={styles.statLabel}>{np.statMonthly}</span>
-          <strong className={styles.statValue}>{monthlyTotal.toFixed(2)} €</strong>
+        <article className={shared.statCard}>
+          <span className={shared.statValue}>{monthlyTotal.toFixed(2)} €</span>
+          <span className={shared.statLabel}>{np.statMonthly}</span>
         </article>
       </div>
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import styles from "./support.module.css";
+import { ModuleInfo } from "@/components/module-info";
 import { useDictionary } from "@/i18n/client-dict";
 import type { AuthUser } from "@/auth/get-auth-context";
 import type { RoleCode } from "@atlascall/rbac";
@@ -36,6 +37,7 @@ type Props = {
 export function SupportClient({ role, user, mode }: Props) {
   const dict = useDictionary();
   const s = dict.supportPage;
+  const mi = dict.moduleInfo;
   const isAdmin = role === "PLATFORM_SUPER_ADMIN";
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -116,6 +118,14 @@ export function SupportClient({ role, user, mode }: Props) {
             <button type="button" className={shared.btnPrimary} onClick={() => setShowNew(true)}>
               {s.newTicket}
             </button>
+            <ModuleInfo
+              buttonLabel={mi.button}
+              closeLabel={mi.close}
+              whoLabel={mi.whoUses}
+              workflowLabel={mi.workflow}
+              rulesLabel={mi.rules}
+              content={mi.support}
+            />
           </div>
         ) : null}
       </header>

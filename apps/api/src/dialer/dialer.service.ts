@@ -1,0 +1,350 @@
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { TelephonyService } from '../telephony/telephony.service.js';
+import { ComplianceService } from '../compliance/compliance.service.js';
+import { CallbacksService } from '../callbacks/callbacks.service.js';
+import { BillingService } from '../billing/billing.service.js';
+import {
+  DialNextSchema,
+  DialerStateSchema,
+  CompleteWrapUpSchema,
+  SkipLeadSchema,
+} from './dto/dialer.dto.js';
+import { resolveCallbackDue } from '../common/callback-time.js';
+
+const prisma = new PrismaClient();
+
+@Injectable()
+export class DialerService {
+  constructor(
+    private readonly telephony: TelephonyService,
+    private readonly compliance: ComplianceService,
+    private readonly callbacks: CallbacksService,
+    private readonly billing: BillingService,
+  ) {}
+
+  async setPresence(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    const data = DialerStateSchema.parse(dto);
+
+    return prisma.agentPresence.upsert({
+      where: { userId },
+      create: {
+        userId,
+        organizationId: userOrgId,
+        status: data.status ?? 'offline',
+        pauseReason: data.pauseReason ?? null,
+        campaignId: data.campaignId ?? null,
+      },
+      update: {
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.pauseReason !== undefined ? { pauseReason: data.pauseReason } : {}),
+        ...(data.campaignId !== undefined ? { campaignId: data.campaignId } : {}),
+      },
+    });
+  }
+
+  async getNextLead(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const { campaignId } = DialNextSchema.parse(dto);
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: campaignId },
+      include: { agents: true },
+    });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (campaign.organizationId !== userOrgId) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    if (campaign.state !== 'running') {
+      throw new BadRequestException({ code: 'CAMPAIGN_NOT_RUNNING', message: 'Campaign must be running' });
+    }
+    if (!campaign.agents.some((a) => a.agentId === userId) && userRole === 'AGENT') {
+      throw new ForbiddenException({ code: 'NOT_ASSIGNED', message: 'Not assigned to campaign' });
+    }
+
+    const entry = await prisma.dialerHopperEntry.findFirst({
+      where: {
+        campaignId,
+        lockedByAgent: null,
+      },
+      orderBy: { priority: 'asc' },
+    });
+
+    if (!entry) {
+      return { lead: null, message: 'Queue empty' };
+    }
+
+    await prisma.dialerHopperEntry.update({
+      where: { id: entry.id },
+      data: { lockedByAgent: userId, lockedAt: new Date() },
+    });
+
+    const lead = await prisma.lead.findUnique({ where: { id: entry.leadId } });
+    return { lead, hopperEntryId: entry.id, campaign };
+  }
+
+  async dialNext(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const next = await this.getNextLead(userId, userOrgId, userRole, dto);
+    if (!next.lead || !next.campaign) return next;
+
+    const health = await this.telephony.provider.healthCheck();
+    const telephonyHealthy = health.status === 'healthy' || health.status === 'degraded';
+
+    const eligibility = await this.compliance.checkEligibility(
+      userOrgId,
+      userRole,
+      { leadId: next.lead.id, campaignId: next.campaign.id, agentId: userId },
+      telephonyHealthy,
+    );
+
+    if (eligibility.decision === 'BLOCKED') {
+      await prisma.dialerHopperEntry.deleteMany({
+        where: { campaignId: next.campaign.id, leadId: next.lead.id },
+      });
+      return {
+        blocked: true,
+        reasons: eligibility.reasons,
+        lead: next.lead,
+      };
+    }
+
+    if (userOrgId) {
+      const sub = await prisma.subscription.findUnique({ where: { organizationId: userOrgId } });
+      if (sub) {
+        const org = await prisma.organization.findUnique({ where: { id: userOrgId } });
+        const entitlements = this.billing.entitlementsFor({
+          organizationId: userOrgId,
+          planCode: sub.planCode,
+          status: sub.status,
+          seatsUsed: sub.seatsUsed,
+          didsUsed: sub.didsUsed,
+          minutesUsed: sub.minutesUsed,
+          manualSuspend: org?.manualSuspend ?? false,
+        });
+        try {
+          this.billing.assertCanDial(entitlements);
+        } catch (e) {
+          throw new BadRequestException({
+            code: 'BILLING_BLOCKED',
+            message: e instanceof Error ? e.message : 'Billing blocked',
+          });
+        }
+      }
+    }
+
+    let fromNumber = '+33000000000';
+    if (next.campaign.phoneNumberId) {
+      const did = await prisma.didNumber.findUnique({ where: { id: next.campaign.phoneNumberId } });
+      if (did?.e164) fromNumber = did.e164;
+    }
+
+    const callId = randomUUID();
+    const call = await prisma.call.create({
+      data: {
+        id: callId,
+        leadId: next.lead.id,
+        agentId: userId,
+        campaignId: next.campaign.id,
+        direction: 'outbound',
+        fromNumber,
+        toNumber: next.lead.phoneNormalized,
+        status: 'initiated',
+        organizationId: userOrgId,
+        scriptVersion: next.campaign.scriptId ?? null,
+      },
+    });
+
+    await prisma.agentPresence.upsert({
+      where: { userId },
+      create: {
+        userId,
+        organizationId: userOrgId!,
+        status: 'on_call',
+        currentCallId: callId,
+        campaignId: next.campaign.id,
+      },
+      update: {
+        status: 'on_call',
+        currentCallId: callId,
+        campaignId: next.campaign.id,
+      },
+    });
+
+    try {
+      const result = await this.telephony.provider.placeCall({
+        idempotencyKey: `dial-${callId}`,
+        callId,
+        leadId: next.lead.id,
+        campaignId: next.campaign.id,
+        agentId: userId,
+        toNumber: next.lead.phoneNormalized,
+        fromNumber,
+      });
+
+      const statusMap: Record<string, 'ringing' | 'answered' | 'busy' | 'no_answer' | 'failed' | 'completed'> = {
+        ringing: 'ringing',
+        answered: 'answered',
+        busy: 'busy',
+        no_answer: 'no_answer',
+        failed: 'failed',
+        hangup: 'completed',
+        transferred: 'completed',
+      };
+
+      const updated = await prisma.call.update({
+        where: { id: callId },
+        data: {
+          status: statusMap[result.status] ?? 'ringing',
+          answeredAt: result.status === 'answered' ? new Date() : null,
+        },
+      });
+
+      await prisma.lead.update({
+        where: { id: next.lead.id },
+        data: {
+          attemptCount: { increment: 1 },
+          lastCallAt: new Date(),
+        },
+      });
+
+      return {
+        call: updated,
+        lead: next.lead,
+        provider: result,
+        telephonyMode: process.env.TELEPHONY_PROVIDER ?? 'mock',
+      };
+    } catch (err) {
+      await prisma.call.update({
+        where: { id: callId },
+        data: { status: 'failed', endedAt: new Date() },
+      });
+      await prisma.dialerHopperEntry.updateMany({
+        where: { campaignId: next.campaign.id, leadId: next.lead.id },
+        data: { lockedByAgent: null, lockedAt: null },
+      });
+      const message = err instanceof Error ? err.message : 'Telephony error';
+      if (message.includes('TELEPHONY_UNHEALTHY') || message.includes('not configured')) {
+        throw new ServiceUnavailableException({
+          code: 'TELEPHONY_UNHEALTHY',
+          message: 'Add TELEPHONY_PROVIDER + API keys to enable live calling',
+        });
+      }
+      throw new BadRequestException({ code: 'DIAL_FAILED', message });
+    }
+  }
+
+  async completeWrapUp(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const data = CompleteWrapUpSchema.parse(dto);
+    const call = await prisma.call.findUnique({ where: { id: data.callId } });
+    if (!call) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Call not found' });
+    if (call.agentId !== userId && userRole === 'AGENT') {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Not your call' });
+    }
+
+    const endedAt = new Date();
+    const durationSec = call.answeredAt
+      ? Math.floor((endedAt.getTime() - call.answeredAt.getTime()) / 1000)
+      : 0;
+
+    await prisma.call.update({
+      where: { id: data.callId },
+      data: {
+        status: 'completed',
+        disposition: data.disposition,
+        notes: data.notes ?? null,
+        endedAt,
+        durationSec,
+      },
+    });
+
+    if (call.leadId) {
+      await prisma.lead.update({
+        where: { id: call.leadId },
+        data: {
+          lastContactAt: endedAt,
+          status: data.disposition === 'sale' ? 'won' : 'contacted',
+        },
+      });
+    }
+
+    if (data.scheduleCallbackAt && call.leadId) {
+      await this.callbacks.create(userId, userOrgId, userRole, {
+        leadId: call.leadId,
+        agentId: userId,
+        scheduledAt: data.scheduleCallbackAt,
+        reason: `Follow-up from call ${data.disposition}`,
+        notes: data.notes,
+        campaignId: call.campaignId ?? undefined,
+      });
+    } else if (data.callbackIn && call.leadId) {
+      const due = resolveCallbackDue(data.callbackIn, data.scheduleCallbackAt);
+      if (due) {
+        await this.callbacks.create(userId, userOrgId, userRole, {
+          leadId: call.leadId,
+          agentId: userId,
+          scheduledAt: due.toISOString(),
+          reason: `Follow-up (${data.callbackIn}) from call ${data.disposition}`,
+          notes: data.notes,
+          campaignId: call.campaignId ?? undefined,
+        });
+      }
+    }
+
+    if (call.campaignId) {
+      await prisma.dialerHopperEntry.deleteMany({
+        where: { campaignId: call.campaignId, leadId: call.leadId },
+      });
+    }
+
+    await prisma.agentPresence.updateMany({
+      where: { userId },
+      data: { status: 'wrap_up', currentCallId: null },
+    });
+
+    return { success: true, callId: data.callId };
+  }
+
+  async skipLead(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const { campaignId, leadId } = SkipLeadSchema.parse(dto);
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+
+    await prisma.dialerHopperEntry.updateMany({
+      where: { campaignId, leadId, lockedByAgent: userId },
+      data: { lockedByAgent: null, lockedAt: null, priority: { increment: 10 } },
+    });
+
+    return { skipped: true, leadId, campaignId };
+  }
+
+  async pauseQueue(campaignId: string, userOrgId: string | null, userRole: string) {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    await prisma.campaign.update({ where: { id: campaignId }, data: { state: 'paused' } });
+    return { state: 'paused' };
+  }
+
+  async resumeQueue(campaignId: string, userOrgId: string | null, userRole: string) {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    await prisma.campaign.update({ where: { id: campaignId }, data: { state: 'running' } });
+    return { state: 'running' };
+  }
+}

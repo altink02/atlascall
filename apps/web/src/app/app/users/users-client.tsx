@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ROLE_LABELS } from "@atlascall/rbac";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { ModuleInfo } from "@/components/module-info";
 import type { Dictionary } from "@/i18n/types";
 import type { AuthMode } from "@/auth/session-config";
 import { DEMO_USERS, type DemoUser } from "@/demo/seed";
@@ -26,6 +28,8 @@ const ROLE_COLORS: Record<DemoUser["role"], string> = {
 export function UsersClient({ dict, authMode }: Props) {
   const u = dict.usersPage;
   const c = dict.common;
+  const mi = dict.moduleInfo;
+  const roles = dict.roles;
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,6 +38,9 @@ export function UsersClient({ dict, authMode }: Props) {
   const [filter, setFilter] = useState<"all" | DemoUser["role"]>("all");
   const [loading, setLoading] = useState(authMode === "real");
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ApiUser | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editRole, setEditRole] = useState<DemoUser["role"]>("AGENT");
 
   useEffect(() => {
     if (authMode === "demo") {
@@ -96,6 +103,35 @@ export function UsersClient({ dict, authMode }: Props) {
     setPassword("");
   }
 
+  async function saveEdit() {
+    if (!editing || authMode === "demo") return;
+    const res = await fetch(`/api/proxy/users/${editing.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: editName, role: editRole }),
+    });
+    if (!res.ok) {
+      setError(u.updateError);
+      return;
+    }
+    const json = await res.json();
+    setUsers((prev) => prev.map((x) => (x.id === editing.id ? json.data : x)));
+    setEditing(null);
+  }
+
+  async function toggleActive(user: ApiUser) {
+    if (authMode === "demo") return;
+    const res = await fetch(`/api/proxy/users/${user.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ active: user.status !== "active" }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      setUsers((prev) => prev.map((x) => (x.id === user.id ? json.data : x)));
+    }
+  }
+
   function getInitials(n: string) {
     return n.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase();
   }
@@ -108,23 +144,32 @@ export function UsersClient({ dict, authMode }: Props) {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div className={styles.headerInfo}>
-          <h1>{dict.nav.users}</h1>
-          <p>{u.subtitle}</p>
-        </div>
-        <div className={styles.headerStats}>
-          <div className={styles.statBadge}>
-            <span className={styles.count}>{users.filter((x) => x.status === "active").length}</span>
-            <span>{u.active}</span>
-          </div>
-          <div className={styles.statBadge}>
-            <span className={styles.count}>{users.filter((x) => x.status === "invited").length}</span>
-            <span>{u.invited}</span>
-          </div>
-        </div>
-      </div>
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow={dict.nav.users}
+        title={dict.usersPage.title ?? dict.nav.users}
+        lead={u.subtitle ?? dict.usersPage.lead}
+        actions={
+          <>
+            <ModuleInfo
+              buttonLabel={mi.button}
+              closeLabel={mi.close}
+              whoLabel={mi.whoUses}
+              workflowLabel={mi.workflow}
+              rulesLabel={mi.rules}
+              content={mi.users}
+            />
+            <div className={shared.statCard} style={{ minWidth: "5.5rem", padding: "0.65rem 0.85rem" }}>
+              <span className={shared.statValue}>{users.filter((x) => x.status === "active").length}</span>
+              <span className={shared.statLabel}>{u.active}</span>
+            </div>
+            <div className={shared.statCard} style={{ minWidth: "5.5rem", padding: "0.65rem 0.85rem" }}>
+              <span className={shared.statValue}>{users.filter((x) => x.status === "invited").length}</span>
+              <span className={shared.statLabel}>{u.invited}</span>
+            </div>
+          </>
+        }
+      />
 
       {error ? <p className={styles.errorMsg}>{error}</p> : null}
 
@@ -150,9 +195,9 @@ export function UsersClient({ dict, authMode }: Props) {
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>{u.colRole}</label>
             <select className={styles.formSelect} value={role} onChange={(e) => setRole(e.target.value as DemoUser["role"])}>
-              <option value="TENANT_ADMIN">{ROLE_LABELS.TENANT_ADMIN}</option>
-              <option value="SUPERVISOR">{ROLE_LABELS.SUPERVISOR}</option>
-              <option value="AGENT">{ROLE_LABELS.AGENT}</option>
+              <option value="TENANT_ADMIN">{roles.TENANT_ADMIN}</option>
+              <option value="SUPERVISOR">{roles.SUPERVISOR}</option>
+              <option value="AGENT">{roles.AGENT}</option>
             </select>
           </div>
           <button type="submit" className={styles.primaryBtn} disabled={loading}>{c.create}</button>
@@ -197,7 +242,7 @@ export function UsersClient({ dict, authMode }: Props) {
                         </div>
                       </div>
                     </td>
-                    <td><span className={`${styles.roleBadge} ${roleBadgeClass(user.role)}`}>{ROLE_LABELS[user.role]}</span></td>
+                    <td><span className={`${styles.roleBadge} ${roleBadgeClass(user.role)}`}>{roles[user.role]}</span></td>
                     <td>
                       <span className={`${styles.statusPill} ${user.status === "active" ? styles.active : user.status === "invited" ? styles.invited : styles.offline}`}>
                         {user.status === "active" ? u.active : user.status === "invited" ? u.invited : u.offline}
@@ -205,8 +250,26 @@ export function UsersClient({ dict, authMode }: Props) {
                     </td>
                     <td>
                       <div className={styles.actionsCell}>
-                        <button className={styles.iconBtn} title={u.editUser} type="button">✏️</button>
-                        <button className={`${styles.iconBtn} ${styles.danger}`} title={u.removeUser} type="button">🗑️</button>
+                        <button
+                          className={styles.iconBtn}
+                          title={u.editUser}
+                          type="button"
+                          onClick={() => {
+                            setEditing(user);
+                            setEditName(user.name);
+                            setEditRole(user.role);
+                          }}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          className={`${styles.iconBtn} ${styles.danger}`}
+                          title={user.status === "active" ? u.deactivateUser : u.activateUser}
+                          type="button"
+                          onClick={() => void toggleActive(user)}
+                        >
+                          {user.status === "active" ? "⏸" : "▶"}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -216,6 +279,30 @@ export function UsersClient({ dict, authMode }: Props) {
           </table>
         </div>
       </div>
+
+      {editing ? (
+        <div className={styles.inviteCard}>
+          <h2>{u.editUser}</h2>
+          <div className={styles.inviteForm}>
+            <div className={styles.formGroup}>
+              <label className={styles.formLabel}>{u.colName}</label>
+              <input className={styles.formInput} value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className={styles.formGroup}>
+              <label className={styles.formLabel}>{u.colRole}</label>
+              <select className={styles.formSelect} value={editRole} onChange={(e) => setEditRole(e.target.value as DemoUser["role"])}>
+                <option value="TENANT_ADMIN">{roles.TENANT_ADMIN}</option>
+                <option value="SUPERVISOR">{roles.SUPERVISOR}</option>
+                <option value="AGENT">{roles.AGENT}</option>
+              </select>
+            </div>
+            <div className={styles.formActions}>
+              <button type="button" className={styles.primaryBtn} onClick={() => void saveEdit()}>{c.save}</button>
+              <button type="button" className={shared.btnGhost} onClick={() => setEditing(null)}>{c.cancel}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

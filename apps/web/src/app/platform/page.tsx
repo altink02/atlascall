@@ -2,20 +2,26 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { getAppContext } from "@/auth/app-context";
 import { isPlatformRole } from "@atlascall/rbac";
+import { ModulePageHeader } from "@/components/module-page-header";
+import shared from "@/components/module-page.module.css";
 import { PlatformConsole } from "./platform-console";
-import styles from "../app/app.module.css";
 
 export default async function PlatformPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { dict, role, authMode } = await getAppContext();
   if (!isPlatformRole(role)) {
     redirect("/app");
   }
 
   return (
     <AppShell active="/platform">
-      <h1>{dict.platform.title}</h1>
-      <p className={styles.lead}>{dict.platform.lead}</p>
-      <PlatformConsole dict={dict} />
+      <div className={shared.page}>
+        <ModulePageHeader
+          eyebrow={dict.platform.eyebrow}
+          title={dict.platform.title}
+          lead={dict.platform.lead}
+        />
+        <PlatformConsole dict={dict} authMode={authMode} />
+      </div>
     </AppShell>
   );
 }
