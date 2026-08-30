@@ -29,7 +29,7 @@ services:
       - key: APP_NAME
         value: AtlasCall
       - key: APP_URL
-        value: https://web-tini6.vercel.app
+        value: https://web-five-rho-47.vercel.app
       - key: SESSION_SECRET
         generateValue: true
       - key: JWT_SECRET

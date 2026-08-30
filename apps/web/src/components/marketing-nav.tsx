@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import type { Locale } from "@/i18n/config";
+import { BrandLogo } from "@/components/marketing/brand-logo";
 import styles from "../app/page.module.css";
 
 type Props = {
@@ -45,7 +46,7 @@ export function MarketingNav({
     <header className={styles.nav}>
       <div className={styles.navInner}>
         <Link href="/" className={styles.logo}>
-          <span className={styles.logoMark} aria-hidden="true" />
+          <BrandLogo />
           <span>{brand}</span>
         </Link>
         <nav className={styles.navLinks} aria-label="Primary">

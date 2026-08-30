@@ -104,7 +104,7 @@ async function main() {
   console.log(`Tenant Admin:   ${TENANT.email} / ${TENANT.password}`);
   console.log(`Supervisor:     supervisor@demo-atlascall.io / Supervisor2026!`);
   console.log(`Agent:          agent@demo-atlascall.io / AgentUser2026!`);
-  console.log(`\nWeb: https://web-tini6.vercel.app/login\n`);
+  console.log(`\nWeb: https://web-five-rho-47.vercel.app/login\n`);
 }
 
 main().catch((e) => {

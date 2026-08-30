@@ -1,11 +1,29 @@
 import Link from "next/link";
+import Image from "next/image";
 import { DEFAULT_PLANS } from "@atlascall/billing";
 import { MarketingNav } from "@/components/marketing-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { HeroVisual } from "@/components/marketing/hero-visual";
+import { FEATURE_ICONS, TUTORIAL_ICONS } from "@/components/marketing/feature-icons";
 import { formatMoney, formatNumber, getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 import styles from "./page.module.css";
 
 const visiblePlans = DEFAULT_PLANS.filter((p) => p.code !== "enterprise");
+
+const SHOWCASE_IMAGES = [
+  {
+    src: "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?w=900&q=80&auto=format&fit=crop",
+    alt: "Sales team collaborating in a modern office",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1553877522-43269d4ea984?w=900&q=80&auto=format&fit=crop",
+    alt: "Call center agent with headset",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=900&q=80&auto=format&fit=crop",
+    alt: "Business professionals in a meeting",
+  },
+] as const;
 
 export default async function HomePage() {
   const locale = await getLocale();
@@ -40,75 +58,149 @@ export default async function HomePage() {
       />
 
       <section className={styles.hero}>
-        <div className={styles.heroInner}>
-          <p className={styles.heroEyebrow}>{dict.home.eyebrow}</p>
-          <h1 className={styles.heroTitle}>{dict.home.tagline}</h1>
-          <p className={styles.heroSubtitle}>{dict.home.fineprint}</p>
-          <div className={styles.heroCtas}>
-            <Link href="/api/demo/enter" className={styles.btnPrimary}>
-              {dict.home.ctaDemo}
-            </Link>
-            <Link href="/signup" className={styles.btnSecondary}>
-              {dict.home.ctaRegister}
-            </Link>
-            <Link href="/login" className={styles.btnGhost}>
-              {dict.login.submit}
-            </Link>
+        <div className={styles.heroGrid}>
+          <div className={styles.heroCopy}>
+            <p className={styles.heroEyebrow}>{dict.home.eyebrow}</p>
+            <h1 className={styles.heroTitle}>{dict.home.tagline}</h1>
+            <p className={styles.heroSubtitle}>{dict.home.fineprint}</p>
+            <div className={styles.heroCtas}>
+              <Link href="/api/demo/enter" className={styles.btnPrimary}>
+                {dict.home.ctaDemo}
+              </Link>
+              <Link href="/signup" className={styles.btnSecondary}>
+                {dict.home.ctaRegister}
+              </Link>
+              <Link href="/login" className={styles.btnGhost}>
+                {dict.login.submit}
+              </Link>
+            </div>
+            <ul className={styles.heroChecks}>
+              {dict.home.heroChecks.map((item) => (
+                <li key={item}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
+          <HeroVisual />
         </div>
+      </section>
+
+      <section className={styles.statsBar} aria-label={dict.home.statsTitle}>
+        {dict.home.stats.map((stat) => (
+          <div key={stat.label} className={styles.statItem}>
+            <span className={styles.statValue}>{stat.value}</span>
+            <span className={styles.statLabel}>{stat.label}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className={styles.trustBar}>
+        <p>{dict.home.trustedBy}</p>
+        <ul className={styles.trustLogos} aria-hidden="true">
+          {dict.home.trustNames.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
       </section>
 
       <section id="tutorial" className={styles.section}>
         <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.home.tutorialTitle}</span>
           <h2>{dict.home.tutorialTitle}</h2>
           <p>{dict.home.tutorialLead}</p>
         </div>
         <ol className={styles.stepsList}>
-          {dict.home.tutorialSteps.map((step, i) => (
-            <li key={step.title} className={styles.stepItem}>
-              <span className={styles.stepNum}>{i + 1}</span>
-              <div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </div>
-            </li>
-          ))}
+          {dict.home.tutorialSteps.map((step, i) => {
+            const StepIcon = TUTORIAL_ICONS[i] ?? TUTORIAL_ICONS[0];
+            return (
+              <li key={step.title} className={styles.stepItem}>
+                <span className={styles.stepIconWrap}>
+                  <StepIcon className={styles.stepIcon} />
+                </span>
+                <div>
+                  <span className={styles.stepNum}>0{i + 1}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </div>
+              </li>
+            );
+          })}
         </ol>
+      </section>
+
+      <section className={styles.showcase}>
+        <div className={styles.showcaseInner}>
+          <div className={styles.showcaseCopy}>
+            <span className={styles.sectionBadge}>{dict.home.showcaseBadge}</span>
+            <h2>{dict.home.showcaseTitle}</h2>
+            <p>{dict.home.showcaseLead}</p>
+            <Link href="/api/demo/enter" className={styles.btnPrimary}>
+              {dict.home.ctaDemo}
+            </Link>
+          </div>
+          <div className={styles.showcaseGallery}>
+            {SHOWCASE_IMAGES.map((img, i) => (
+              <figure key={img.src} className={styles.showcaseFigure} data-index={i}>
+                <Image
+                  src={img.src}
+                  alt={img.alt}
+                  width={420}
+                  height={280}
+                  className={styles.showcaseImage}
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                />
+              </figure>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section id="features" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.nav.features}</span>
           <h2>{dict.home.featuresTitle}</h2>
           <p>{dict.home.featuresLead}</p>
         </div>
         <div className={styles.featuresGrid}>
-          {features.map(({ title, body }) => (
-            <article key={title} className={styles.featureCard}>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </article>
-          ))}
+          {features.map(({ title, body }, i) => {
+            const Icon = FEATURE_ICONS[i] ?? FEATURE_ICONS[0];
+            return (
+              <article key={title} className={styles.featureCard}>
+                <span className={styles.featureIconWrap}>
+                  <Icon className={styles.featureIcon} />
+                </span>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            );
+          })}
         </div>
       </section>
 
       <section id="demo" className={styles.section}>
-        <div className={styles.sectionHeader}>
-          <h2>{dict.nav.application}</h2>
-          <p>{dict.common.demoBanner}</p>
+        <div className={styles.demoPanel}>
+          <div className={styles.demoPanelCopy}>
+            <h2>{dict.nav.application}</h2>
+            <p>{dict.common.demoBanner}</p>
+          </div>
+          <Link href="/api/demo/enter" className={styles.btnPrimary}>
+            {dict.common.tryDemo} →
+          </Link>
         </div>
-        <Link href="/api/demo/enter" className={styles.demoBanner}>
-          {dict.common.tryDemo} →
-        </Link>
       </section>
 
       <section id="pricing" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.nav.pricing}</span>
           <h2>{dict.home.pricingTitle}</h2>
           <p>{dict.home.pricingLead}</p>
         </div>
         <div className={styles.pricingGrid}>
           {visiblePlans.map((plan) => (
             <article key={plan.code} className={plan.code === "growth" ? `${styles.priceCard} ${styles.priceCardFeatured}` : styles.priceCard}>
+              {plan.code === "growth" && <span className={styles.priceBadge}>{dict.home.popularPlan}</span>}
               <h3>{plan.name}</h3>
               <div className={styles.priceTag}>
                 <span className={styles.priceValue}>{formatMoney(plan.priceCents, locale)}</span>
@@ -129,6 +221,7 @@ export default async function HomePage() {
 
       <section id="faq" className={styles.section}>
         <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.home.faqTitle}</span>
           <h2>{dict.home.faqTitle}</h2>
           <p>{dict.home.faqLead}</p>
         </div>
@@ -143,11 +236,13 @@ export default async function HomePage() {
       </section>
 
       <section className={styles.ctaSection}>
-        <h2>{dict.home.ctaTitle}</h2>
-        <p>{dict.home.ctaLead}</p>
-        <div className={styles.heroCtas}>
-          <Link href="/api/demo/enter" className={styles.btnPrimary}>{dict.home.ctaDemo}</Link>
-          <Link href="/signup" className={styles.btnSecondary}>{dict.home.ctaRegister}</Link>
+        <div className={styles.ctaPanel}>
+          <h2>{dict.home.ctaTitle}</h2>
+          <p>{dict.home.ctaLead}</p>
+          <div className={styles.heroCtas}>
+            <Link href="/api/demo/enter" className={styles.btnPrimary}>{dict.home.ctaDemo}</Link>
+            <Link href="/signup" className={styles.btnSecondary}>{dict.home.ctaRegister}</Link>
+          </div>
         </div>
       </section>
 

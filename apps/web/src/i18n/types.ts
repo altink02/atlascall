@@ -214,6 +214,15 @@ export type Dictionary = {
     ctaLead: string;
     ctaDemo: string;
     ctaRegister: string;
+    heroChecks: string[];
+    statsTitle: string;
+    stats: { value: string; label: string }[];
+    trustedBy: string;
+    trustNames: string[];
+    showcaseBadge: string;
+    showcaseTitle: string;
+    showcaseLead: string;
+    popularPlan: string;
   };
   authPage: {
     loginEyebrow: string;

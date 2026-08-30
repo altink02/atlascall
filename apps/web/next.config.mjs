@@ -11,6 +11,11 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ["@atlascall/rbac", "@atlascall/billing", "@atlascall/numbers"],
   },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "images.unsplash.com", pathname: "/**" },
+    ],
+  },
 };
 
 export default nextConfig;
