@@ -69,10 +69,7 @@ export async function POST(request: NextRequest) {
     }
     response.cookies.delete(ROLE_COOKIE);
     return response;
-  } catch (err) {
-    // #region agent log
-    fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/auth/register/route.ts:catch',message:'register route error',data:{err:err instanceof Error?err.message:'unknown'},timestamp:Date.now(),hypothesisId:'H3'})}).catch(()=>{});
-    // #endregion
+  } catch {
     return NextResponse.json(
       { success: false, error: { code: "REGISTER_ERROR", message: "Registration request failed" } },
       { status: 503 },

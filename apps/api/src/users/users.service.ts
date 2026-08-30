@@ -44,7 +44,11 @@ export class UsersService {
 
   async create(userRole: string, userOrgId: string | null, dto: CreateUserDto) {
     this.assertManage(userRole);
-    if (userRole !== 'PLATFORM_SUPER_ADMIN' && !userOrgId) {
+
+    const targetOrgId =
+      userRole === 'PLATFORM_SUPER_ADMIN' ? (dto.organizationId ?? userOrgId) : userOrgId;
+
+    if (!targetOrgId) {
       throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
     }
 
@@ -57,6 +61,11 @@ export class UsersService {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Only platform admins can create tenant admins' });
     }
 
+    const org = await prisma.organization.findUnique({ where: { id: targetOrgId } });
+    if (!org) {
+      throw new BadRequestException({ code: 'ORG_NOT_FOUND', message: 'Organization not found' });
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await prisma.user.create({
       data: {
@@ -64,7 +73,7 @@ export class UsersService {
         name: dto.name,
         passwordHash,
         role: dto.role,
-        organizationId: userOrgId,
+        organizationId: targetOrgId,
       },
       select: {
         id: true,

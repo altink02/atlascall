@@ -16,6 +16,9 @@
     "typecheck": "pnpm -r --filter \"./packages/*\" run build && pnpm -r --if-present run typecheck",
     "test": "pnpm -r --filter \"./packages/*\" run build && pnpm -r --if-present run test",
     "doctor": "tsx scripts/doctor.ts",
+    "e2e": "node scripts/e2e-test.mjs",
+    "seed": "pnpm --filter @atlascall/api run db:seed",
+    "setup": "node scripts/setup-and-test.mjs",
     "format": "prettier --write ."
   },
   "devDependencies": {

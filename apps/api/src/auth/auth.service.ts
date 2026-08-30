@@ -164,11 +164,30 @@ export class AuthService {
     const role = userCount === 0 ? 'PLATFORM_SUPER_ADMIN' : 'TENANT_ADMIN';
 
     let orgId: string | null = null;
+    const businessProfile =
+      dto.firstName || dto.lastName || dto.businessLicense || dto.nationalId || dto.phone
+        ? {
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            businessLicense: dto.businessLicense,
+            nationalId: dto.nationalId,
+            phone: dto.phone,
+            country: dto.country,
+            planCode: dto.planCode,
+            registeredAt: new Date().toISOString(),
+          }
+        : undefined;
+
     if (dto.organizationName || role === 'TENANT_ADMIN') {
+      const baseSlug =
+        dto.organizationName?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
+        'org';
       const org = await prisma.organization.create({
         data: {
-          name: dto.organizationName || 'My Organization',
-          slug: dto.organizationName?.toLowerCase().replace(/\s+/g, '-') || 'org-' + Date.now(),
+          name: dto.organizationName || `${dto.firstName ?? dto.name}'s Organization`,
+          slug: `${baseSlug}-${Date.now()}`,
+          country: dto.country ?? 'FR',
+          ...(businessProfile ? { businessProfile: businessProfile as any } : {}),
         },
       });
       orgId = org.id;

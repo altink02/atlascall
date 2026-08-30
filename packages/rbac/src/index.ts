@@ -105,6 +105,7 @@ export type NavItemId =
   | "platform"
   | "users"
   | "scripts"
+  | "support"
   | "status";
 
 /** Which sidebar items each role sees. */
@@ -113,6 +114,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
     case "PLATFORM_SUPER_ADMIN":
       return [
         "platform",
+        "support",
         "dashboard",
         "live",
         "recordings",
@@ -126,6 +128,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
     case "TENANT_ADMIN":
       return [
         "dashboard",
+        "support",
         "users",
         "scripts",
         "campaigns",
@@ -143,6 +146,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
     case "SUPERVISOR":
       return [
         "dashboard",
+        "support",
         "scripts",
         "live",
         "recordings",
@@ -153,7 +157,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "status",
       ];
     case "AGENT":
-      return ["dashboard", "agent", "autodialer", "callbacks", "leads", "status"];
+      return ["dashboard", "agent", "autodialer", "callbacks", "leads", "support", "status"];
   }
 }
 

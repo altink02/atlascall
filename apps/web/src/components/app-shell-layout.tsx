@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { RoleSwitcher } from "@/components/role-switcher";
@@ -43,9 +43,32 @@ const HREF: Record<NavItemId, string> = {
   billing: "/app/billing",
   integrations: "/app/admin/integrations",
   platform: "/platform",
+  support: "/app/support",
   users: "/app/users",
   scripts: "/app/scripts",
   status: "/health",
+};
+
+const GROUPS: Record<RoleCode, { labelKey: keyof Dictionary["nav"]; items: NavItemId[] }[]> = {
+  PLATFORM_SUPER_ADMIN: [
+    { labelKey: "groupPlatform", items: ["platform", "support", "integrations"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live", "recordings", "reports"] },
+    { labelKey: "groupSettings", items: ["numbers", "billing", "compliance", "status"] },
+  ],
+  TENANT_ADMIN: [
+    { labelKey: "groupOperations", items: ["dashboard", "agent", "autodialer", "leads", "campaigns", "live"] },
+    { labelKey: "groupManagement", items: ["support", "users", "scripts", "sales", "reports", "recordings", "callbacks"] },
+    { labelKey: "groupSettings", items: ["numbers", "billing", "compliance", "status"] },
+  ],
+  SUPERVISOR: [
+    { labelKey: "groupOperations", items: ["dashboard", "agent", "leads", "campaigns", "live"] },
+    { labelKey: "groupManagement", items: ["support", "scripts", "reports", "recordings"] },
+    { labelKey: "groupSettings", items: ["status"] },
+  ],
+  AGENT: [
+    { labelKey: "groupOperations", items: ["dashboard", "agent", "autodialer", "callbacks", "leads"] },
+    { labelKey: "groupManagement", items: ["support", "status"] },
+  ],
 };
 
 function labelFor(dict: Dictionary, id: NavItemId): string {
@@ -65,6 +88,7 @@ function labelFor(dict: Dictionary, id: NavItemId): string {
     billing: dict.nav.billing,
     integrations: dict.nav.integrations,
     platform: dict.nav.platform,
+    support: dict.nav.support,
     users: dict.nav.users,
     scripts: dict.nav.scripts ?? "Scripts",
     status: dict.nav.status,
@@ -82,11 +106,19 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
     window.location.href = "/login";
   }
 
-  const items = navForRole(role).map((id) => ({
-    id,
-    href: HREF[id],
-    label: labelFor(dict, id),
-  }));
+  const allowed = new Set(navForRole(role));
+  const navGroups = useMemo(() => {
+    return GROUPS[role]
+      .map((g) => ({
+        label: dict.nav[g.labelKey],
+        items: g.items.filter((id) => allowed.has(id)).map((id) => ({
+          id,
+          href: HREF[id],
+          label: labelFor(dict, id),
+        })),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [role, dict, allowed]);
 
   useEffect(() => {
     setNavOpen(false);
@@ -110,7 +142,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
         />
       ) : null}
 
-      <aside className={navOpen ? `${styles.aside} ${styles.asideOpen}` : styles.aside} aria-hidden={!navOpen && undefined}>
+      <aside id="app-nav" className={navOpen ? `${styles.aside} ${styles.asideOpen}` : styles.aside} aria-hidden={!navOpen && undefined}>
         <Link href="/" className={styles.brand} onClick={() => setNavOpen(false)}>
           {dict.brand}
         </Link>
@@ -120,15 +152,20 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
           <p className={styles.userBadge}>{user.name} · {user.email}</p>
         ) : null}
         <nav aria-label={dict.nav.application}>
-          {items.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active === item.href ? "page" : undefined}
-              onClick={() => setNavOpen(false)}
-            >
-              {item.label}
-            </Link>
+          {navGroups.map((group) => (
+            <div key={group.label} className={styles.navGroup}>
+              <p className={styles.navGroupLabel}>{group.label}</p>
+              {group.items.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active === item.href ? "page" : undefined}
+                  onClick={() => setNavOpen(false)}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         <div className={styles.asideFooter}>

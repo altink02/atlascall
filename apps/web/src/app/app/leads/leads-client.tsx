@@ -4,6 +4,7 @@ import { useState, useRef, useCallback } from "react";
 import { DEMO_LEADS } from "@/demo/seed";
 import type { DemoLead } from "@/demo/seed";
 import styles from "./leads.module.css";
+import shared from "@/components/module-page.module.css";
 import { useDictionary } from "@/i18n/client-dict";
 import { t } from "@/i18n/format";
 
@@ -218,18 +219,29 @@ export function LeadsClient() {
 
   return (
     <>
-      <div className={styles.container}>
-        <div style={{ marginBottom: "1rem" }}>
-          <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageLeads}</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>{demo.pageLeadsLead}</p>
-        </div>
-        {/* Toolbar */}
-        <div className={styles.toolbar}>
-          <div className={styles.toolbarLeft}>
-            <div className={styles.searchBox}>
-              <span>🔍</span>
+      <div className={shared.page}>
+        <header className={shared.hero}>
+          <div>
+            <p className={shared.eyebrow}>{dict.nav.leads}</p>
+            <h1 className={shared.heroTitle}>{lp.title}</h1>
+            <p className={shared.heroLead}>{lp.lead}</p>
+          </div>
+          <div className={shared.heroActions}>
+            <button className={shared.btnPrimary} onClick={() => setShowAddForm(true)} type="button">
+              {lp.addLead}
+            </button>
+            <button className={shared.btnSecondary} onClick={() => setShowImport(true)} type="button">
+              {lp.importCsv}
+            </button>
+          </div>
+        </header>
+
+        <div className={shared.toolbar}>
+          <div className={shared.toolbarLeft}>
+            <div className={shared.searchField}>
               <input
                 type="search"
+                className={shared.searchInput}
                 placeholder={lp.search}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -237,7 +249,7 @@ export function LeadsClient() {
               />
             </div>
             <select
-              className={styles.filterSelect}
+              className={shared.filterSelect}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label={lp.colStatus}
@@ -248,33 +260,25 @@ export function LeadsClient() {
               ))}
             </select>
           </div>
-          <div className={styles.toolbarRight}>
-            <button className={styles.btnSecondary} onClick={exportCsv} type="button">
-              📤 {lp.exportCsv}
-            </button>
-            <button className={styles.btnSecondary} onClick={() => setShowImport(true)} type="button">
-              📥 {lp.importCsv}
-            </button>
-            <button className={styles.btnPrimary} onClick={() => setShowAddForm(true)} type="button">
-              + {lp.addLead}
+          <div className={shared.toolbarRight}>
+            <button className={shared.btnSecondary} onClick={exportCsv} type="button">
+              {lp.exportCsv}
             </button>
           </div>
         </div>
 
-        {/* Bulk Actions */}
         {selected.size > 0 && (
-          <div className={styles.bulkBar}>
-            <span className={styles.bulkBarText}>{t(dict, "leadsPage.selected", { count: String(selected.size) })}</span>
-            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.assignAgent}</button>
-            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.addTag}</button>
-            <button className={`${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.changeStatus}</button>
-            <button className={styles.btnDanger} type="button">{lp.suppress}</button>
-            <button className={`${styles.btnSmall} ${styles.btnGhost}`} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">{lp.clear}</button>
+          <div className={shared.bulkBar}>
+            <span className={shared.bulkBarText}>{t(dict, "leadsPage.selected", { count: String(selected.size) })}</span>
+            <button className={shared.btnSecondary} type="button">{lp.assignAgent}</button>
+            <button className={shared.btnSecondary} type="button">{lp.addTag}</button>
+            <button className={shared.btnSecondary} type="button">{lp.changeStatus}</button>
+            <button className={shared.btnDanger} type="button">{lp.suppress}</button>
+            <button className={shared.btnGhost} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">{lp.clear}</button>
           </div>
         )}
 
-        {/* Stats Row */}
-        <div className={styles.statsRow}>
+        <div className={shared.compactStats}>
           {[
             { label: lp.totalLeads, value: leads.length },
             { label: "New", value: leads.filter((l) => l.status === "new").length },
@@ -282,9 +286,9 @@ export function LeadsClient() {
             { label: "Interested", value: leads.filter((l) => l.status === "interested").length },
             { label: "Callbacks", value: leads.filter((l) => l.status === "callback").length },
           ].map(({ label, value }) => (
-            <div key={label} className={styles.statBox}>
-              <span className={styles.statValue}>{value}</span>
-              <span className={styles.statLabel}>{label}</span>
+            <div key={label} className={shared.compactStat}>
+              <span className={shared.compactStatValue}>{value}</span>
+              <span className={shared.compactStatLabel}>{label}</span>
             </div>
           ))}
         </div>

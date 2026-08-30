@@ -86,6 +86,11 @@ export type Dictionary = {
     platform: string;
     users: string;
     scripts: string;
+    support: string;
+    groupOperations: string;
+    groupManagement: string;
+    groupPlatform: string;
+    groupSettings: string;
   };
   platform: {
     title: string;
@@ -199,6 +204,75 @@ export type Dictionary = {
     choosePlan: string;
     systemStatus: string;
     customerArea: string;
+    faqTitle: string;
+    faqLead: string;
+    tutorialTitle: string;
+    tutorialLead: string;
+    tutorialSteps: { title: string; body: string }[];
+    faqItems: { q: string; a: string }[];
+    ctaTitle: string;
+    ctaLead: string;
+    ctaDemo: string;
+    ctaRegister: string;
+  };
+  authPage: {
+    loginEyebrow: string;
+    loginInfoTitle: string;
+    loginInfoLead: string;
+    loginBenefits: string[];
+    loginInfoFooter: string;
+    demoHint: string;
+  };
+  signupPage: {
+    eyebrow: string;
+    infoTitle: string;
+    infoLead: string;
+    benefits: string[];
+    infoFooter: string;
+    stepIntro: string;
+    stepBusiness: string;
+    stepAccount: string;
+    stepReview: string;
+    title: string;
+    introLead: string;
+    planSelected: string;
+    whatYouGet: string;
+    accessItems: string[];
+    paymentNote: string;
+    continue: string;
+    businessTitle: string;
+    businessLead: string;
+    companyName: string;
+    businessLicense: string;
+    firstName: string;
+    lastName: string;
+    nationalId: string;
+    phone: string;
+    country: string;
+    accountTitle: string;
+    accountLead: string;
+    reviewTitle: string;
+    reviewLead: string;
+    back: string;
+  };
+  supportPage: {
+    title: string;
+    lead: string;
+    newTicket: string;
+    subject: string;
+    message: string;
+    send: string;
+    reply: string;
+    placeholder: string;
+    empty: string;
+    adminInbox: string;
+    adminLead: string;
+    unread: string;
+    statusOpen: string;
+    statusAnswered: string;
+    statusClosed: string;
+    you: string;
+    platform: string;
   };
   signup: {
     title: string;
@@ -414,6 +488,8 @@ export type Dictionary = {
     agentDesktop: string;
     manageLeads: string;
     viewReports: string;
+    agentPerformance: string;
+    callsTodayLabel: string;
   };
   agentUi: {
     ready: string;
@@ -567,6 +643,8 @@ export type Dictionary = {
     suppress: string;
     clear: string;
     totalLeads: string;
+    title: string;
+    lead: string;
     colName: string;
     colCompany: string;
     colPhone: string;

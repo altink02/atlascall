@@ -1,43 +1,65 @@
-import Link from "next/link";
-import styles from "../page.module.css";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
-import { SignupForm } from "./signup-form";
+import { Suspense } from "react";
+import { AuthLayout } from "@/components/auth/auth-layout";
+import { getDictionary, getLocale } from "@/i18n/get-dictionary";
+import { SignupFormWrapper } from "./signup-form";
 
-type Props = {
-  searchParams?: Promise<{ plan?: string }>;
-};
-
-export default async function SignupPage({ searchParams }: Props) {
-  const params = (await searchParams) ?? {};
-  const plan = params.plan ?? "growth";
+export default async function SignupPage() {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
+  const s = dict.signupPage;
 
   return (
-    <main className={styles.hero}>
-      <div className={styles.topBar}>
-        <Link href="/" className={styles.fine}>
-          ← {dict.brand}
-        </Link>
-        <LanguageSwitcher locale={locale} label={dict.language} />
-      </div>
-      <SignupForm
-        title={dict.signup.title}
-        selectedPlan={`${t(dict, "signup.selectedPlan", { plan })} ${dict.signup.body}`}
-        nameLabel={dict.usersPage.colName}
-        orgLabel={dict.signup.orgName}
-        emailLabel={dict.login.email}
-        passwordLabel={dict.signup.password}
-        submitLabel={dict.signup.createAccount}
-        demoLabel={dict.signup.enterDemo}
-        loginPrompt={dict.login.noAccount}
-        loginLink={dict.login.submit}
-        registrationFailed={dict.signup.registrationFailed}
-        serverUnreachable={dict.signup.serverUnreachable}
-        orgOptionalPlaceholder={dict.signup.orgOptionalPlaceholder}
-        noCharge={dict.signup.noCharge}
-      />
-    </main>
+    <AuthLayout
+      locale={locale}
+      languageLabel={dict.language}
+      brand={dict.brand}
+      backLabel={dict.common.back}
+      eyebrow={s.eyebrow}
+      infoTitle={s.infoTitle}
+      infoLead={s.infoLead}
+      benefits={s.benefits}
+      infoFooter={s.infoFooter}
+    >
+      <Suspense fallback={<p>{dict.common.loading}</p>}>
+        <SignupFormWrapper
+          labels={{
+            stepIntro: s.stepIntro,
+            stepBusiness: s.stepBusiness,
+            stepAccount: s.stepAccount,
+            stepReview: s.stepReview,
+            title: s.title,
+            introLead: s.introLead,
+            planSelected: s.planSelected,
+            whatYouGet: s.whatYouGet,
+            accessItems: s.accessItems,
+            paymentNote: s.paymentNote,
+            continue: s.continue,
+            businessTitle: s.businessTitle,
+            businessLead: s.businessLead,
+            companyName: s.companyName,
+            businessLicense: s.businessLicense,
+            firstName: s.firstName,
+            lastName: s.lastName,
+            nationalId: s.nationalId,
+            phone: s.phone,
+            country: s.country,
+            accountTitle: s.accountTitle,
+            accountLead: s.accountLead,
+            email: dict.login.email,
+            password: dict.signup.password,
+            reviewTitle: s.reviewTitle,
+            reviewLead: s.reviewLead,
+            submit: dict.signup.createAccount,
+            back: s.back,
+            demoLabel: dict.signup.enterDemo,
+            loginPrompt: dict.login.noAccount,
+            loginLink: dict.login.submit,
+            registrationFailed: dict.signup.registrationFailed,
+            serverUnreachable: dict.signup.serverUnreachable,
+            loadingLabel: dict.common.loading,
+          }}
+        />
+      </Suspense>
+    </AuthLayout>
   );
 }

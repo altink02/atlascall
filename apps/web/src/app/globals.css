@@ -1,29 +1,85 @@
 :root {
-  --bg: #070b12;
-  --bg-elevated: #0d1219;
-  --fg: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-  --surface-1: color-mix(in srgb, var(--panel) 55%, var(--bg));
-  --surface-2: color-mix(in srgb, var(--panel) 78%, transparent);
-  --surface-3: color-mix(in srgb, var(--panel) 92%, #1e293b 8%);
-  --panel: #121a24;
-  --ok: #22c55e;
+  /* ── Surfaces ── */
+  --bg: #060a10;
+  --bg-elevated: #0b1018;
+  --panel: #111820;
+  --surface-1: #0e141c;
+  --surface-2: #151d28;
+  --surface-3: #1a2430;
+
+  /* ── Text ── */
+  --fg: #e8edf4;
+  --fg-secondary: #94a3b8;
+  --fg-muted: #64748b;
+  --muted: var(--fg-secondary);
+
+  /* ── Brand / semantic ── */
+  --primary: #4f6ef7;
+  --primary-hover: #6b84f9;
+  --primary-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --accent: var(--primary);
+  --accent-hover: var(--primary-hover);
+  --accent-soft: var(--primary-soft);
+
+  --success: #22c55e;
+  --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
   --warn: #f59e0b;
-  --line: color-mix(in srgb, #64748b 22%, transparent);
-  --line-strong: color-mix(in srgb, #64748b 38%, transparent);
-  --success: #10b981;
-  --error: #ef4444;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.6875rem;
-  --radius-lg: 0.875rem;
-  --radius: var(--radius-md);
-  --shadow: 0 16px 48px color-mix(in srgb, #000 45%, transparent);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+  --danger: #ef4444;
+  --error: var(--danger);
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  --info: #38bdf8;
+  --info-soft: color-mix(in srgb, var(--info) 12%, transparent);
+  --ok: var(--success);
+
+  /* ── Borders ── */
+  --border: color-mix(in srgb, #64748b 18%, transparent);
+  --border-strong: color-mix(in srgb, #64748b 32%, transparent);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+
+  /* ── Typography scale ── */
   --font: var(--font-sans, "Inter"), "Segoe UI", system-ui, sans-serif;
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  /* ── Spacing scale ── */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* ── Radii ── */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius: var(--radius-md);
+
+  /* ── Effects ── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.4);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--primary) 55%, transparent);
+
+  /* ── Layout ── */
+  --content-max: 72rem;
+  --sidebar-width: 15.5rem;
+  --header-height: 3rem;
 }
 
 * {
@@ -36,14 +92,11 @@ body {
   min-height: 100%;
   min-height: 100dvh;
   overflow-x: hidden;
-  background:
-    radial-gradient(ellipse 80% 50% at 15% -5%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 95% 0%, color-mix(in srgb, #10b981 8%, transparent), transparent 50%),
-    var(--bg);
+  background: var(--bg);
   color: var(--fg);
   font-family: var(--font);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -73,7 +126,25 @@ video {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media (max-width: 960px) {

@@ -10,6 +10,13 @@ export const RegisterSchema = z.object({
   name: z.string().min(2),
   password: z.string().min(8),
   organizationName: z.string().min(2).optional(),
+  planCode: z.enum(['starter', 'growth', 'scale', 'enterprise']).optional(),
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
+  businessLicense: z.string().min(2).optional(),
+  nationalId: z.string().min(2).optional(),
+  phone: z.string().min(6).optional(),
+  country: z.string().length(2).optional(),
 });
 
 export const ChangePasswordSchema = z.object({

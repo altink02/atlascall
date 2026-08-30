@@ -13,9 +13,12 @@ type Props = {
   features: string;
   application: string;
   pricing: string;
+  tutorial: string;
+  faq: string;
   status: string;
   openApp: string;
   login: string;
+  register: string;
   menu: string;
   close: string;
 };
@@ -27,9 +30,12 @@ export function MarketingNav({
   features,
   application,
   pricing,
+  tutorial,
+  faq,
   status,
   openApp,
   login,
+  register,
   menu,
   close,
 }: Props) {
@@ -39,19 +45,23 @@ export function MarketingNav({
     <header className={styles.nav}>
       <div className={styles.navInner}>
         <Link href="/" className={styles.logo}>
-          <span className={styles.logoIcon}>📞</span>
+          <span className={styles.logoMark} aria-hidden="true" />
           <span>{brand}</span>
         </Link>
         <nav className={styles.navLinks} aria-label="Primary">
+          <a href="#tutorial">{tutorial}</a>
           <a href="#features">{features}</a>
-          <a href="#demo">{application}</a>
           <a href="#pricing">{pricing}</a>
+          <a href="#faq">{faq}</a>
           <Link href="/health">{status}</Link>
         </nav>
         <div className={styles.navActions}>
           <LanguageSwitcher locale={locale} label={languageLabel} />
-          <Link href="/login" className={styles.btnGhost}>
+          <Link href="/login" className={styles.btnGhostNav}>
             {login}
+          </Link>
+          <Link href="/signup" className={styles.btnSecondaryNav}>
+            {register}
           </Link>
           <Link href="/api/demo/enter" className={styles.btnNav}>
             {openApp}
@@ -69,11 +79,13 @@ export function MarketingNav({
           className={open ? styles.navDrawer : `${styles.navDrawer} ${styles.navDrawerClosed}`}
           aria-label="Mobile"
         >
+          <a href="#tutorial" onClick={() => setOpen(false)}>{tutorial}</a>
           <a href="#features" onClick={() => setOpen(false)}>{features}</a>
-          <a href="#demo" onClick={() => setOpen(false)}>{application}</a>
           <a href="#pricing" onClick={() => setOpen(false)}>{pricing}</a>
+          <a href="#faq" onClick={() => setOpen(false)}>{faq}</a>
           <Link href="/health" onClick={() => setOpen(false)}>{status}</Link>
           <Link href="/login" onClick={() => setOpen(false)}>{login}</Link>
+          <Link href="/signup" onClick={() => setOpen(false)}>{register}</Link>
           <Link href="/api/demo/enter" onClick={() => setOpen(false)}>{openApp}</Link>
         </nav>
       </div>

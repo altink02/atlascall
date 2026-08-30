@@ -9,6 +9,7 @@ import { LeadsModule } from './leads/leads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { CallsModule } from './calls/calls.module.js';
+import { SupportModule } from './support/support.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { PrismaClient } from '@prisma/client';
 
@@ -25,6 +26,7 @@ const prisma = new PrismaClient();
     LeadsModule,
     UsersModule,
     CallsModule,
+    SupportModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

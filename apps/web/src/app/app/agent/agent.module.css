@@ -276,8 +276,8 @@
 
 .callTimer {
   font-family: ui-monospace, "Cascadia Code", monospace;
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: var(--text-lg);
+  font-weight: 600;
   color: var(--fg);
   letter-spacing: 0.05em;
 }

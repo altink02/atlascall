@@ -29,6 +29,9 @@ function allowedForRole(path: string, role: RoleCode): boolean {
       can(role, "platform.billing.manage")
     );
   }
+  if (path.startsWith("support/")) {
+    return true;
+  }
   return false;
 }
 
@@ -58,9 +61,6 @@ async function proxy(request: NextRequest, path: string) {
       }
       const meJson = await safeJson(meRes);
       if (!meJson?.data) {
-        // #region agent log
-        fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:me',message:'auth/me invalid json',data:{path,status:meRes.status},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
-        // #endregion
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
       role = (meJson.data as { role: RoleCode }).role;
@@ -93,22 +93,13 @@ async function proxy(request: NextRequest, path: string) {
     const upstream = await fetch(url, init);
     const body = await upstream.text();
 
-    if (upstream.status >= 500) {
-      // #region agent log
-      fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:upstream',message:'upstream 5xx',data:{path,status:upstream.status,preview:body.slice(0,120)},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
-      // #endregion
-    }
-
     return new NextResponse(body, {
       status: upstream.status,
       headers: {
         "content-type": upstream.headers.get("content-type") ?? "application/json",
       },
     });
-  } catch (err) {
-    // #region agent log
-    fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:catch',message:'proxy route error',data:{path,err:err instanceof Error?err.message:'unknown'},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
-    // #endregion
+  } catch {
     return NextResponse.json(
       { success: false, error: { code: "PROXY_ERROR", message: "Upstream request failed" } },
       { status: 502 },

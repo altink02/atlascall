@@ -5,6 +5,8 @@ export const CreateUserSchema = z.object({
   name: z.string().min(2),
   password: z.string().min(8),
   role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT']),
+  /** Required when caller is PLATFORM_SUPER_ADMIN (no tenant context). */
+  organizationId: z.string().min(1).optional(),
 });
 
 export const UpdateUserSchema = z.object({

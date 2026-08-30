@@ -7,74 +7,21 @@ import styles from "./page.module.css";
 
 const visiblePlans = DEFAULT_PLANS.filter((p) => p.code !== "enterprise");
 
-const DEMO_MODULES = [
-  { label: "Dashboard", desc: "Real-time KPIs", icon: "📊" },
-  { label: "Agent Desktop", desc: "Scripts + dispositions", icon: "🖥️" },
-  { label: "Autodialer", desc: "Queue + progressive dial", icon: "📞" },
-  { label: "Leads + CSV", desc: "Bulk import wizard", icon: "📋" },
-  { label: "Campaigns", desc: "State machine + modes", icon: "🎯" },
-  { label: "Sales Pipeline", desc: "Kanban + commissions", icon: "💰" },
-  { label: "Compliance", desc: "DNC + consent engine", icon: "🛡️" },
-  { label: "Live Wallboard", desc: "Agent status in real-time", icon: "🔴" },
-  { label: "Recordings", desc: "Playback + retention", icon: "🎙️" },
-  { label: "Reports", desc: "Agent + campaign stats", icon: "📈" },
-  { label: "Callbacks", desc: "Scheduled follow-ups", icon: "📅" },
-  { label: "VoIP Numbers", desc: "DID catalog + SIP", icon: "☎️" },
-];
-
-const SOCIAL_PROOF = [
-  { value: "10k+", label: "Calls delivered in demo" },
-  { value: "3", label: "Demo agents active" },
-  { value: "< 1s", label: "UI response time" },
-  { value: "0 €", label: "Cost to explore" },
-];
-
 export default async function HomePage() {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
 
   const features = [
-    {
-      icon: "🖥️",
-      title: dict.home.featureAgentTitle,
-      body: dict.home.featureAgentBody,
-      accent: "#2f6fed",
-    },
-    {
-      icon: "📞",
-      title: dict.home.featureDialerTitle,
-      body: dict.home.featureDialerBody,
-      accent: "#22c55e",
-    },
-    {
-      icon: "☎️",
-      title: dict.home.featureNumbersTitle,
-      body: dict.home.featureNumbersBody,
-      accent: "#8b5cf6",
-    },
-    {
-      icon: "🛡️",
-      title: dict.home.featureComplianceTitle,
-      body: dict.home.featureComplianceBody,
-      accent: "#f59e0b",
-    },
-    {
-      icon: "💰",
-      title: dict.home.featureCrmTitle,
-      body: dict.home.featureCrmBody,
-      accent: "#06b6d4",
-    },
-    {
-      icon: "📊",
-      title: dict.home.featureSupervisionTitle,
-      body: dict.home.featureSupervisionBody,
-      accent: "#ef4444",
-    },
+    { title: dict.home.featureAgentTitle, body: dict.home.featureAgentBody },
+    { title: dict.home.featureDialerTitle, body: dict.home.featureDialerBody },
+    { title: dict.home.featureNumbersTitle, body: dict.home.featureNumbersBody },
+    { title: dict.home.featureComplianceTitle, body: dict.home.featureComplianceBody },
+    { title: dict.home.featureCrmTitle, body: dict.home.featureCrmBody },
+    { title: dict.home.featureSupervisionTitle, body: dict.home.featureSupervisionBody },
   ];
 
   return (
     <div className={styles.page}>
-      {/* ─── Navigation ─── */}
       <MarketingNav
         brand={dict.brand}
         locale={locale}
@@ -82,127 +29,95 @@ export default async function HomePage() {
         features={dict.nav.features}
         application={dict.nav.application}
         pricing={dict.nav.pricing}
+        tutorial={dict.home.tutorialTitle}
+        faq={dict.home.faqTitle}
         status={dict.nav.status}
         openApp={dict.common.tryDemo}
         login={dict.login.submit}
+        register={dict.signup.createAccount}
         menu={dict.common.menu}
         close={dict.common.close}
       />
 
-      {/* ─── Hero ─── */}
       <section className={styles.hero}>
-        <div className={styles.heroBadge}>
-          <span className={styles.heroBadgeDot} />
-          {dict.home.eyebrow}
-        </div>
-        <h1 className={styles.heroTitle}>
-          The outbound platform
-          <br />
-          <span className={styles.heroAccent}>your team will actually use</span>
-        </h1>
-        <p className={styles.heroSubtitle}>
-          {dict.home.tagline}
-        </p>
-        <div className={styles.heroCtas}>
-          <Link href="/api/demo/enter" className={styles.btnPrimary}>
-            <span>🚀</span>
-            {dict.common.tryDemo}
-          </Link>
-          <Link href="/signup" className={styles.btnGhost}>
-            {dict.signup.createAccount}
-          </Link>
-        </div>
-        <p className={styles.heroFine}>{dict.home.fineprint}</p>
-
-        {/* Stats */}
-        <div className={styles.heroStats}>
-          {SOCIAL_PROOF.map(({ value, label }) => (
-            <div key={label} className={styles.heroStat}>
-              <span className={styles.heroStatValue}>{value}</span>
-              <span className={styles.heroStatLabel}>{label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ─── Demo Modules Showcase ─── */}
-      <section id="demo" className={styles.section}>
-        <div className={styles.sectionHeader}>
-          <h2>{dict.nav.application}</h2>
-          <p>Every screen is live — no screenshots, no slideshows.</p>
-        </div>
-        <div className={styles.moduleGrid}>
-          {DEMO_MODULES.map(({ label, desc, icon }) => (
-            <Link key={label} href="/app" className={styles.moduleCard}>
-              <span className={styles.moduleIcon}>{icon}</span>
-              <span className={styles.moduleLabel}>{label}</span>
-              <span className={styles.moduleDesc}>{desc}</span>
+        <div className={styles.heroInner}>
+          <p className={styles.heroEyebrow}>{dict.home.eyebrow}</p>
+          <h1 className={styles.heroTitle}>{dict.home.tagline}</h1>
+          <p className={styles.heroSubtitle}>{dict.home.fineprint}</p>
+          <div className={styles.heroCtas}>
+            <Link href="/api/demo/enter" className={styles.btnPrimary}>
+              {dict.home.ctaDemo}
             </Link>
-          ))}
-        </div>
-        <div className={styles.demoNote}>
-          <span>🔒</span>
-          {dict.common.demoBanner}
+            <Link href="/signup" className={styles.btnSecondary}>
+              {dict.home.ctaRegister}
+            </Link>
+            <Link href="/login" className={styles.btnGhost}>
+              {dict.login.submit}
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* ─── Features ─── */}
-      <section id="features" className={styles.section}>
+      <section id="tutorial" className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <h2>{dict.home.tutorialTitle}</h2>
+          <p>{dict.home.tutorialLead}</p>
+        </div>
+        <ol className={styles.stepsList}>
+          {dict.home.tutorialSteps.map((step, i) => (
+            <li key={step.title} className={styles.stepItem}>
+              <span className={styles.stepNum}>{i + 1}</span>
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="features" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
           <h2>{dict.home.featuresTitle}</h2>
           <p>{dict.home.featuresLead}</p>
         </div>
         <div className={styles.featuresGrid}>
-          {features.map(({ icon, title, body, accent }) => (
-            <div key={title} className={styles.featureCard}>
-              <div className={styles.featureIconWrap} style={{ background: `${accent}18`, border: `1px solid ${accent}33` }}>
-                <span className={styles.featureIcon}>{icon}</span>
-              </div>
+          {features.map(({ title, body }) => (
+            <article key={title} className={styles.featureCard}>
               <h3>{title}</h3>
               <p>{body}</p>
-            </div>
+            </article>
           ))}
         </div>
       </section>
 
-      {/* ─── Numbers ─── */}
-      <section className={styles.section}>
+      <section id="demo" className={styles.section}>
         <div className={styles.sectionHeader}>
-          <h2>{dict.home.numbersTitle}</h2>
-          <p>{dict.home.numbersLead}</p>
+          <h2>{dict.nav.application}</h2>
+          <p>{dict.common.demoBanner}</p>
         </div>
-        <div className={styles.numberPillRow}>
-          {["+33 1 · Paris", "+33 4 · Lyon", "+33 2 · Nantes", "+33 3 · Lille", "+33 5 · Bordeaux", "+336 · Mobile"].map((n) => (
-            <span key={n} className={styles.numberPill}>{n}</span>
-          ))}
-        </div>
-        <p className={styles.numbersFine}>{dict.home.numbersFine}</p>
+        <Link href="/api/demo/enter" className={styles.demoBanner}>
+          {dict.common.tryDemo} →
+        </Link>
       </section>
 
-      {/* ─── Pricing ─── */}
-      <section id="pricing" className={styles.section}>
+      <section id="pricing" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
           <h2>{dict.home.pricingTitle}</h2>
           <p>{dict.home.pricingLead}</p>
         </div>
         <div className={styles.pricingGrid}>
           {visiblePlans.map((plan) => (
-            <article key={plan.code} className={styles.priceCard}>
-              <div className={styles.priceCardHeader}>
-                <h3>{plan.name}</h3>
-                <div className={styles.priceTag}>
-                  <span className={styles.priceValue}>{formatMoney(plan.priceCents, locale)}</span>
-                  <span className={styles.pricePer}>{dict.common.perMonth}</span>
-                </div>
+            <article key={plan.code} className={plan.code === "growth" ? `${styles.priceCard} ${styles.priceCardFeatured}` : styles.priceCard}>
+              <h3>{plan.name}</h3>
+              <div className={styles.priceTag}>
+                <span className={styles.priceValue}>{formatMoney(plan.priceCents, locale)}</span>
+                <span className={styles.pricePer}>{dict.common.perMonth}</span>
               </div>
               <ul className={styles.priceFeatures}>
                 <li>{plan.includedSeats} {dict.common.agents}</li>
                 <li>{plan.includedDids} {dict.common.numbers}</li>
                 <li>{formatNumber(plan.includedMinutes, locale)} {dict.common.minutes}</li>
-                <li>{dict.common.webrtc}</li>
-                {plan.features.crmSync ? <li>{dict.common.crmSync}</li> : null}
-                {plan.features.apiAccess ? <li>{dict.common.api}</li> : null}
-                {plan.features.predictive ? <li>{dict.common.predictive}</li> : null}
               </ul>
               <Link href={`/signup?plan=${plan.code}`} className={plan.code === "growth" ? styles.btnPrimary : styles.btnOutline}>
                 {t(dict, "home.choosePlan", { plan: plan.name })}
@@ -212,15 +127,39 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ─── Footer ─── */}
+      <section id="faq" className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <h2>{dict.home.faqTitle}</h2>
+          <p>{dict.home.faqLead}</p>
+        </div>
+        <div className={styles.faqList}>
+          {dict.home.faqItems.map((item) => (
+            <details key={item.q} className={styles.faqItem}>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.ctaSection}>
+        <h2>{dict.home.ctaTitle}</h2>
+        <p>{dict.home.ctaLead}</p>
+        <div className={styles.heroCtas}>
+          <Link href="/api/demo/enter" className={styles.btnPrimary}>{dict.home.ctaDemo}</Link>
+          <Link href="/signup" className={styles.btnSecondary}>{dict.home.ctaRegister}</Link>
+        </div>
+      </section>
+
       <footer className={styles.footer}>
         <div className={styles.footerLeft}>
-          <span className={styles.footerLogo}>📞 {dict.brand}</span>
-          <span className={styles.footerTagline}>{dict.home.tagline}</span>
+          <span className={styles.footerLogo}>{dict.brand}</span>
+          <span className={styles.footerTagline}>{dict.meta.description}</span>
         </div>
         <div className={styles.footerLinks}>
           <Link href="/health">{dict.home.systemStatus}</Link>
-          <Link href="/app">{dict.home.customerArea}</Link>
+          <Link href="/login">{dict.login.submit}</Link>
+          <Link href="/signup">{dict.signup.createAccount}</Link>
           <LanguageSwitcher locale={locale} label={dict.language} />
         </div>
       </footer>

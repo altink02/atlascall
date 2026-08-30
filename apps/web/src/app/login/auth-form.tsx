@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import styles from "../page.module.css";
+import styles from "@/components/auth/auth-layout.module.css";
 
 type Props = {
   title: string;
@@ -12,11 +12,13 @@ type Props = {
   passwordLabel: string;
   submitLabel: string;
   demoLabel: string;
+  demoHint: string;
   signupPrompt: string;
   signupLink: string;
   loginFailed: string;
   serverUnreachable: string;
-  errorExpired?: string | undefined;
+  loadingLabel: string;
+  errorExpired?: string;
 };
 
 export function AuthForm({
@@ -26,10 +28,12 @@ export function AuthForm({
   passwordLabel,
   submitLabel,
   demoLabel,
+  demoHint,
   signupPrompt,
   signupLink,
   loginFailed,
   serverUnreachable,
+  loadingLabel,
   errorExpired,
 }: Props) {
   const router = useRouter();
@@ -63,43 +67,49 @@ export function AuthForm({
   }
 
   return (
-    <form className={styles.authForm} onSubmit={onSubmit}>
-      <h1 className={styles.authTitle}>{title}</h1>
-      <p className={styles.authSubtitle}>{subtitle}</p>
-      {error ? <p className={styles.authError}>{error}</p> : null}
-      <label className={styles.authLabel}>
-        {emailLabel}
-        <input
-          className={styles.authInput}
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </label>
-      <label className={styles.authLabel}>
-        {passwordLabel}
-        <input
-          className={styles.authInput}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={8}
-          required
-        />
-      </label>
-      <button type="submit" className={styles.btnPrimary} disabled={loading}>
-        {loading ? "…" : submitLabel}
-      </button>
-      <p className={styles.authFine}>
+    <>
+      <h1 className={styles.formTitle}>{title}</h1>
+      <p className={styles.formSubtitle}>{subtitle}</p>
+      {error ? <p className={styles.alertError} role="alert">{error}</p> : null}
+      <form onSubmit={onSubmit}>
+        <label className={styles.field}>
+          <span className={`${styles.fieldLabel} ${styles.fieldRequired}`}>{emailLabel}</span>
+          <input
+            className={styles.input}
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={`${styles.fieldLabel} ${styles.fieldRequired}`}>{passwordLabel}</span>
+          <input
+            className={styles.input}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={8}
+            required
+          />
+        </label>
+        <div className={styles.actions}>
+          <button type="submit" className={styles.btnPrimary} disabled={loading}>
+            {loading ? loadingLabel : submitLabel}
+          </button>
+        </div>
+      </form>
+      <p className={styles.formFine}>
         {signupPrompt}{" "}
         <Link href="/signup">{signupLink}</Link>
       </p>
-      <Link href="/api/demo/enter" className={styles.secondary}>
+      <div className={styles.divider}>or</div>
+      <Link href="/api/demo/enter" className={styles.btnSecondary}>
         {demoLabel}
       </Link>
-    </form>
+      <p className={styles.formFine}>{demoHint}</p>
+    </>
   );
 }

@@ -12,9 +12,6 @@ const API_BASE = process.env.API_URL ?? "http://localhost:4000";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    // #region agent log
-    fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/auth/login/route.ts:POST',message:'login attempt',data:{apiBase:API_BASE},timestamp:Date.now(),hypothesisId:'H2'})}).catch(()=>{});
-    // #endregion
 
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
@@ -27,9 +24,6 @@ export async function POST(request: NextRequest) {
     try {
       json = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      // #region agent log
-      fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/auth/login/route.ts:parse',message:'non-json upstream',data:{status:res.status,preview:text.slice(0,120)},timestamp:Date.now(),hypothesisId:'H2'})}).catch(()=>{});
-      // #endregion
       return NextResponse.json(
         { success: false, error: { code: "API_UNREACHABLE", message: "Authentication service unavailable" } },
         { status: 503 },
@@ -56,10 +50,7 @@ export async function POST(request: NextRequest) {
     }
     response.cookies.delete(ROLE_COOKIE);
     return response;
-  } catch (err) {
-    // #region agent log
-    fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/auth/login/route.ts:catch',message:'login route error',data:{err:err instanceof Error?err.message:'unknown'},timestamp:Date.now(),hypothesisId:'H2'})}).catch(()=>{});
-    // #endregion
+  } catch {
     return NextResponse.json(
       { success: false, error: { code: "LOGIN_ERROR", message: "Login request failed" } },
       { status: 503 },

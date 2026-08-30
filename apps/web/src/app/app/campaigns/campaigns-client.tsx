@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { DEMO_CAMPAIGNS, type DemoCampaign } from "@/demo/seed";
 import styles from "./campaigns.module.css";
+import shared from "@/components/module-page.module.css";
 import { useDictionary } from "@/i18n/client-dict";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -164,6 +165,7 @@ const INITIAL_DATA: ExtendedCampaign[] = [
 export function CampaignsClient() {
   const dict = useDictionary();
   const demo = dict.demo;
+  const cp = dict.campaignsPage;
   const [campaigns, setCampaigns] = useState<ExtendedCampaign[]>(INITIAL_DATA);
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<CampaignState | "all">("all");
@@ -400,72 +402,58 @@ export function CampaignsClient() {
   ];
 
   return (
-    <>
-      {/* ── Page heading ─────────────────────────────────────────────────── */}
-      <h1>{demo.pageCampaigns}</h1>
-      <p className="lead">
-        {demo.pageCampaignsLead}
-      </p>
+    <div className={shared.page}>
+      <header className={shared.hero}>
+        <div>
+          <p className={shared.eyebrow}>{dict.nav.campaigns}</p>
+          <h1 className={shared.heroTitle}>{demo.pageCampaigns}</h1>
+          <p className={shared.heroLead}>{demo.pageCampaignsLead}</p>
+        </div>
+        <div className={shared.heroActions}>
+          <button
+            type="button"
+            className={shared.btnDanger}
+            onClick={() => setShowEmergencyStop(true)}
+            title="Stop all running campaigns"
+          >
+            {cp.emergencyStop?.replace("🛑 ", "") ?? "Stop all"}
+          </button>
+          <button
+            type="button"
+            className={shared.btnPrimary}
+            onClick={() => setShowWizard(true)}
+          >
+            {cp.createCampaign?.replace("+ ", "") ?? "Create campaign"}
+          </button>
+        </div>
+      </header>
 
-      {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       <div className={styles.toolbar}>
         <div className={styles.toolbarSearch}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           <input
             type="search"
-            placeholder="Search campaigns…"
+            placeholder={cp.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search campaigns"
+            aria-label={cp.searchPlaceholder}
           />
         </div>
 
-        <div
-          className={styles.stateFilters}
-          role="group"
-          aria-label="Filter by state"
-        >
+        <div className={styles.stateFilters} role="group" aria-label="Filter by state">
           {STATES.map((s) => (
             <button
               key={s.value}
               type="button"
-              className={`${styles.stateFilter}${
-                stateFilter === s.value ? " " + styles.stateFilterActive : ""
-              }`}
+              className={`${styles.stateFilter}${stateFilter === s.value ? " " + styles.stateFilterActive : ""}`}
               onClick={() => setStateFilter(s.value)}
             >
               {s.label}
             </button>
           ))}
-        </div>
-
-        <div className={styles.toolbarActions}>
-          <button
-            type="button"
-            className={styles.emergencyStop}
-            onClick={() => setShowEmergencyStop(true)}
-            title="Stop all running campaigns immediately"
-          >
-            🛑 STOP ALL
-          </button>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            onClick={() => setShowWizard(true)}
-          >
-            + Create Campaign
-          </button>
         </div>
       </div>
 
@@ -1161,6 +1149,6 @@ export function CampaignsClient() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

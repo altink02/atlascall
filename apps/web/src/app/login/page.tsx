@@ -1,7 +1,5 @@
-import Link from "next/link";
-import styles from "../page.module.css";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
+import { AuthLayout } from "@/components/auth/auth-layout";
+import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { AuthForm } from "./auth-form";
 
 type Props = {
@@ -12,15 +10,20 @@ export default async function LoginPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
   const locale = await getLocale();
   const dict = await getDictionary(locale);
+  const a = dict.authPage;
 
   return (
-    <main className={styles.hero}>
-      <div className={styles.topBar}>
-        <Link href="/" className={styles.fine}>
-          ← {dict.brand}
-        </Link>
-        <LanguageSwitcher locale={locale} label={dict.language} />
-      </div>
+    <AuthLayout
+      locale={locale}
+      languageLabel={dict.language}
+      brand={dict.brand}
+      backLabel={dict.common.back}
+      eyebrow={a.loginEyebrow}
+      infoTitle={a.loginInfoTitle}
+      infoLead={a.loginInfoLead}
+      benefits={a.loginBenefits}
+      infoFooter={a.loginInfoFooter}
+    >
       <AuthForm
         title={dict.login.title}
         subtitle={dict.login.subtitle}
@@ -28,12 +31,14 @@ export default async function LoginPage({ searchParams }: Props) {
         passwordLabel={dict.login.password}
         submitLabel={dict.login.submit}
         demoLabel={dict.signup.enterDemo}
+        demoHint={a.demoHint}
         signupPrompt={dict.login.noAccount}
         signupLink={dict.login.createAccount}
         loginFailed={dict.login.loginFailed}
         serverUnreachable={dict.login.serverUnreachable}
-        errorExpired={params.expired ? dict.login.sessionExpired : undefined}
+        loadingLabel={dict.common.loading}
+        {...(params.expired ? { errorExpired: dict.login.sessionExpired } : {})}
       />
-    </main>
+    </AuthLayout>
   );
 }

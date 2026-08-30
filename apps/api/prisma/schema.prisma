@@ -51,6 +51,7 @@ model Organization {
   locale           String   @default("fr")
   stripeCustomerId String?  @unique
   manualSuspend    Boolean  @default(false)
+  businessProfile  Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
