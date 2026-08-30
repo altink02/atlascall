@@ -746,6 +746,152 @@
   aspect-ratio: 3 / 2;
 }
 
+/* Gallery bento */
+.gallerySection {
+  padding: var(--space-10) var(--space-6);
+  background:
+    radial-gradient(ellipse 70% 50% at 80% 20%, color-mix(in srgb, var(--primary) 10%, transparent), transparent),
+    var(--surface-1);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.galleryInner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.galleryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+.galleryItem {
+  margin: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+}
+
+.galleryItem[data-size="wide"] {
+  grid-column: span 2;
+}
+
+.galleryImage {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  aspect-ratio: 16 / 10;
+}
+
+.galleryItem figcaption {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+
+/* Why section */
+.whySection {
+  padding: var(--space-10) var(--space-6);
+}
+
+.whyInner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.whyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+.whyCard {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface-1));
+}
+
+.whyCard h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.whyCard p {
+  font-size: var(--text-sm);
+  color: var(--fg-secondary);
+  line-height: var(--leading-relaxed);
+}
+
+/* Testimonials */
+.testimonialsSection {
+  padding: var(--space-10) var(--space-6);
+  background: var(--surface-1);
+  border-top: 1px solid var(--border);
+}
+
+.testimonialsInner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.testimonialsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+.testimonialCard {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100%;
+}
+
+.testimonialQuote {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--fg);
+  flex: 1;
+}
+
+.testimonialAuthor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.testimonialAvatar {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.testimonialAuthor strong {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.testimonialAuthor span {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
 /* ── Features ── */
 .featuresGrid {
   display: grid;
@@ -1125,6 +1271,25 @@
 
   .showcaseFigure[data-index="1"] {
     transform: none;
+  }
+
+  .gallerySection,
+  .whySection,
+  .testimonialsSection {
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .galleryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .galleryItem[data-size="wide"] {
+    grid-column: span 1;
+  }
+
+  .whyGrid,
+  .testimonialsGrid {
+    grid-template-columns: 1fr;
   }
 
   .featuresGrid {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import styles from "./agent.module.css";
 import type { Locale } from "@/i18n/config";
@@ -9,14 +9,13 @@ import type { RoleCode } from "@atlascall/rbac";
 import {
   AGENT_STATS,
   CURRENT_LEAD,
-  CAMPAIGN_SCRIPT,
   CALL_HISTORY,
   NEXT_LEAD,
   DISPOSITION_OPTIONS,
   CURRENT_CAMPAIGN,
-  type CurrentLead,
-  type ScriptSection,
 } from "@/demo/agent-data";
+import { ScriptaPanel } from "@/components/scripta/scripta-panel";
+import type { AuthMode } from "@/auth/session-config";
 
 type CallState = "idle" | "dialing" | "ringing" | "connected" | "on_hold" | "ending";
 type PhoneStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -34,42 +33,6 @@ function formatDate(iso: string, locale: Locale): string {
     day: "2-digit", month: "2-digit", year: "2-digit",
     hour: "2-digit", minute: "2-digit",
   });
-}
-
-function replaceScriptVariables(text: string, lead: CurrentLead): string {
-  const map: Record<string, string> = {
-    first_name: lead.firstName,
-    last_name: lead.lastName,
-    company: lead.company || "votre entreprise",
-    agent_name: "Marie",
-    product_name: "AtlasCall",
-  };
-  return text.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => map[key] ?? `{{${key}}}`);
-}
-
-function ScriptSectionRow({ section, lead }: { section: ScriptSection; lead: CurrentLead }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className={styles.scriptSection}>
-      <button className={styles.scriptSectionHeader} onClick={() => setOpen(!open)} type="button">
-        <span>{section.title}</span>
-        <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-          {open ? "▲" : "▼"}
-        </span>
-      </button>
-      {open && (
-        <div className={styles.scriptSectionBody}>
-          {replaceScriptVariables(section.content, lead)
-            .split("\n")
-            .map((line, i) => (
-              <p key={i} style={{ margin: "0 0 0.5rem" }}>
-                {line}
-              </p>
-            ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 function CallControls({
@@ -146,86 +109,6 @@ function CallControls({
             ))}
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function NotesPanel({ leadId }: { leadId: string }) {
-  const [scriptNotes, setScriptNotes] = useState("");
-  const [talkingPoints, setTalkingPoints] = useState("");
-  const [objectionHandlers, setObjectionHandlers] = useState("");
-  const [personalNotes, setPersonalNotes] = useState("");
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`atlascall-notes-${leadId}`);
-      if (raw) {
-        const data = JSON.parse(raw);
-        setScriptNotes(data.scriptNotes || "");
-        setTalkingPoints(data.talkingPoints || "");
-        setObjectionHandlers(data.objectionHandlers || "");
-        setPersonalNotes(data.personalNotes || "");
-        if (data.savedAt) setSavedAt(new Date(data.savedAt));
-      }
-    } catch { /* ignore */ }
-  }, [leadId]);
-
-  const saveNotes = useCallback(() => {
-    const data = {
-      scriptNotes, talkingPoints, objectionHandlers, personalNotes,
-      savedAt: new Date().toISOString(),
-    };
-    localStorage.setItem(`atlascall-notes-${leadId}`, JSON.stringify(data));
-    setSavedAt(new Date());
-  }, [leadId, scriptNotes, talkingPoints, objectionHandlers, personalNotes]);
-
-  useEffect(() => {
-    const t = setTimeout(saveNotes, 800);
-    return () => clearTimeout(t);
-  }, [saveNotes]);
-
-  const total = scriptNotes.length + talkingPoints.length + objectionHandlers.length + personalNotes.length;
-
-  return (
-    <div className={styles.notesPanel}>
-      <div className={styles.notesHeader}>
-        <span className={styles.notesTitle}>Call Notes</span>
-        {savedAt && (
-          <span className={styles.notesSaved}>
-            Saved {savedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
-          </span>
-        )}
-      </div>
-      <div className={styles.notesBody}>
-        {[
-          { label: "Script Notes", value: scriptNotes, setter: setScriptNotes,
-            placeholder: "Write what you want to say — key phrases, opening lines..." },
-          { label: "Talking Points", value: talkingPoints, setter: setTalkingPoints,
-            placeholder: "Questions to ask, benefits to highlight..." },
-          { label: "Objection Handlers", value: objectionHandlers, setter: setObjectionHandlers,
-            placeholder: "Price: 'Compared to X, we offer...'" },
-          { label: "Personal Notes", value: personalNotes, setter: setPersonalNotes,
-            placeholder: "Anything else about this lead or conversation..." },
-        ].map(({ label, value, setter, placeholder }) => (
-          <div key={label} className={styles.noteField}>
-            <label className={styles.noteFieldLabel}>{label}</label>
-            <textarea
-              className={styles.noteTextarea}
-              value={value}
-              onChange={(e) => setter(e.target.value)}
-              placeholder={placeholder}
-              rows={4}
-            />
-          </div>
-        ))}
-      </div>
-      <div className={styles.notesFooter}>
-        <span className={styles.notesFooterText}>
-          Auto-saved locally for this lead
-        </span>
-        {total > 0 && <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>{total} chars</span>}
       </div>
     </div>
   );
@@ -310,18 +193,17 @@ type Props = {
   locale: Locale;
   dict: Dictionary;
   role: RoleCode;
+  authMode: AuthMode;
 };
 
-export function AgentClient({ locale, dict, role }: Props) {
+export function AgentClient({ locale, dict, role, authMode }: Props) {
   const ui = dict.agentUi;
   const lead = CURRENT_LEAD;
-  const script = CAMPAIGN_SCRIPT;
 
   const [callState, setCallState] = useState<CallState>("idle");
   const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>("connected");
   const [muted, setMuted] = useState(false);
   const [showDisposition, setShowDisposition] = useState(false);
-  const [scriptOpen, setScriptOpen] = useState(true);
   const [callSeconds, setCallSeconds] = useState(0);
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -525,25 +407,18 @@ export function AgentClient({ locale, dict, role }: Props) {
 
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>Call Script</h2>
+                <h2 className={styles.cardTitle}>Scripta</h2>
               </div>
               <div className={styles.cardBody} style={{ padding: 0 }}>
-                <div className={styles.scriptPanel}>
-                  <button className={styles.scriptHeader} onClick={() => setScriptOpen(!scriptOpen)} type="button">
-                    <div>
-                      <span className={styles.scriptTitle}>{script.name}</span>
-                      <span className={styles.scriptVersion}>v{script.version}</span>
-                    </div>
-                    <span className={`${styles.scriptToggle} ${scriptOpen ? styles.open : ""}`}>▼</span>
-                  </button>
-                  {scriptOpen && (
-                    <div className={styles.scriptSections}>
-                      {script.sections.map((section: ScriptSection) => (
-                        <ScriptSectionRow key={section.id} section={section} lead={lead} />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <ScriptaPanel
+                  authMode={authMode}
+                  lead={{
+                    firstName: lead.firstName,
+                    lastName: lead.lastName,
+                    company: lead.company,
+                  }}
+                  agentName="Marie"
+                />
               </div>
             </div>
 
@@ -565,7 +440,6 @@ export function AgentClient({ locale, dict, role }: Props) {
           </div>
 
           <div className={styles.rightCol}>
-            <NotesPanel leadId={lead.id} />
             {showDisposition && (
               <DispositionPanel
                 onSave={handleSaveDisposition}

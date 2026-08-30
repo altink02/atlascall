@@ -1,0 +1,196 @@
+/**
+ * Idempotent database seed — compiled with API for production bootstrap.
+ */
+import { PrismaClient, PlanCode } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+
+const prisma = new PrismaClient();
+
+type AccountSpec = {
+  email: string;
+  password: string;
+  name: string;
+  role: 'PLATFORM_SUPER_ADMIN' | 'TENANT_ADMIN' | 'SUPERVISOR' | 'AGENT';
+  orgSlug: string | null;
+};
+
+const ACCOUNTS: AccountSpec[] = [
+  {
+    email: 'admin@atlascall.io',
+    password: 'AtlasAdmin2026!',
+    name: 'Platform Admin',
+    role: 'PLATFORM_SUPER_ADMIN',
+    orgSlug: null,
+  },
+  {
+    email: 'admin@atlascall.local',
+    password: 'AtlasAdmin2026!',
+    name: 'Platform Admin (local)',
+    role: 'PLATFORM_SUPER_ADMIN',
+    orgSlug: null,
+  },
+  {
+    email: 'tenant@demo-atlascall.io',
+    password: 'TenantAdmin2026!',
+    name: 'Demo Tenant Admin',
+    role: 'TENANT_ADMIN',
+    orgSlug: 'demo-atlascall',
+  },
+  {
+    email: 'tenant@demo-atlascall.local',
+    password: 'TenantAdmin2026!',
+    name: 'Demo Tenant Admin (local)',
+    role: 'TENANT_ADMIN',
+    orgSlug: 'demo-atlascall',
+  },
+  {
+    email: 'supervisor@demo-atlascall.io',
+    password: 'Supervisor2026!',
+    name: 'Demo Supervisor',
+    role: 'SUPERVISOR',
+    orgSlug: 'demo-atlascall',
+  },
+  {
+    email: 'supervisor@demo-atlascall.local',
+    password: 'Supervisor2026!',
+    name: 'Demo Supervisor (local)',
+    role: 'SUPERVISOR',
+    orgSlug: 'demo-atlascall',
+  },
+  {
+    email: 'agent@demo-atlascall.io',
+    password: 'AgentUser2026!',
+    name: 'Demo Agent',
+    role: 'AGENT',
+    orgSlug: 'demo-atlascall',
+  },
+  {
+    email: 'agent@demo-atlascall.local',
+    password: 'AgentUser2026!',
+    name: 'Demo Agent (local)',
+    role: 'AGENT',
+    orgSlug: 'demo-atlascall',
+  },
+];
+
+const DEFAULT_SCRIPTA = {
+  name: 'FR B2B Sales Script',
+  description: 'Default outbound sales script for agents',
+  category: 'Sales',
+  version: '1.0',
+  versionNum: 1,
+  bodyText: `## Opening
+Bonjour {{firstName}}, je m'appelle {{agentName}} de AtlasCall. J'ai remarqué que {{company}} — avez-vous un moment ?
+
+## Discovery
+1. Quel système téléphonique utilisez-vous ?
+2. Combien d'employés font des appels commerciaux ?
+3. Quels sont vos principaux défis ?
+
+## Closing
+Proposer une démo de 15 minutes. Confirmer email et créneau.`,
+  notes: 'Rappeler: mentionner conformité RGPD et support 24/7.',
+  sections: [
+    { id: 'opening', title: 'Opening', content: "Bonjour {{firstName}}, je m'appelle {{agentName}} de AtlasCall." },
+    { id: 'discovery', title: 'Discovery', content: 'Questions sur téléphonie et équipe commerciale.' },
+    { id: 'closing', title: 'Closing', content: 'Proposer une démo de 15 minutes.' },
+  ],
+  attachments: [],
+  published: true,
+};
+
+async function ensurePlans() {
+  const plans = [
+    { code: PlanCode.starter, name: 'Starter', priceCents: 4900, includedSeats: 3, includedDids: 1, includedMinutes: 500 },
+    { code: PlanCode.growth, name: 'Growth', priceCents: 9900, includedSeats: 10, includedDids: 3, includedMinutes: 2000 },
+    { code: PlanCode.scale, name: 'Scale', priceCents: 24900, includedSeats: 30, includedDids: 10, includedMinutes: 8000 },
+    { code: PlanCode.enterprise, name: 'Enterprise', priceCents: 0, includedSeats: 999, includedDids: 999, includedMinutes: 999999 },
+  ];
+  for (const p of plans) {
+    await prisma.plan.upsert({
+      where: { code: p.code },
+      create: p,
+      update: { name: p.name, active: true },
+    });
+  }
+}
+
+async function ensureDemoOrg() {
+  return prisma.organization.upsert({
+    where: { slug: 'demo-atlascall' },
+    create: {
+      name: 'Demo AtlasCall Org',
+      slug: 'demo-atlascall',
+      country: 'FR',
+      locale: 'fr',
+      businessProfile: { seeded: true, planCode: 'growth' },
+    },
+    update: { name: 'Demo AtlasCall Org' },
+  });
+}
+
+async function ensureUser(spec: AccountSpec, organizationId: string | null) {
+  const passwordHash = await bcrypt.hash(spec.password, 12);
+  const existing = await prisma.user.findUnique({ where: { email: spec.email } });
+  if (existing) {
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: { name: spec.name, role: spec.role, active: true, organizationId, passwordHash },
+    });
+    return existing;
+  }
+  return prisma.user.create({
+    data: {
+      email: spec.email,
+      name: spec.name,
+      passwordHash,
+      role: spec.role,
+      organizationId,
+      active: true,
+    },
+  });
+}
+
+async function ensureDefaultScripta(orgId: string) {
+  const existing = await prisma.script.findFirst({
+    where: { organizationId: orgId, published: true },
+  });
+  if (existing) return existing;
+  return prisma.script.create({
+    data: {
+      organizationId: orgId,
+      ...DEFAULT_SCRIPTA,
+      sections: DEFAULT_SCRIPTA.sections as object,
+      attachments: DEFAULT_SCRIPTA.attachments as object,
+    },
+  });
+}
+
+export async function runSeed() {
+  console.log('Seeding AtlasCall accounts…');
+  await ensurePlans();
+  const demoOrg = await ensureDemoOrg();
+
+  for (const spec of ACCOUNTS) {
+    const orgId = spec.orgSlug ? demoOrg.id : null;
+    await ensureUser(spec, orgId);
+  }
+
+  await ensureDefaultScripta(demoOrg.id);
+
+  await prisma.subscription.upsert({
+    where: { organizationId: demoOrg.id },
+    create: {
+      organizationId: demoOrg.id,
+      planCode: PlanCode.growth,
+      status: 'trialing',
+      seatsUsed: 3,
+    },
+    update: { planCode: PlanCode.growth, status: 'trialing' },
+  });
+
+  console.log('\n✓ Seed complete. Test credentials:\n');
+  console.log('  Platform: admin@atlascall.io / AtlasAdmin2026!');
+  console.log('  Tenant:   tenant@demo-atlascall.io / TenantAdmin2026!');
+  console.log('  Agent:    agent@demo-atlascall.io / AgentUser2026!\n');
+}

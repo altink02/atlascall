@@ -1,185 +1,257 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import styles from "./scripts.module.css";
-import { useDictionary } from "@/i18n/client-dict";
-
-type Script = {
-  id: string;
-  name: string;
-  description: string;
-  content: string;
-  version: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-  category: string;
-};
+import type { AuthMode } from "@/auth/session-config";
+import type { Dictionary } from "@/i18n/types";
+import {
+  DEFAULT_SCRIPTA,
+  SCRIPT_VARIABLES,
+  type ScriptaAttachment,
+  type ScriptaDoc,
+  getActiveScripta,
+  readFileAsAttachment,
+  readScriptaStore,
+  sectionsFromText,
+  writeScriptaStore,
+} from "@/lib/scripta";
 
 const CATEGORIES = ["Sales", "Support", "Survey", "Appointment", "Follow-up", "General"];
 
-const DEMO_SCRIPTS: Script[] = [
-  {
-    id: "s1",
-    name: "B2B Sales Pitch",
-    description: "Opening pitch for B2B prospects",
-    content: "Hello {{firstName}},\n\nMy name is {{agentName}} from AtlasCall. I'm reaching out because {{company}} could benefit from our outbound solution...\n\n{{objection_handlers}}\n\n{{closing}}",
-    version: 3,
-    isActive: true,
-    createdAt: "2026-08-15",
-    updatedAt: "2026-08-25",
-    category: "Sales",
-  },
-  {
-    id: "s2",
-    name: "Appointment Setting",
-    description: "Schedule a demo appointment",
-    content: "Hi {{firstName}},\n\nI'm calling from AtlasCall. Would you have 15 minutes this week to see how we can help {{company}}?\n\n{{availability_check}}",
-    version: 2,
-    isActive: true,
-    createdAt: "2026-08-10",
-    updatedAt: "2026-08-20",
-    category: "Appointment",
-  },
-  {
-    id: "s3",
-    name: "Support Follow-up",
-    description: "Post-call support check",
-    content: "Hello {{firstName}},\n\nThis is {{agentName}} following up on your recent interaction. Is everything working as expected?\n\n{{support_details}}",
-    version: 1,
-    isActive: false,
-    createdAt: "2026-08-18",
-    updatedAt: "2026-08-18",
-    category: "Support",
-  },
-];
+type Props = { dict: Dictionary; authMode: AuthMode };
 
-export function ScriptsClient() {
-  const dict = useDictionary();
-  const [scripts, setScripts] = useState<Script[]>(DEMO_SCRIPTS);
-  const [selectedScript, setSelectedScript] = useState<Script | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [formData, setFormData] = useState({
+function emptyForm() {
+  return {
     name: "",
     description: "",
-    content: "",
     category: "Sales",
-  });
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+    bodyText: "",
+    notes: "",
+    published: false,
+  };
+}
 
-  const filteredScripts = scripts.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = categoryFilter === "all" || s.category === categoryFilter;
-    return matchesSearch && matchesCategory;
-  });
+export function ScriptsClient({ dict, authMode }: Props) {
+  const sp = dict.scriptsPage;
+  const [scripts, setScripts] = useState<ScriptaDoc[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [form, setForm] = useState(emptyForm());
+  const [attachments, setAttachments] = useState<ScriptaAttachment[]>([]);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  function handleCreate() {
-    setIsCreating(true);
-    setSelectedScript(null);
-    setFormData({ name: "", description: "", content: "", category: "Sales" });
-  }
-
-  function handleEdit(script: Script) {
-    setSelectedScript(script);
-    setIsCreating(false);
-    setFormData({
-      name: script.name,
-      description: script.description,
-      content: script.content,
-      category: script.category,
-    });
-  }
-
-  function handleSave() {
-    if (!formData.name.trim()) return;
-    setSaveStatus("saving");
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    setTimeout(() => {
-      if (selectedScript) {
-        // Update existing
-        setScripts((prev) =>
-          prev.map((s) =>
-            s.id === selectedScript.id
-              ? { ...s, ...formData, version: s.version + 1, updatedAt: today }
-              : s
-          )
-        );
-      } else {
-        // Create new
-        const newScript: Script = {
-          id: `s_${Date.now()}`,
-          ...formData,
-          version: 1,
-          isActive: false,
-          createdAt: today,
-          updatedAt: today,
-        };
-        setScripts((prev) => [newScript, ...prev]);
+  const loadScripts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    if (authMode === "real") {
+      try {
+        const res = await fetch("/api/proxy/scripts");
+        if (!res.ok) throw new Error("Failed to load");
+        const json = await res.json();
+        const list = (json.data ?? []) as ScriptaDoc[];
+        setScripts(list);
+        writeScriptaStore(list);
+        setLoading(false);
+        return;
+      } catch {
+        setError(sp.loadError ?? "Failed to load");
       }
-      setSaveStatus("saved");
-      setTimeout(() => {
-        setSaveStatus("idle");
-        setIsCreating(false);
-        setSelectedScript(null);
-      }, 1000);
-    }, 500);
+    }
+    const stored = readScriptaStore();
+    setScripts(stored.length ? stored : [DEFAULT_SCRIPTA]);
+    setLoading(false);
+  }, [authMode, sp.loadError]);
+
+  useEffect(() => {
+    loadScripts();
+  }, [loadScripts]);
+
+  const selected = scripts.find((s) => s.id === selectedId) ?? null;
+
+  const filtered = scripts.filter((s) => {
+    const q = search.toLowerCase();
+    const matchQ =
+      s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q);
+    const matchCat = categoryFilter === "all" || s.category === categoryFilter;
+    return matchQ && matchCat;
+  });
+
+  function startCreate() {
+    setIsCreating(true);
+    setSelectedId(null);
+    setForm(emptyForm());
+    setAttachments([]);
   }
 
-  function handleDelete(id: string) {
-    if (confirm("Are you sure you want to delete this script?")) {
-      setScripts((prev) => prev.filter((s) => s.id !== id));
-      if (selectedScript?.id === id) {
-        setSelectedScript(null);
+  function startEdit(doc: ScriptaDoc) {
+    setIsCreating(false);
+    setSelectedId(doc.id);
+    setForm({
+      name: doc.name,
+      description: doc.description,
+      category: doc.category,
+      bodyText: doc.bodyText || doc.sections.map((s) => `## ${s.title}\n${s.content}`).join("\n\n"),
+      notes: doc.notes,
+      published: doc.published,
+    });
+    setAttachments(doc.attachments ?? []);
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files?.length) return;
+    const next: ScriptaAttachment[] = [];
+    for (const file of Array.from(files)) {
+      next.push(await readFileAsAttachment(file));
+    }
+    setAttachments((prev) => [...prev, ...next]);
+    e.target.value = "";
+  }
+
+  function insertVariable(key: string) {
+    setForm((prev) => ({ ...prev, bodyText: `${prev.bodyText}{{${key}}}` }));
+  }
+
+  async function handleSave() {
+    if (!form.name.trim()) return;
+    setStatus("saving");
+    setError(null);
+
+    const sections = sectionsFromText(form.bodyText, "Script");
+    const payload = {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      category: form.category,
+      bodyText: form.bodyText,
+      notes: form.notes,
+      sections,
+      attachments,
+      published: form.published,
+    };
+
+    if (authMode === "real") {
+      try {
+        const url = selected && !isCreating ? `/api/proxy/scripts/${selected.id}` : "/api/proxy/scripts";
+        const method = selected && !isCreating ? "PATCH" : "POST";
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error?.message ?? "Save failed");
+        await loadScripts();
+        setStatus("saved");
+        setIsCreating(false);
+        setSelectedId(json.data?.id ?? null);
+        setTimeout(() => setStatus("idle"), 1200);
+        return;
+      } catch (err) {
+        setStatus("error");
+        setError(err instanceof Error ? err.message : (sp.saveError ?? "Save failed"));
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    if (selected && !isCreating) {
+      const updated: ScriptaDoc = {
+        ...selected,
+        ...payload,
+        versionNum: selected.versionNum + 1,
+        version: `${selected.versionNum + 1}.0`,
+        updatedAt: now,
+      };
+      const next = scripts.map((s) => (s.id === selected.id ? updated : s));
+      setScripts(next);
+      writeScriptaStore(next);
+    } else {
+      const created: ScriptaDoc = {
+        id: `scripta_${Date.now()}`,
+        ...payload,
+        version: "1.0",
+        versionNum: 1,
+        updatedAt: now,
+      };
+      const next = [created, ...scripts];
+      setScripts(next);
+      writeScriptaStore(next);
+      setSelectedId(created.id);
+    }
+    setStatus("saved");
+    setIsCreating(false);
+    setTimeout(() => setStatus("idle"), 1200);
+  }
+
+  async function handleDelete() {
+    if (!selected || !confirm(sp.deleteConfirm)) return;
+    if (authMode === "real") {
+      await fetch(`/api/proxy/scripts/${selected.id}`, { method: "DELETE" });
+      await loadScripts();
+    } else {
+      const next = scripts.filter((s) => s.id !== selected.id);
+      setScripts(next);
+      writeScriptaStore(next);
+    }
+    setSelectedId(null);
+  }
+
+  function togglePublished(id: string) {
+    const next = scripts.map((s) =>
+      s.id === id ? { ...s, published: !s.published } : s,
+    );
+    setScripts(next);
+    writeScriptaStore(next);
+    if (authMode === "real") {
+      const doc = next.find((s) => s.id === id);
+      if (doc) {
+        fetch(`/api/proxy/scripts/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ published: doc.published }),
+        }).catch(() => undefined);
       }
     }
   }
 
-  function handleToggleActive(id: string) {
-    setScripts((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, isActive: !s.isActive } : s))
-    );
-  }
-
-  function insertVariable(variable: string) {
-    setFormData((prev) => ({
-      ...prev,
-      content: prev.content + `{{${variable}}}`,
-    }));
-  }
+  const activeScript = getActiveScripta(scripts);
 
   return (
     <div className={styles.page}>
-      {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerInfo}>
+          <p className={styles.eyebrow}>Scripta</p>
           <h1>{dict.nav.scripts}</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>{dict.demo.pageAgentLead}</p>
-          <p>Create and manage call scripts for your agents</p>
+          <p>{sp.lead}</p>
+          {activeScript ? (
+            <p className={styles.activeHint}>
+              {sp.activeScript}: <strong>{activeScript.name}</strong> (v{activeScript.versionNum})
+            </p>
+          ) : null}
         </div>
-        <button className={styles.primaryBtn} onClick={handleCreate}>
-          + New Script
+        <button type="button" className={styles.primaryBtn} onClick={startCreate}>
+          {sp.newScript}
         </button>
       </div>
 
-      {/* Filters */}
+      {error ? <p className={styles.errorBanner}>{error}</p> : null}
+
       <div className={styles.toolbar}>
         <div className={styles.searchBox}>
-          <span>🔍</span>
           <input
-            type="text"
-            placeholder="Search scripts..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            type="search"
+            placeholder={sp.searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <div className={styles.filterTabs}>
           <button
+            type="button"
             className={`${styles.filterTab} ${categoryFilter === "all" ? styles.active : ""}`}
             onClick={() => setCategoryFilter("all")}
           >
@@ -188,6 +260,7 @@ export function ScriptsClient() {
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
+              type="button"
               className={`${styles.filterTab} ${categoryFilter === cat ? styles.active : ""}`}
               onClick={() => setCategoryFilter(cat)}
             >
@@ -197,146 +270,175 @@ export function ScriptsClient() {
         </div>
       </div>
 
-      {/* Content */}
       <div className={styles.content}>
-        {/* Script List */}
         <div className={styles.scriptList}>
-          {filteredScripts.length === 0 ? (
+          {loading ? (
+            <p className={styles.emptyState}>{sp.loading}</p>
+          ) : filtered.length === 0 ? (
             <div className={styles.emptyState}>
-              <span className={styles.emptyIcon}>📝</span>
-              <p>No scripts found. Create your first script!</p>
+              <p>{sp.emptyState}</p>
             </div>
           ) : (
-            filteredScripts.map((script) => (
+            filtered.map((doc) => (
               <div
-                key={script.id}
-                className={`${styles.scriptCard} ${selectedScript?.id === script.id ? styles.selected : ""}`}
-                onClick={() => handleEdit(script)}
+                key={doc.id}
+                className={`${styles.scriptCard} ${selectedId === doc.id ? styles.selected : ""}`}
+                onClick={() => startEdit(doc)}
+                onKeyDown={(e) => e.key === "Enter" && startEdit(doc)}
+                role="button"
+                tabIndex={0}
               >
                 <div className={styles.scriptCardHeader}>
                   <div className={styles.scriptCardInfo}>
-                    <span className={styles.scriptName}>{script.name}</span>
-                    <span className={styles.scriptCategory}>{script.category}</span>
+                    <span className={styles.scriptName}>{doc.name}</span>
+                    <span className={styles.scriptCategory}>{doc.category}</span>
                   </div>
-                  <div className={styles.scriptCardActions}>
-                    <label className={styles.toggle} onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={script.isActive}
-                        onChange={() => handleToggleActive(script.id)}
-                      />
-                      <span className={styles.toggleSlider} />
-                    </label>
-                  </div>
+                  <label className={styles.toggle} onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={doc.published}
+                      onChange={() => togglePublished(doc.id)}
+                      aria-label={sp.publishLabel}
+                    />
+                    <span className={styles.toggleSlider} />
+                  </label>
                 </div>
-                <p className={styles.scriptDesc}>{script.description}</p>
+                <p className={styles.scriptDesc}>{doc.description || sp.noDescription}</p>
                 <div className={styles.scriptMeta}>
-                  <span>v{script.version}</span>
-                  <span>Updated {script.updatedAt}</span>
+                  <span>v{doc.versionNum}</span>
+                  <span>{doc.attachments?.length ?? 0} files</span>
                 </div>
               </div>
             ))
           )}
         </div>
 
-        {/* Editor Panel */}
         <div className={styles.editorPanel}>
-          {(isCreating || selectedScript) ? (
+          {isCreating || selected ? (
             <>
               <div className={styles.editorHeader}>
-                <h2>{isCreating ? "New Script" : "Edit Script"}</h2>
+                <h2>{isCreating ? sp.newScriptTitle : sp.editScriptTitle}</h2>
                 <button
+                  type="button"
                   className={styles.closeBtn}
-                  onClick={() => { setIsCreating(false); setSelectedScript(null); }}
+                  onClick={() => { setIsCreating(false); setSelectedId(null); }}
                 >
-                  ✕
+                  ×
                 </button>
               </div>
 
               <div className={styles.editorForm}>
                 <div className={styles.formRow}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabel}>Name *</label>
+                    <label className={styles.formLabel}>{sp.nameLabel}</label>
                     <input
                       className={styles.formInput}
-                      type="text"
-                      placeholder="e.g., B2B Sales Pitch"
-                      value={formData.name}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                      value={form.name}
+                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabel}>Category</label>
+                    <label className={styles.formLabel}>{sp.categoryLabel}</label>
                     <select
                       className={styles.formSelect}
-                      value={formData.category}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, category: e.target.value }))}
+                      value={form.category}
+                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
                     >
-                      {CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>{cat}</option>
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
                   </div>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>Description</label>
+                  <label className={styles.formLabel}>{sp.descriptionLabel}</label>
                   <input
                     className={styles.formInput}
-                    type="text"
-                    placeholder="Brief description of when to use this script"
-                    value={formData.description}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+                    value={form.description}
+                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                   />
                 </div>
 
                 <div className={styles.formGroup}>
                   <div className={styles.contentHeader}>
-                    <label className={styles.formLabel}>Script Content</label>
+                    <label className={styles.formLabel}>{sp.scriptBodyLabel}</label>
                     <div className={styles.variables}>
-                      <span>Insert:</span>
-                      <button type="button" onClick={() => insertVariable("firstName")}>First Name</button>
-                      <button type="button" onClick={() => insertVariable("company")}>Company</button>
-                      <button type="button" onClick={() => insertVariable("agentName")}>Agent Name</button>
-                      <button type="button" onClick={() => insertVariable("objection_handlers")}>Objections</button>
-                      <button type="button" onClick={() => insertVariable("closing")}>Closing</button>
+                      <span>{sp.insertLabel}</span>
+                      {SCRIPT_VARIABLES.map((v) => (
+                        <button key={v.key} type="button" onClick={() => insertVariable(v.key)}>
+                          {v.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
                   <textarea
                     className={styles.formTextarea}
-                    rows={12}
-                    placeholder="Write your script here. Use {{variableName}} for dynamic fields..."
-                    value={formData.content}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, content: e.target.value }))}
+                    rows={10}
+                    value={form.bodyText}
+                    onChange={(e) => setForm((p) => ({ ...p, bodyText: e.target.value }))}
+                    placeholder={sp.scriptPlaceholder}
                   />
                 </div>
 
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>{sp.notesLabel}</label>
+                  <textarea
+                    className={styles.formTextarea}
+                    rows={4}
+                    value={form.notes}
+                    onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                    placeholder={sp.notesPlaceholder}
+                  />
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>{sp.filesLabel}</label>
+                  <input type="file" multiple accept=".txt,.md,.csv,.pdf,.doc,.docx" onChange={handleFileUpload} />
+                  {attachments.length > 0 ? (
+                    <ul className={styles.fileList}>
+                      {attachments.map((a) => (
+                        <li key={a.id}>
+                          {a.name}
+                          <button
+                            type="button"
+                            onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+
+                <label className={styles.publishRow}>
+                  <input
+                    type="checkbox"
+                    checked={form.published}
+                    onChange={(e) => setForm((p) => ({ ...p, published: e.target.checked }))}
+                  />
+                  {sp.publishLabel}
+                </label>
+
                 <div className={styles.editorFooter}>
                   <div className={styles.editorStatus}>
-                    {saveStatus === "saving" && <span className={styles.saving}>Saving...</span>}
-                    {saveStatus === "saved" && <span className={styles.saved}>✓ Saved</span>}
+                    {status === "saving" && <span>{sp.saving}</span>}
+                    {status === "saved" && <span className={styles.saved}>{sp.saved}</span>}
                   </div>
                   <div className={styles.editorActions}>
                     {!isCreating && (
-                      <button
-                        className={styles.dangerBtn}
-                        onClick={() => handleDelete(selectedScript!.id)}
-                      >
-                        Delete
+                      <button type="button" className={styles.dangerBtn} onClick={handleDelete}>
+                        {sp.deleteLabel}
                       </button>
                     )}
                     <button
-                      className={styles.secondaryBtn}
-                      onClick={() => { setIsCreating(false); setSelectedScript(null); }}
-                    >
-                      Cancel
-                    </button>
-                    <button
+                      type="button"
                       className={styles.primaryBtn}
                       onClick={handleSave}
-                      disabled={!formData.name.trim() || saveStatus === "saving"}
+                      disabled={!form.name.trim() || status === "saving"}
                     >
-                      {saveStatus === "saving" ? "Saving..." : "Save Script"}
+                      {sp.saveScript}
                     </button>
                   </div>
                 </div>
@@ -344,11 +446,10 @@ export function ScriptsClient() {
             </>
           ) : (
             <div className={styles.editorEmpty}>
-              <span className={styles.emptyIcon}>📝</span>
-              <h3>Script Editor</h3>
-              <p>Select a script to edit or create a new one</p>
-              <button className={styles.primaryBtn} onClick={handleCreate}>
-                + Create Script
+              <h3>Scripta</h3>
+              <p>{sp.editorHint}</p>
+              <button type="button" className={styles.primaryBtn} onClick={startCreate}>
+                {sp.newScript}
               </button>
             </div>
           )}

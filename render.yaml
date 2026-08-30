@@ -11,6 +11,7 @@ services:
       pnpm install &&
       pnpm -r --filter './packages/*' run build &&
       pnpm --filter @atlascall/api exec prisma migrate deploy &&
+      pnpm --filter @atlascall/api exec prisma db seed &&
       pnpm --filter @atlascall/api run build
     startCommand: pnpm --filter @atlascall/api run start
     healthCheckPath: /health
@@ -42,5 +43,7 @@ services:
         value: false
       - key: FEATURE_AI
         value: false
+      - key: SEED_ON_START
+        value: true
       - key: COMPLIANCE_FAIL_CLOSED
         value: true

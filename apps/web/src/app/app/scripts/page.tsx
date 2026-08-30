@@ -3,10 +3,10 @@ import { AppShell } from "@/components/app-shell";
 import { ScriptsClient } from "./scripts-client";
 
 export default async function ScriptsPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { dict, authMode } = await getAppContext();
   return (
     <AppShell active="/app/scripts">
-      <ScriptsClient />
+      <ScriptsClient dict={dict} authMode={authMode} />
     </AppShell>
   );
 }

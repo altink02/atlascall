@@ -9,7 +9,7 @@ import { can, type RoleCode } from "@atlascall/rbac";
 
 const API_BASE = process.env.API_URL ?? "http://localhost:4000";
 
-function allowedForRole(path: string, role: RoleCode): boolean {
+function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("users")) {
     return can(role, "tenant.users.manage") || role === "PLATFORM_SUPER_ADMIN";
   }
@@ -31,6 +31,14 @@ function allowedForRole(path: string, role: RoleCode): boolean {
   }
   if (path.startsWith("support/")) {
     return true;
+  }
+  if (path.startsWith("scripts")) {
+    if (method === "GET") return true;
+    return (
+      role === "TENANT_ADMIN" ||
+      role === "SUPERVISOR" ||
+      role === "PLATFORM_SUPER_ADMIN"
+    );
   }
   return false;
 }
@@ -68,7 +76,7 @@ async function proxy(request: NextRequest, path: string) {
       role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
     }
 
-    if (!allowedForRole(path, role)) {
+    if (!allowedForRole(path, role, request.method)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

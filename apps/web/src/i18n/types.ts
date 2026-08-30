@@ -222,6 +222,17 @@ export type Dictionary = {
     showcaseBadge: string;
     showcaseTitle: string;
     showcaseLead: string;
+    galleryBadge: string;
+    galleryTitle: string;
+    galleryLead: string;
+    galleryCaptions: string[];
+    testimonialsBadge: string;
+    testimonialsTitle: string;
+    testimonialsLead: string;
+    testimonials: { quote: string; name: string; role: string; company: string }[];
+    whyBadge: string;
+    whyTitle: string;
+    whyItems: { title: string; body: string }[];
     popularPlan: string;
   };
   authPage: {

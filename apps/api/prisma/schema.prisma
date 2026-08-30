@@ -446,12 +446,20 @@ model Script {
   id             String   @id @default(cuid())
   organizationId String?
   name           String
+  description    String?
+  category       String   @default("General")
   version        String   @default("1.0")
+  versionNum     Int      @default(1)
   sections       Json     @default("[]")
+  bodyText       String?
+  notes          String?
+  attachments    Json     @default("[]")
   published      Boolean  @default(false)
   createdBy      String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, published])
 }
 
 model SuppressionEntry {

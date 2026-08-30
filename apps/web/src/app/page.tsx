@@ -8,6 +8,8 @@ import { FEATURE_ICONS, TUTORIAL_ICONS } from "@/components/marketing/feature-ic
 import { formatMoney, formatNumber, getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 import styles from "./page.module.css";
 
+export const revalidate = 3600;
+
 const visiblePlans = DEFAULT_PLANS.filter((p) => p.code !== "enterprise");
 
 const SHOWCASE_IMAGES = [
@@ -23,6 +25,21 @@ const SHOWCASE_IMAGES = [
     src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=900&q=80&auto=format&fit=crop",
     alt: "Business professionals in a meeting",
   },
+] as const;
+
+const GALLERY_IMAGES = [
+  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1573164713714-d95e436ab8d6?w=800&q=80&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=800&q=80&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1556761175-b413da4baf72?w=800&q=80&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1553877522-43269d4ea984?w=800&q=80&auto=format&fit=crop",
+] as const;
+
+const TESTIMONIAL_PHOTOS = [
+  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80&auto=format&fit=crop&facepad=2",
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80&auto=format&fit=crop&facepad=2",
+  "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&q=80&auto=format&fit=crop&facepad=2",
 ] as const;
 
 export default async function HomePage() {
@@ -157,6 +174,31 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section className={styles.gallerySection}>
+        <div className={styles.galleryInner}>
+          <div className={styles.sectionHeader}>
+            <span className={styles.sectionBadge}>{dict.home.galleryBadge}</span>
+            <h2>{dict.home.galleryTitle}</h2>
+            <p>{dict.home.galleryLead}</p>
+          </div>
+          <div className={styles.galleryGrid}>
+            {GALLERY_IMAGES.map((src, i) => (
+              <figure key={src} className={styles.galleryItem} data-size={i % 3 === 0 ? "wide" : "normal"}>
+                <Image
+                  src={src}
+                  alt={dict.home.galleryCaptions[i] ?? "AtlasCall platform"}
+                  width={640}
+                  height={420}
+                  className={styles.galleryImage}
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                />
+                <figcaption>{dict.home.galleryCaptions[i]}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="features" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
           <span className={styles.sectionBadge}>{dict.nav.features}</span>
@@ -176,6 +218,53 @@ export default async function HomePage() {
               </article>
             );
           })}
+        </div>
+      </section>
+
+      <section className={styles.whySection}>
+        <div className={styles.whyInner}>
+          <div className={styles.sectionHeader}>
+            <span className={styles.sectionBadge}>{dict.home.whyBadge}</span>
+            <h2>{dict.home.whyTitle}</h2>
+          </div>
+          <div className={styles.whyGrid}>
+            {dict.home.whyItems.map((item) => (
+              <article key={item.title} className={styles.whyCard}>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.testimonialsSection}>
+        <div className={styles.testimonialsInner}>
+          <div className={styles.sectionHeader}>
+            <span className={styles.sectionBadge}>{dict.home.testimonialsBadge}</span>
+            <h2>{dict.home.testimonialsTitle}</h2>
+            <p>{dict.home.testimonialsLead}</p>
+          </div>
+          <div className={styles.testimonialsGrid}>
+            {dict.home.testimonials.map((t, i) => (
+              <blockquote key={t.name} className={styles.testimonialCard}>
+                <p className={styles.testimonialQuote}>&ldquo;{t.quote}&rdquo;</p>
+                <footer className={styles.testimonialAuthor}>
+                  <Image
+                    src={TESTIMONIAL_PHOTOS[i] ?? TESTIMONIAL_PHOTOS[0]}
+                    alt=""
+                    width={48}
+                    height={48}
+                    className={styles.testimonialAvatar}
+                  />
+                  <div>
+                    <strong>{t.name}</strong>
+                    <span>{t.role} · {t.company}</span>
+                  </div>
+                </footer>
+              </blockquote>
+            ))}
+          </div>
         </div>
       </section>
 

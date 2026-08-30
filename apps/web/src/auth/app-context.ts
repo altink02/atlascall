@@ -8,5 +8,5 @@ export async function getAppContext() {
     getDictionary(locale),
     getAuthContext(),
   ]);
-  return { locale, dict, ...auth };
+  return { locale, dict, ...auth, authMode: auth.mode };
 }

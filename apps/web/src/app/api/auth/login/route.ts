@@ -8,16 +8,40 @@ import {
 import { ROLE_COOKIE } from "@/auth/role-config";
 
 const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+const UPSTREAM_TIMEOUT_MS = 55_000;
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === "AbortError";
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: isTimeout ? "API_TIMEOUT" : "API_UNREACHABLE",
+            message: isTimeout
+              ? "The server is waking up — wait 30 seconds and try again."
+              : "Authentication service unavailable. The API may be starting up.",
+          },
+        },
+        { status: isTimeout ? 504 : 503 },
+      );
+    } finally {
+      clearTimeout(timer);
+    }
 
     const text = await res.text();
     let json: Record<string, unknown>;
@@ -25,7 +49,13 @@ export async function POST(request: NextRequest) {
       json = JSON.parse(text) as Record<string, unknown>;
     } catch {
       return NextResponse.json(
-        { success: false, error: { code: "API_UNREACHABLE", message: "Authentication service unavailable" } },
+        {
+          success: false,
+          error: {
+            code: "API_UNREACHABLE",
+            message: "Authentication service returned an invalid response.",
+          },
+        },
         { status: 503 },
       );
     }

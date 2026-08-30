@@ -8,8 +8,11 @@ import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
 
 const prisma = new PrismaClient();
-const JWT_SECRET = getJwtSecret();
 const JWT_EXPIRY = '8h';
+
+function jwtSecret(): string {
+  return getJwtSecret();
+}
 const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
 
 @Injectable()
@@ -77,7 +80,7 @@ export class AuthService {
 
     const accessToken = jwt.sign(
       { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
-      JWT_SECRET,
+      jwtSecret(),
       { expiresIn: JWT_EXPIRY }
     );
 
@@ -136,7 +139,7 @@ export class AuthService {
 
     const accessToken = jwt.sign(
       { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
-      JWT_SECRET,
+      jwtSecret(),
       { expiresIn: JWT_EXPIRY },
     );
     return {
