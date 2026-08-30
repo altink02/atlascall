@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import styles from "../../app.module.css";
-import local from "./integrations.module.css";
+import styles from "./integrations.module.css";
 import type { Dictionary } from "@/i18n/types";
 
 type Field = {
@@ -39,22 +38,42 @@ type Config = {
   lastTestDetail?: string;
 };
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+/** Same-origin proxy with server-side RBAC check. */
+const API = "/api/proxy";
+
+const CATEGORY_ICONS: Record<string, string> = {
+  numbers: "☎",
+  sip: "📡",
+  billing: "💳",
+  crm: "🔗",
+  email: "✉",
+};
 
 type Props = { dict: Dictionary };
+
+function defaultSettings(def: Definition): Record<string, string | boolean> {
+  const settings: Record<string, string | boolean> = {};
+  for (const field of def.fields) {
+    if (field.type === "boolean") settings[field.key] = false;
+    else if (field.type === "select") settings[field.key] = field.options?.[0]?.value ?? "";
+    else settings[field.key] = "";
+  }
+  return settings;
+}
 
 export function IntegrationsClient({ dict }: Props) {
   const [catalog, setCatalog] = useState<Definition[]>([]);
   const [configs, setConfigs] = useState<Config[]>([]);
-  const [selectedId, setSelectedId] = useState("numbers.telnyx");
-  const [formSettings, setFormSettings] = useState<
-    Record<string, string | boolean>
-  >({});
+  const [selectedId, setSelectedId] = useState("");
+  const [formSettings, setFormSettings] = useState<Record<string, string | boolean>>({});
   const [formSecrets, setFormSecrets] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageKind, setMessageKind] = useState<"ok" | "err" | "info">("info");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
 
   const categories = useMemo(
     () =>
@@ -79,18 +98,22 @@ export function IntegrationsClient({ dict }: Props) {
 
   const load = useCallback(async () => {
     setError("");
+    setLoading(true);
     try {
       const [cRes, iRes] = await Promise.all([
-        fetch(`${API}/admin/integrations/catalog`),
-        fetch(`${API}/admin/integrations`),
+        fetch(`${API}/admin/integrations/catalog`, { cache: "no-store" }),
+        fetch(`${API}/admin/integrations`, { cache: "no-store" }),
       ]);
       if (!cRes.ok || !iRes.ok) throw new Error("API down");
       const cJson = (await cRes.json()) as { integrations: Definition[] };
       const iJson = (await iRes.json()) as { items: Config[] };
       setCatalog(cJson.integrations);
       setConfigs(iJson.items);
+      setSelectedId((prev) => prev || cJson.integrations[0]?.id || "");
     } catch {
-      setError(dict.integrations.apiDown.replace("{url}", API));
+      setError(dict.integrations.apiDown.replace("{url}", "API (port 4000)"));
+    } finally {
+      setLoading(false);
     }
   }, [dict]);
 
@@ -108,12 +131,40 @@ export function IntegrationsClient({ dict }: Props) {
   );
 
   useEffect(() => {
-    if (!selectedCfg || !selectedDef) return;
-    setEnabled(selectedCfg.enabled);
-    setFormSettings({ ...selectedCfg.settings });
+    if (!selectedDef) return;
+    if (selectedCfg) {
+      setEnabled(selectedCfg.enabled);
+      setFormSettings({ ...defaultSettings(selectedDef), ...selectedCfg.settings });
+    } else {
+      setEnabled(false);
+      setFormSettings(defaultSettings(selectedDef));
+    }
     setFormSecrets({});
     setMessage("");
-  }, [selectedCfg, selectedDef]);
+  }, [selectedDef, selectedCfg]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return catalog;
+    return catalog.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        d.description.toLowerCase().includes(q) ||
+        d.category.toLowerCase().includes(q),
+    );
+  }, [catalog, query]);
+
+  const stats = useMemo(() => {
+    const enabledCount = configs.filter((c) => c.enabled).length;
+    const liveCount = configs.filter(
+      (c) =>
+        c.status === "connected" ||
+        c.status === "configured" ||
+        c.status === "ready_mock",
+    ).length;
+    const pendingCount = catalog.filter((d) => !d.adapterImplemented).length;
+    return { enabledCount, liveCount, pendingCount, total: catalog.length };
+  }, [catalog, configs]);
 
   async function save() {
     if (!selectedDef) return;
@@ -134,10 +185,12 @@ export function IntegrationsClient({ dict }: Props) {
         }),
       });
       if (!res.ok) throw new Error("Save failed");
+      setMessageKind("ok");
       setMessage(dict.integrations.saved);
       setFormSecrets({});
       await load();
     } catch {
+      setMessageKind("err");
       setMessage(dict.integrations.saveFailed);
     } finally {
       setBusy(false);
@@ -147,15 +200,17 @@ export function IntegrationsClient({ dict }: Props) {
   async function runTest() {
     if (!selectedDef) return;
     setBusy(true);
+    setMessage("");
     try {
-      const res = await fetch(
-        `${API}/admin/integrations/${selectedDef.id}/test`,
-        { method: "POST" },
-      );
+      const res = await fetch(`${API}/admin/integrations/${selectedDef.id}/test`, {
+        method: "POST",
+      });
       const json = (await res.json()) as { ok: boolean; detail: string };
+      setMessageKind(json.ok ? "ok" : "err");
       setMessage(json.detail);
       await load();
     } catch {
+      setMessageKind("err");
       setMessage(dict.integrations.testFailed);
     } finally {
       setBusy(false);
@@ -163,130 +218,164 @@ export function IntegrationsClient({ dict }: Props) {
   }
 
   return (
-    <div className={local.page}>
-      <div className={local.header}>
-        <div className={local.headerInfo}>
+    <div className={styles.page}>
+      <header className={styles.hero}>
+        <div>
+          <p className={styles.eyebrow}>Platform Admin</p>
           <h1>{dict.integrations.title}</h1>
           <p className={styles.lead}>{dict.integrations.lead}</p>
         </div>
-        <div className={local.headerMeta}>
-          <div className={local.statusBadge}>
-            <span className={local.count}>{configs.filter((c) => c.enabled).length}</span>
-            <span>Enabled</span>
-          </div>
-        </div>
+        <button type="button" className={styles.refreshBtn} onClick={() => void load()} disabled={loading || busy}>
+          {loading ? "Loading…" : "Refresh"}
+        </button>
+      </header>
+
+      <div className={styles.statsRow}>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>Providers</span>
+          <strong className={styles.statValue}>{stats.total}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>Enabled</span>
+          <strong className={styles.statValue}>{stats.enabledCount}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>Configured</span>
+          <strong className={styles.statValue}>{stats.liveCount}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>Adapters pending</span>
+          <strong className={styles.statValue}>{stats.pendingCount}</strong>
+        </article>
       </div>
-      {error ? <p className={local.warn}>{error}</p> : null}
 
-      <div className={local.layout}>
-        <div className={local.list}>
-          {categories.map((cat) => (
-            <section key={cat.id}>
-              <h2 className={local.cat}>{cat.label}</h2>
-              <ul>
-                {catalog
-                  .filter((d) => d.category === cat.id)
-                  .map((d) => {
-                    const cfg = configs.find((c) => c.definitionId === d.id);
-                    return (
-                      <li key={d.id}>
-                        <button
-                          type="button"
-                          className={
-                            selectedId === d.id ? local.activeItem : local.item
-                          }
-                          onClick={() => setSelectedId(d.id)}
-                        >
-                          <span>{d.name}</span>
-                          <span className={local.badge}>
-                            {statusLabel(cfg?.status)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-              </ul>
-            </section>
-          ))}
-        </div>
+      {error ? <p className={styles.warn}>{error}</p> : null}
 
-        <div className={local.detail}>
+      <div className={styles.layout}>
+        <aside className={styles.sidebar}>
+          <div className={styles.searchWrap}>
+            <input
+              type="search"
+              className={styles.search}
+              placeholder="Search providers…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search integrations"
+            />
+          </div>
+          {loading ? (
+            <p className={styles.loadingHint}>Loading catalog…</p>
+          ) : (
+            categories.map((cat) => {
+              const items = filteredCatalog.filter((d) => d.category === cat.id);
+              if (items.length === 0) return null;
+              return (
+                <section key={cat.id} className={styles.catSection}>
+                  <h2 className={styles.cat}>
+                    <span>{CATEGORY_ICONS[cat.id] ?? "•"}</span>
+                    {cat.label}
+                  </h2>
+                  <ul>
+                    {items.map((d) => {
+                      const cfg = configs.find((c) => c.definitionId === d.id);
+                      const active = selectedId === d.id;
+                      return (
+                        <li key={d.id}>
+                          <button
+                            type="button"
+                            className={active ? styles.activeItem : styles.item}
+                            onClick={() => setSelectedId(d.id)}
+                            aria-current={active ? "true" : undefined}
+                          >
+                            <span className={styles.itemName}>{d.name}</span>
+                            <span className={`${styles.statusDot} ${styles[`status_${cfg?.status ?? "not_configured"}`]}`} />
+                            <span className={styles.badge}>{statusLabel(cfg?.status)}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })
+          )}
+        </aside>
+
+        <section className={styles.detail}>
           {selectedDef ? (
             <>
-              <header className={local.detailHead}>
-                <div className={local.detailHeadContent}>
-                  <h2>{selectedDef.name}</h2>
+              <header className={styles.detailHead}>
+                <div className={styles.detailHeadContent}>
+                  <div className={styles.providerTitleRow}>
+                    <span className={styles.providerIcon}>{CATEGORY_ICONS[selectedDef.category] ?? "⚙"}</span>
+                    <h2>{selectedDef.name}</h2>
+                  </div>
                   <p>{selectedDef.description}</p>
+                  <div className={styles.metaRow}>
+                    {selectedDef.adapterImplemented ? (
+                      <span className={styles.chipOk}>Adapter ready</span>
+                    ) : (
+                      <span className={styles.chipWarn}>{dict.integrations.adapterPending}</span>
+                    )}
+                    {selectedCfg?.lastTestAt ? (
+                      <span className={selectedCfg.lastTestOk ? styles.chipOk : styles.chipErr}>
+                        Last test: {selectedCfg.lastTestOk ? "OK" : "Failed"}
+                      </span>
+                    ) : null}
+                  </div>
                   {selectedDef.docsUrl ? (
-                    <a
-                      href={selectedDef.docsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {dict.integrations.docsLink}
+                    <a href={selectedDef.docsUrl} target="_blank" rel="noreferrer" className={styles.docsLink}>
+                      {dict.integrations.docsLink} ↗
                     </a>
                   ) : null}
                 </div>
-                <label className={local.toggle}>
+                <label className={styles.toggle}>
                   <input
                     type="checkbox"
                     checked={enabled}
                     onChange={(e) => setEnabled(e.target.checked)}
                   />
-                  {dict.common.enabled}
+                  <span>{dict.common.enabled}</span>
                 </label>
               </header>
 
-              {!selectedDef.adapterImplemented ? (
-                <p className={local.info}>{dict.integrations.adapterPending}</p>
-              ) : null}
-
-              <div className={local.fields}>
+              <div className={styles.fields}>
                 {selectedDef.fields.map((field) => (
-                  <label key={field.key} className={local.field}>
-                    <span>
+                  <label key={field.key} className={styles.field}>
+                    <span className={styles.fieldLabel}>
                       {field.label}
                       {field.required ? " *" : ""}
-                      {field.secret &&
-                      selectedCfg?.secretsConfigured.includes(field.key) ? (
-                        <em className={local.secretOk}>
-                          {dict.integrations.alreadyStored}
-                        </em>
+                      {field.secret && selectedCfg?.secretsConfigured.includes(field.key) ? (
+                        <em className={styles.secretOk}>{dict.integrations.alreadyStored}</em>
                       ) : null}
                     </span>
                     {field.type === "select" ? (
                       <select
                         value={String(formSettings[field.key] ?? "")}
                         onChange={(e) =>
-                          setFormSettings((s) => ({
-                            ...s,
-                            [field.key]: e.target.value,
-                          }))
+                          setFormSettings((s) => ({ ...s, [field.key]: e.target.value }))
                         }
                       >
                         {(field.options ?? []).map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
+                          <option key={o.value} value={o.value}>{o.label}</option>
                         ))}
                       </select>
                     ) : field.type === "boolean" ? (
-                      <input
-                        type="checkbox"
-                        checked={Boolean(formSettings[field.key])}
-                        onChange={(e) =>
-                          setFormSettings((s) => ({
-                            ...s,
-                            [field.key]: e.target.checked,
-                          }))
-                        }
-                      />
+                      <label className={styles.checkRow}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings[field.key])}
+                          onChange={(e) =>
+                            setFormSettings((s) => ({ ...s, [field.key]: e.target.checked }))
+                          }
+                        />
+                        <span>{field.help ?? "Enabled"}</span>
+                      </label>
                     ) : (
                       <input
                         type={field.type === "password" ? "password" : "text"}
                         placeholder={
-                          field.secret &&
-                          selectedCfg?.secretsConfigured.includes(field.key)
+                          field.secret && selectedCfg?.secretsConfigured.includes(field.key)
                             ? "••••••••"
                             : field.placeholder
                         }
@@ -297,62 +386,58 @@ export function IntegrationsClient({ dict }: Props) {
                         }
                         onChange={(e) => {
                           if (field.secret) {
-                            setFormSecrets((s) => ({
-                              ...s,
-                              [field.key]: e.target.value,
-                            }));
+                            setFormSecrets((s) => ({ ...s, [field.key]: e.target.value }));
                           } else {
-                            setFormSettings((s) => ({
-                              ...s,
-                              [field.key]: e.target.value,
-                            }));
+                            setFormSettings((s) => ({ ...s, [field.key]: e.target.value }));
                           }
                         }}
                         autoComplete="off"
                       />
                     )}
-                    {field.help ? <small>{field.help}</small> : null}
+                    {field.help && field.type !== "boolean" ? <small>{field.help}</small> : null}
                   </label>
                 ))}
                 {selectedDef.fields.length === 0 ? (
-                  <p className={local.info}>{dict.integrations.noKeysRequired}</p>
+                  <p className={styles.info}>{dict.integrations.noKeysRequired}</p>
                 ) : null}
               </div>
 
-              <div className={local.detailActions}>
+              <footer className={styles.detailActions}>
                 <button
                   type="button"
-                  className={`${local.actionBtn} ${local.actionBtnPrimary}`}
+                  className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
                   disabled={busy}
                   onClick={() => void save()}
                 >
-                  {dict.common.save}
+                  {busy ? dict.common.saving : dict.common.save}
                 </button>
                 <button
                   type="button"
-                  className={`${local.actionBtn} ${local.actionBtnSecondary}`}
+                  className={`${styles.actionBtn} ${styles.actionBtnSecondary}`}
                   disabled={busy}
                   onClick={() => void runTest()}
                 >
-                  {dict.common.test}
+                  {busy ? dict.common.testing : dict.common.test}
                 </button>
-              </div>
-              {message ? <p className={local.message}>{message}</p> : null}
+              </footer>
+
+              {message ? (
+                <p className={messageKind === "ok" ? styles.toastOk : messageKind === "err" ? styles.toastErr : styles.toastInfo}>
+                  {message}
+                </p>
+              ) : null}
               {selectedCfg?.lastTestDetail ? (
-                <p className={local.fine}>
-                  {dict.integrations.lastTest.replace(
-                    "{detail}",
-                    selectedCfg.lastTestDetail,
-                  )}
+                <p className={styles.fine}>
+                  {dict.integrations.lastTest.replace("{detail}", selectedCfg.lastTestDetail)}
                 </p>
               ) : null}
             </>
           ) : (
-            <div className={local.fields}>
-              <p className={styles.lead}>{dict.integrations.selectProvider}</p>
+            <div className={styles.emptyDetail}>
+              <p>{dict.integrations.selectProvider}</p>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

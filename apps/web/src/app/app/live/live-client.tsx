@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import shared from "@/components/module-page.module.css";
+import styles from "./live.module.css";
+import { useDictionary } from "@/i18n/client-dict";
+import { t } from "@/i18n/format";
 
 type AgentStatus = "available" | "on_call" | "break" | "dialing" | "paused" | "offline";
 type Agent = {
@@ -15,10 +19,10 @@ type Agent = {
 };
 
 const DEMO_WALLBOARD: Agent[] = [
-  { id: "a1", name: "Marie Agent", status: "on_call", campaign: "FR B2B Sales", lead: "Camille Dupont", callStart: new Date(Date.now() - 84000).toISOString(), duration: 84, disposition: null },
+  { id: "a1", name: "Marie Agent", status: "on_call", campaign: "FR B2B Sales", lead: "Camille Dupont", callStart: "2026-08-28T10:00:00.000Z", duration: 84, disposition: null },
   { id: "a2", name: "Luc Agent", status: "available", campaign: "FR SMB Outreach", lead: "—", callStart: null, duration: 0, disposition: null },
   { id: "a3", name: "Sofia Agent", status: "break", campaign: "FR B2B Sales", lead: "—", callStart: null, duration: 0, disposition: null },
-  { id: "a4", name: "Tom Agent", status: "dialing", campaign: "FR B2B Sales", lead: "Sara Hoxha", callStart: new Date(Date.now() - 5000).toISOString(), duration: 5, disposition: null },
+  { id: "a4", name: "Tom Agent", status: "dialing", campaign: "FR B2B Sales", lead: "Sara Hoxha", callStart: "2026-08-28T10:01:19.000Z", duration: 5, disposition: null },
   { id: "a5", name: "Nina Agent", status: "offline", campaign: "—", lead: "—", callStart: null, duration: 0, disposition: null },
 ];
 
@@ -38,35 +42,53 @@ function formatDuration(seconds: number): string {
 }
 
 function LiveAgentRow({ agent }: { agent: Agent }) {
+  const dict = useDictionary();
+  const lp = dict.livePage;
   const statusColor = STATUS_COLORS[agent.status];
   return (
     <tr>
       <td>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <div style={{ width: 8, height: 8, borderRadius: "50%", background: statusColor, flexShrink: 0 }} />
+        <div className={styles.agentCell}>
+          <div className={styles.statusDot} style={{ background: statusColor }} />
           <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{agent.name}</span>
         </div>
       </td>
       <td>
-        <span style={{ display: "inline-flex", alignItems: "center", padding: "0.2rem 0.55rem", borderRadius: "999px", border: `1px solid ${statusColor}`, color: statusColor, fontSize: "0.75rem", fontWeight: 600, textTransform: "uppercase", background: `${statusColor}18` }}>
+        <span
+          className={styles.statusPill}
+          style={{ borderColor: statusColor, color: statusColor, background: `${statusColor}18` }}
+        >
           {agent.status.replace("_", " ")}
         </span>
       </td>
-      <td style={{ color: "var(--muted)", fontSize: "0.88rem" }}>{agent.campaign}</td>
-      <td style={{ fontSize: "0.88rem" }}>{agent.lead}</td>
-      <td style={{ fontFamily: "monospace", fontSize: "0.88rem", color: agent.callStart ? "#3b82f6" : "var(--muted)" }}>
-        {agent.callStart ? new Date(agent.callStart).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
+      <td className={styles.muted}>{agent.campaign}</td>
+      <td>{agent.lead}</td>
+      <td className={styles.mono} style={{ color: agent.callStart ? "var(--accent)" : undefined }} suppressHydrationWarning>
+        {agent.callStart
+          ? new Date(agent.callStart).toLocaleTimeString("fr-FR", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            })
+          : "—"}
       </td>
-      <td style={{ fontFamily: "monospace", fontWeight: 700, color: agent.status === "on_call" ? "#3b82f6" : "var(--muted)", fontSize: "0.9rem" }}>
+      <td
+        className={styles.mono}
+        style={{ fontWeight: 700, color: agent.status === "on_call" ? "var(--accent)" : undefined }}
+      >
         {agent.duration > 0 ? formatDuration(agent.duration) : "—"}
       </td>
-      <td style={{ fontSize: "0.85rem", color: "var(--muted)" }}>{agent.disposition || "—"}</td>
+      <td className={styles.muted}>{agent.disposition || "—"}</td>
       <td>
         {agent.status === "on_call" && (
-          <button style={{ padding: "0.3rem 0.6rem", borderRadius: "0.35rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.78rem" }} type="button">Listen</button>
+          <button className={styles.rowBtn} type="button">
+            {lp.listen}
+          </button>
         )}
         {agent.status === "available" && (
-          <button style={{ padding: "0.3rem 0.6rem", borderRadius: "0.35rem", border: "1px solid #22c55e", background: "#22c55e18", color: "#22c55e", cursor: "pointer", fontSize: "0.78rem", fontWeight: 600 }} type="button">Transfer</button>
+          <button className={`${styles.rowBtn} ${styles.rowBtnSuccess}`} type="button">
+            {lp.transfer}
+          </button>
         )}
       </td>
     </tr>
@@ -74,19 +96,24 @@ function LiveAgentRow({ agent }: { agent: Agent }) {
 }
 
 export function LiveClient() {
+  const dict = useDictionary();
+  const lp = dict.livePage;
+  const demo = dict.demo;
   const [agents, setAgents] = useState<Agent[]>(DEMO_WALLBOARD);
-  const [lastUpdate, setLastUpdate] = useState(new Date());
+  const [lastUpdate, setLastUpdate] = useState<string>("");
 
   useEffect(() => {
-    const interval = setInterval(() => {
+    const tick = () => {
       setAgents((prev) =>
         prev.map((a) => ({
           ...a,
           duration: a.callStart ? Math.floor((Date.now() - new Date(a.callStart).getTime()) / 1000) : 0,
-        }))
+        })),
       );
-      setLastUpdate(new Date());
-    }, 1000);
+      setLastUpdate(new Date().toLocaleTimeString("fr-FR"));
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
   }, []);
 
@@ -95,65 +122,62 @@ export function LiveClient() {
   const available = agents.filter((a) => a.status === "available");
 
   return (
-    <>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", padding: "0.35rem 0.75rem", borderRadius: "999px", border: "1px solid #22c55e", color: "#22c55e", fontSize: "0.8rem", fontWeight: 600 }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", animation: "pulse 2s infinite" }} />
-            LIVE
+    <div className={shared.page}>
+      <header className={shared.hero}>
+        <div>
+          <p className={shared.eyebrow}>{lp.eyebrow}</p>
+          <h1 className={shared.heroTitle}>{demo.pageLive}</h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "0.5rem" }}>
+            <div className={styles.liveBadge}>
+              <span className={styles.liveDot} />
+              LIVE
+            </div>
+            <span className={styles.muted} suppressHydrationWarning>
+              {lastUpdate ? t(dict, "livePage.updated", { time: lastUpdate }) : lp.updatedDash}
+            </span>
           </div>
-          <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-            Updated {lastUpdate.toLocaleTimeString("fr-FR")}
-          </span>
         </div>
-        <button
-          style={{ padding: "0.45rem 1rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.85rem" }}
-          onClick={() => setAgents(DEMO_WALLBOARD)}
-          type="button"
-        >
-          🔄 Reset
+        <button type="button" className={shared.btnSecondary} onClick={() => setAgents(DEMO_WALLBOARD)}>
+          {lp.reset}
         </button>
-      </div>
+      </header>
 
-      {/* Stats */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.85rem", marginBottom: "1.5rem" }}>
+      <div className={shared.statsRow}>
         {[
-          { label: "Total Agents", value: agents.length },
-          { label: "Online", value: online.length, color: "#22c55e" },
-          { label: "On Call / Dialing", value: onCall.length, color: "#3b82f6" },
-          { label: "Available", value: available.length, color: "#22c55e" },
+          { label: lp.totalAgents, value: agents.length, color: "var(--fg)" },
+          { label: lp.online, value: online.length, color: "var(--success)" },
+          { label: lp.onCall, value: onCall.length, color: "var(--accent)" },
+          { label: lp.available, value: available.length, color: "var(--success)" },
         ].map(({ label, value, color }) => (
-          <div key={label} style={{ padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)", textAlign: "center" }}>
-            <div style={{ fontSize: "2rem", fontWeight: 700, color: color || "var(--fg)", letterSpacing: "-0.03em" }}>{value}</div>
-            <div style={{ fontSize: "0.75rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginTop: "0.2rem" }}>{label}</div>
-          </div>
+          <article key={label} className={shared.statCard}>
+            <span className={shared.statValue} style={{ color, fontSize: "2rem" }}>
+              {value}
+            </span>
+            <span className={shared.statLabel}>{label}</span>
+          </article>
         ))}
       </div>
 
-      {/* Campaign Stats */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "1.5rem" }}>
+      <div className={styles.campaignGrid}>
         {[
-          { name: "FR B2B Sales — Paris", state: "running", active: 3, queued: 47, connected: 38, conv: 25 },
-          { name: "FR SMB Outreach", state: "paused", active: 1, queued: 12, connected: 21, conv: 24 },
+          { name: "FR B2B Sales — Paris", state: "running" as const, active: 3, queued: 47, connected: 38, conv: 25 },
+          { name: "FR SMB Outreach", state: "paused" as const, active: 1, queued: 12, connected: 21, conv: 24 },
         ].map(({ name, state, active, queued, connected, conv }) => (
-          <div key={name} style={{ padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-              <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{name}</span>
-              <span style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem", borderRadius: "999px", border: `1px solid ${state === "running" ? "#22c55e" : "#f59e0b"}`, color: state === "running" ? "#22c55e" : "#f59e0b", fontWeight: 600, textTransform: "capitalize" }}>
-                {state}
-              </span>
+          <div key={name} className={styles.campaignCard}>
+            <div className={styles.campaignHead}>
+              <span className={styles.campaignName}>{name}</span>
+              <span className={state === "running" ? styles.stateRunning : styles.statePaused}>{state}</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.5rem" }}>
+            <div className={styles.miniStats}>
               {[
-                { label: "Active", value: active },
-                { label: "Queued", value: queued },
-                { label: "Connected", value: connected },
-                { label: "Conv%", value: `${conv}%` },
+                { label: lp.active, value: active },
+                { label: lp.queued, value: queued },
+                { label: lp.connectedLabel, value: connected },
+                { label: lp.conv, value: `${conv}%` },
               ].map(({ label, value }) => (
-                <div key={label} style={{ textAlign: "center" }}>
-                  <div style={{ fontWeight: 700, fontSize: "1rem" }}>{value}</div>
-                  <div style={{ fontSize: "0.68rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
+                <div key={label}>
+                  <div className={styles.miniStatValue}>{value}</div>
+                  <div className={styles.miniStatLabel}>{label}</div>
                 </div>
               ))}
             </div>
@@ -161,21 +185,20 @@ export function LiveClient() {
         ))}
       </div>
 
-      {/* Live Wallboard Table */}
-      <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden" }}>
-        <div style={{ padding: "0.75rem 1rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>Agent Wallboard</span>
-          <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>{online.length} online</span>
+      <div className={styles.tableWrap}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>{lp.wallboard}</span>
+          <span className={styles.muted}>{t(dict, "livePage.onlineCount", { count: String(online.length) })}</span>
         </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
             <thead>
               <tr>
-                {["Agent", "Status", "Campaign", "Current Lead", "Call Start", "Duration", "Disposition", "Actions"].map((h) => (
-                  <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
-                    {h}
-                  </th>
-                ))}
+                {["Agent", "Status", "Campaign", "Current Lead", "Call Start", "Duration", "Disposition", "Actions"].map(
+                  (h) => (
+                    <th key={h}>{h}</th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
@@ -186,6 +209,6 @@ export function LiveClient() {
           </table>
         </div>
       </div>
-    </>
+    </div>
   );
 }

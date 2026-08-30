@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import styles from "./app.module.css";
 import local from "./app-client.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 const HOURS = ["08h", "09h", "10h", "11h", "12h", "13h", "14h", "15h", "16h", "17h", "18h"];
 const CALLS_DATA = [3, 12, 24, 31, 18, 8, 28, 35, 22, 15, 6];
@@ -12,17 +13,20 @@ const maxCalls = Math.max(...CALLS_DATA);
 const maxTalk = Math.max(...TALK_DATA);
 
 export function AppClient() {
+  const dict = useDictionary();
+  const d = dict.dashboard;
+  const nav = dict.nav;
   const [activeModule, setActiveModule] = useState<string | null>(null);
 
   const quickLinks = [
-    { href: "/app/autodialer", icon: "📞", label: "Autodialer", desc: "Queue & progressive dial", color: "#22c55e" },
-    { href: "/app/agent", icon: "🖥️", label: "Agent Desktop", desc: "Scripts & dispositions", color: "#2f6fed" },
-    { href: "/app/leads", icon: "📋", label: "Leads", desc: "CSV import & management", color: "#8b5cf6" },
-    { href: "/app/campaigns", icon: "🎯", label: "Campaigns", desc: "State machine & modes", color: "#f59e0b" },
-    { href: "/app/sales", icon: "💰", label: "Sales", desc: "Kanban pipeline", color: "#06b6d4" },
-    { href: "/app/compliance", icon: "🛡️", label: "Compliance", desc: "DNC & consent", color: "#ef4444" },
-    { href: "/app/live", icon: "🔴", label: "Live Wallboard", desc: "Real-time monitoring", color: "#22c55e" },
-    { href: "/app/reports", icon: "📈", label: "Reports", desc: "Analytics & stats", color: "#2f6fed" },
+    { href: "/app/autodialer", icon: "📞", label: nav.autodialer, desc: d.moduleDescAutodialer, color: "#22c55e" },
+    { href: "/app/agent", icon: "🖥️", label: nav.agentDesktop, desc: d.moduleDescAgent, color: "#2f6fed" },
+    { href: "/app/leads", icon: "📋", label: nav.leads, desc: d.moduleDescLeads, color: "#8b5cf6" },
+    { href: "/app/campaigns", icon: "🎯", label: nav.campaigns, desc: d.moduleDescCampaigns, color: "#f59e0b" },
+    { href: "/app/sales", icon: "💰", label: nav.sales, desc: d.moduleDescSales, color: "#06b6d4" },
+    { href: "/app/compliance", icon: "🛡️", label: nav.compliance, desc: d.moduleDescCompliance, color: "#ef4444" },
+    { href: "/app/live", icon: "🔴", label: nav.live, desc: d.moduleDescLive, color: "#22c55e" },
+    { href: "/app/reports", icon: "📈", label: nav.reports, desc: d.moduleDescReports, color: "#2f6fed" },
   ];
 
   return (
@@ -31,13 +35,13 @@ export function AppClient() {
       <div className={local.header}>
         <div className={local.headerTop}>
           <div className={local.greeting}>
-            <h1>Welcome back</h1>
-            <p>Real-time overview of your call center operations</p>
+            <h1>{d.welcome}</h1>
+            <p>{d.subtitle}</p>
           </div>
           <div className={local.headerActions}>
             <div className={local.liveIndicator}>
               <span className={local.liveDot} />
-              <span>3 agents active · 1 call in progress</span>
+              <span>{d.agentsActive}</span>
             </div>
           </div>
         </div>
@@ -45,12 +49,12 @@ export function AppClient() {
         {/* Quick Stats */}
         <div className={local.statsGrid}>
           {[
-            { label: "Agents Online", value: "3 / 10", sub: "2 available, 1 on call", icon: "👥" },
-            { label: "DIDs Active", value: "1 / 5", sub: "+33 1 84 99 00 42", icon: "☎️" },
-            { label: "Minutes Used", value: "2,847 / 5,000", sub: "57% of monthly quota", icon: "⏱️" },
-            { label: "Calls Today", value: "248", sub: "↑ 12% vs yesterday", icon: "📞" },
-            { label: "Connected", value: "61", sub: "25% answer rate", icon: "✅" },
-            { label: "Revenue", value: "1,240 €", sub: "3 new sales", icon: "💰" },
+            { label: d.statAgentsOnline, value: "3 / 10", sub: d.statAgentsSub, icon: "👥" },
+            { label: d.statDids, value: "1 / 5", sub: d.statDidsSub, icon: "☎️" },
+            { label: d.statMinutes, value: "2,847 / 5,000", sub: d.statMinutesSub, icon: "⏱️" },
+            { label: d.statCallsToday, value: "248", sub: d.statCallsSub, icon: "📞" },
+            { label: d.statConnected, value: "61", sub: d.statConnectedSub, icon: "✅" },
+            { label: d.statRevenue, value: "1,240 €", sub: d.statRevenueSub, icon: "💰" },
           ].map(({ label, value, sub, icon }) => (
             <div key={label} className={local.statCard}>
               <div className={local.statIcon}>{icon}</div>
@@ -67,9 +71,9 @@ export function AppClient() {
       {/* Module Grid */}
       <div className={local.section}>
         <div className={local.sectionHeader}>
-          <h2>Explore Modules</h2>
+          <h2>{d.exploreModules}</h2>
           <Link href="/app/live" className={local.viewAll}>
-            View Live Wallboard →
+            {d.viewLive}
           </Link>
         </div>
         <div className={local.moduleGrid}>
@@ -98,8 +102,8 @@ export function AppClient() {
       <div className={local.chartsRow}>
         <div className={local.chartCard}>
           <div className={local.chartHeader}>
-            <h3>Calls / Hour</h3>
-            <span className={local.chartSubtitle}>Today</span>
+            <h3>{d.callsPerHour}</h3>
+            <span className={local.chartSubtitle}>{d.today}</span>
           </div>
           <div className={styles.chartArea}>
             <div className={styles.chartBars}>
@@ -119,8 +123,8 @@ export function AppClient() {
         </div>
         <div className={local.chartCard}>
           <div className={local.chartHeader}>
-            <h3>Talk Time / Hour</h3>
-            <span className={local.chartSubtitle}>Minutes</span>
+            <h3>{d.talkTimePerHour}</h3>
+            <span className={local.chartSubtitle}>{dict.common.minutes}</span>
           </div>
           <div className={styles.chartArea}>
             <div className={styles.chartBars}>
@@ -175,8 +179,8 @@ export function AppClient() {
         {/* Campaign Summary */}
         <div className={styles.panel}>
           <div className={local.panelHeader}>
-            <h3>Campaign Summary</h3>
-            <Link href="/app/campaigns" className={local.panelLink}>Manage →</Link>
+            <h3>{d.activeCampaigns}</h3>
+            <Link href="/app/campaigns" className={local.panelLink}>{d.manage}</Link>
           </div>
           <div className={local.campaignList}>
             {[
@@ -203,7 +207,7 @@ export function AppClient() {
       {/* Activity Feed */}
       <div className={local.section}>
         <div className={local.sectionHeader}>
-          <h2>Recent Activity</h2>
+          <h2>{d.recentActivity}</h2>
         </div>
         <div className={styles.activityList}>
           {[
@@ -229,19 +233,19 @@ export function AppClient() {
       <div className={local.quickActions}>
         <Link href="/app/autodialer" className={local.primaryAction}>
           <span>📞</span>
-          Open Autodialer
+          {d.openAutodialer}
         </Link>
         <Link href="/app/agent" className={local.secondaryAction}>
           <span>🖥️</span>
-          Agent Desktop
+          {d.agentDesktop}
         </Link>
         <Link href="/app/leads" className={local.secondaryAction}>
           <span>📋</span>
-          Manage Leads
+          {d.manageLeads}
         </Link>
         <Link href="/app/reports" className={local.secondaryAction}>
           <span>📈</span>
-          View Reports
+          {d.viewReports}
         </Link>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import styles from "./scripts.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 type Script = {
   id: string;
@@ -54,6 +55,7 @@ const DEMO_SCRIPTS: Script[] = [
 ];
 
 export function ScriptsClient() {
+  const dict = useDictionary();
   const [scripts, setScripts] = useState<Script[]>(DEMO_SCRIPTS);
   const [selectedScript, setSelectedScript] = useState<Script | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -156,7 +158,8 @@ export function ScriptsClient() {
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerInfo}>
-          <h1>Script Management</h1>
+          <h1>{dict.nav.scripts}</h1>
+          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>{dict.demo.pageAgentLead}</p>
           <p>Create and manage call scripts for your agents</p>
         </div>
         <button className={styles.primaryBtn} onClick={handleCreate}>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import shared from "@/components/module-page.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 const REPORTS = [
   { id: "agent_perf", name: "Agent Performance", icon: "👤", desc: "Calls, talk time, conversions, and scores per agent" },
@@ -20,74 +22,49 @@ const AGENT_DATA = [
 ];
 
 export function ReportsClient() {
+  const dict = useDictionary();
+  const rp = dict.reportsPage;
+  const demo = dict.demo;
   const [activeReport, setActiveReport] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState("2026-08-01");
   const [dateTo, setDateTo] = useState("2026-08-28");
 
   return (
-    <div>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "1.5rem", flexWrap: "wrap", gap: "0.75rem" }}>
+    <div className={shared.page}>
+      <header className={shared.hero}>
         <div>
-          <h1 style={{ margin: "0 0 0.25rem" }}>Reports</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-            Generate and export performance reports for your call center
-          </p>
+          <p className={shared.eyebrow}>{rp.eyebrow}</p>
+          <h1 className={shared.heroTitle}>{demo.pageReports}</h1>
+          <p className={shared.heroLead}>{demo.pageReportsLead}</p>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            style={{ height: "2.4rem", padding: "0 0.65rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "var(--panel)", color: "var(--fg)", font: "inherit", fontSize: "0.85rem" }}
-          />
-          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>to</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            style={{ height: "2.4rem", padding: "0 0.65rem", borderRadius: "0.45rem", border: "1px solid var(--line)", background: "var(--panel)", color: "var(--fg)", font: "inherit", fontSize: "0.85rem" }}
-          />
+        <div className={shared.heroActions}>
+          <input type="date" className={shared.input} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          <span className={shared.heroLead} style={{ margin: 0 }}>to</span>
+          <input type="date" className={shared.input} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
         </div>
-      </div>
+      </header>
 
       {/* Report Cards */}
       {activeReport === null && (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "0.85rem", marginBottom: "1.5rem" }}>
+          <div className={shared.cardGrid}>
             {REPORTS.map(({ id, name, icon, desc }) => (
-              <button
-                key={id}
-                onClick={() => setActiveReport(id)}
-                style={{
-                  textAlign: "left",
-                  padding: "1rem",
-                  borderRadius: "0.75rem",
-                  border: "1px solid var(--line)",
-                  background: "var(--panel)",
-                  cursor: "pointer",
-                  transition: "all 0.15s",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.4rem",
-                }}
-                type="button"
-              >
+              <button key={id} type="button" className={shared.card} onClick={() => setActiveReport(id)}>
                 <span style={{ fontSize: "1.5rem" }}>{icon}</span>
-                <span style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--fg)" }}>{name}</span>
+                <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>{name}</span>
                 <span style={{ fontSize: "0.82rem", color: "var(--muted)", lineHeight: 1.4 }}>{desc}</span>
               </button>
             ))}
           </div>
 
           {/* Scheduled Reports */}
-          <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>Scheduled Reports</h2>
+          <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>{rp.scheduledReports}</h2>
           <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
                   {["Report", "Frequency", "Recipients", "Last Sent", "Next Due", "Status", "Actions"].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{h}</th>
+                    <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{h === "Report" ? rp.colReport : h === "Frequency" ? rp.colFrequency : h === "Recipients" ? rp.colRecipients : h === "Last Sent" ? rp.colLastSent : h === "Next Due" ? rp.colNextDue : h === "Status" ? rp.colStatus : rp.colActions}</th>
                   ))}
                 </tr>
               </thead>

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import styles from "./callbacks.module.css";
+import { useDictionary } from "@/i18n/client-dict";
+import { t } from "@/i18n/format";
 
 type CallbackStatus = "scheduled" | "due" | "completed" | "missed" | "cancelled";
 
@@ -40,6 +42,9 @@ function isDue(scheduledAt: string): boolean {
 }
 
 export function CallbacksClient() {
+  const dict = useDictionary();
+  const cp = dict.callbacksPage;
+  const demo = dict.demo;
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const [callbacks] = useState<Callback[]>(DEMO_CALLBACKS);
 
@@ -61,24 +66,24 @@ export function CallbacksClient() {
     <div className={styles.callbacksContainer}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
-          <h1 style={{ margin: "0 0 0.25rem" }}>Callbacks</h1>
+          <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageCallbacks}</h1>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-            Scheduled follow-up calls for your leads
+            {demo.pageCallbacksLead}
           </p>
         </div>
         <Link href="/app/agent" className={styles.callbackBtnPrimary} style={{ textDecoration: "none" }}>
-          📞 Start Calling
+          📞 {cp.startCalling}
         </Link>
       </div>
 
       {/* Summary */}
       <div className={styles.summaryRow}>
         {[
-          { label: "Due Now", value: counts.due, color: "#ef4444" },
-          { label: "Upcoming", value: counts.scheduled, color: "#3b82f6" },
-          { label: "Completed", value: counts.completed, color: "#22c55e" },
-          { label: "Missed", value: counts.missed, color: "#f59e0b" },
-          { label: "Total", value: counts.all, color: "var(--fg)" },
+          { label: cp.dueNow, value: counts.due, color: "#ef4444" },
+          { label: cp.upcoming, value: counts.scheduled, color: "#3b82f6" },
+          { label: cp.completed, value: counts.completed, color: "#22c55e" },
+          { label: cp.missed, value: counts.missed, color: "#f59e0b" },
+          { label: cp.tabAll, value: counts.all, color: "var(--fg)" },
         ].map(({ label, value, color }) => (
           <div key={label} className={styles.summaryCard}>
             <span className={styles.summaryValue} style={{ color }}>{value}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import styles from "./leads.module.css";
+import styles from "@/app/app/leads/leads.module.css";
 import type { ScriptSection, CurrentLead } from "@/demo/agent-data";
 
 type Props = {

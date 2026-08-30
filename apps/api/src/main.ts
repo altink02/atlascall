@@ -15,6 +15,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: process.env.APP_URL ?? "http://localhost:3000",
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
   });
 
   const port = Number(process.env.API_PORT ?? 4000);

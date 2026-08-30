@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { ROLE_COOKIE } from "@/auth/role-config";
+import { can, type RoleCode } from "@atlascall/rbac";
+
+const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+
+function allowedForRole(path: string, role: RoleCode): boolean {
+  if (path.startsWith("admin/integrations")) {
+    return can(role, "platform.integrations.manage");
+  }
+  if (path.startsWith("numbers/")) {
+    return (
+      can(role, "platform.numbers.global") ||
+      can(role, "tenant.numbers.assign") ||
+      can(role, "tenant.settings.manage")
+    );
+  }
+  if (path.startsWith("billing/")) {
+    return (
+      can(role, "tenant.billing.view") ||
+      can(role, "platform.billing.manage")
+    );
+  }
+  return false;
+}
+
+async function proxy(request: NextRequest, path: string) {
+  const jar = await cookies();
+  const role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
+
+  if (!allowedForRole(path, role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const url = `${API_BASE}/${path}${request.nextUrl.search}`;
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+
+  const init: RequestInit = {
+    method: request.method,
+    headers,
+    cache: "no-store",
+  };
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    init.body = await request.text();
+  }
+
+  const upstream = await fetch(url, init);
+  const body = await upstream.text();
+  return new NextResponse(body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") ?? "application/json",
+    },
+  });
+}
+
+type Ctx = { params: Promise<{ path: string[] }> };
+
+async function handle(request: NextRequest, ctx: Ctx) {
+  const { path } = await ctx.params;
+  return proxy(request, path.join("/"));
+}
+
+export async function GET(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx);
+}
+
+export async function PUT(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx);
+}
+
+export async function POST(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx);
+}
+
+export async function DELETE(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx);
+}

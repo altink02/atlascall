@@ -1,97 +1,140 @@
-/* Agent Desktop — Complete responsive styles */
+/* Agent Desktop — professional call-center workspace */
 
-.desktop {
-  min-height: 100vh;
+.workspace {
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--fg);
+  width: 100%;
 }
 
 /* ── Header ──────────────────────────────────────────── */
 .header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
-  backdrop-filter: blur(8px);
   gap: 1rem;
   flex-wrap: wrap;
+  padding: 1rem 0 1.25rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1.25rem;
 }
 
 .headerLeft {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.85rem;
   min-width: 0;
 }
 
 .avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--accent);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #6366f1));
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   flex-shrink: 0;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .agentName {
-  font-weight: 600;
-  font-size: 0.95rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
 }
 
 .campaignName {
-  font-size: 0.8rem;
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .headerRight {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
 }
 
-/* Phone Status Badge */
+.statsRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.statChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.75rem;
+  min-width: 56px;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+}
+
+.statValue {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.statLabel {
+  font-size: 0.62rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0.2rem;
+}
+
 .phoneStatus {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.7rem;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  cursor: pointer;
+  cursor: default;
   transition: all 0.2s;
 }
 
-.phoneStatus.connected { border-color: var(--success, #22c55e); color: var(--success, #22c55e); background: color-mix(in srgb, var(--success, #22c55e) 12%, transparent); }
-.phoneStatus.connecting { border-color: var(--warn, #f59e0b); color: var(--warn, #f59e0b); background: color-mix(in srgb, var(--warn, #f59e0b) 12%, transparent); }
-.phoneStatus.disconnected { border-color: var(--error, #ef4444); color: var(--error, #ef4444); background: color-mix(in srgb, var(--error, #ef4444) 12%, transparent); }
-.phoneStatus.error { border-color: var(--error, #ef4444); color: var(--error, #ef4444); background: color-mix(in srgb, var(--error, #ef4444) 15%, transparent); }
+.phoneStatus.connected {
+  border-color: var(--success);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.phoneStatus.connecting {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+.phoneStatus.disconnected {
+  border-color: var(--error);
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  cursor: pointer;
+}
+
+.phoneStatus.error {
+  border-color: var(--error);
+  color: var(--error);
+}
 
 .phoneStatusDot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
@@ -101,162 +144,322 @@
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
 }
 
-/* Stats */
-.statsRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.statChip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.25rem 0.6rem;
-  border-radius: 0.5rem;
+.notifBell {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.55rem;
   border: 1px solid var(--line);
-  min-width: 42px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.15s;
+  color: var(--muted);
 }
 
-.statValue {
-  font-weight: 700;
-  font-size: 1rem;
-  line-height: 1;
+.notifBell:hover {
+  border-color: var(--accent);
   color: var(--fg);
 }
 
-.statLabel {
-  font-size: 0.65rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-top: 2px;
+.notifBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--error);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg);
 }
 
-/* ── Main Layout ──────────────────────────────────────── */
-.main {
+/* ── Main grid ─────────────────────────────────────── */
+.grid {
   display: grid;
-  grid-template-columns: 1fr 400px;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 1.25rem;
   flex: 1;
-  gap: 0;
   min-height: 0;
+  align-items: start;
 }
 
-/* ── Left Column ──────────────────────────────────────── */
 .leftCol {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
+  gap: 1rem;
+  min-width: 0;
 }
 
-/* ── Right Column ────────────────────────────────────── */
 .rightCol {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  overflow-y: auto;
+  gap: 1rem;
+  position: sticky;
+  top: 1rem;
 }
 
-.section {
-  padding: 1.1rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.section:last-child {
-  border-bottom: none;
-}
-
-.sectionTitle {
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 0 0 0.75rem;
-}
-
-/* ── Lead Card ───────────────────────────────────────── */
-.leadCard {
-  background: var(--panel);
-  border-radius: 0.75rem;
+/* ── Cards ───────────────────────────────────────────── */
+.card {
   border: 1px solid var(--line);
-  padding: 1rem;
-  margin-bottom: 0.85rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+.cardBody {
+  padding: 1.1rem;
+}
+
+/* ── Call controls ───────────────────────────────────── */
+.callControls {
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  overflow: hidden;
+}
+
+.callStatusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.callStatus {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.callStatus.idle { color: var(--muted); }
+.callStatus.dialing { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.callStatus.ringing { color: #60a5fa; border-color: color-mix(in srgb, #60a5fa 40%, var(--line)); background: color-mix(in srgb, #60a5fa 8%, transparent); }
+.callStatus.connected { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, var(--line)); background: color-mix(in srgb, var(--success) 8%, transparent); }
+.callStatus.on_hold { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.callStatus.ending { color: var(--muted); }
+
+.callTimer {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: 0.05em;
+}
+
+.callButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.callButtonPrimary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 54px;
+  border-radius: 0.65rem;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.03em;
+}
+
+.callButtonPrimary.dial {
+  background: linear-gradient(180deg, #34d399, var(--success));
+  color: #fff;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--success) 35%, transparent);
+}
+
+.callButtonPrimary.dial:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.callButtonPrimary.hangup {
+  background: linear-gradient(180deg, #f87171, var(--error));
+  color: #fff;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--error) 30%, transparent);
+}
+
+.callButtonPrimary.hangup:hover {
+  filter: brightness(1.05);
+}
+
+.callButtonRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+}
+
+.callButtonSecondary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 58px;
+  padding: 0.45rem 0.35rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.callButtonSecondary:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.callButtonSecondary.active {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.callButtonIcon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* ── Lead card ───────────────────────────────────────── */
+.leadCard {
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  overflow: hidden;
 }
 
 .leadHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.85rem;
+  gap: 1rem;
+  margin-bottom: 1rem;
 }
 
 .leadName {
-  font-size: 1.2rem;
+  margin: 0 0 0.2rem;
+  font-size: 1.35rem;
   font-weight: 700;
-  margin: 0 0 0.15rem;
+  letter-spacing: -0.02em;
 }
 
 .leadCompany {
-  font-size: 0.9rem;
-  color: var(--muted);
   margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
 }
 
 .badgeRow {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.35rem;
   flex-wrap: wrap;
-  margin-top: 0.75rem;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.55rem;
+  padding: 0.22rem 0.6rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 0.75rem;
-  font-weight: 500;
-  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
 }
 
-.badge.priority_high { border-color: #ef4444; color: #ef4444; background: color-mix(in srgb, #ef4444 10%, transparent); }
-.badge.priority_urgent { border-color: #ef4444; color: #ef4444; background: color-mix(in srgb, #ef4444 15%, transparent); }
-.badge.status_interested { border-color: #22c55e; color: #22c55e; }
-.badge.consent_granted { border-color: #22c55e; color: #22c55e; }
-.badge.status_callback { border-color: #3b82f6; color: #3b82f6; }
-.badge.status_new { border-color: #8b5cf6; color: #8b5cf6; }
+.badge.priority_high,
+.badge.priority_urgent {
+  border-color: color-mix(in srgb, var(--error) 50%, var(--line));
+  color: #fca5a5;
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
+.badge.status_interested,
+.badge.consent_granted {
+  border-color: color-mix(in srgb, var(--success) 50%, var(--line));
+  color: #86efac;
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.badge.status_callback {
+  border-color: color-mix(in srgb, #60a5fa 50%, var(--line));
+  color: #93c5fd;
+}
+
+.badge.status_new {
+  border-color: color-mix(in srgb, #a78bfa 50%, var(--line));
+  color: #c4b5fd;
+}
 
 .leadFields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem 1rem;
-  font-size: 0.88rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
 }
 
 .leadField {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.2rem;
 }
 
 .leadFieldLabel {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 
 .leadFieldValue {
   font-weight: 500;
+  font-size: 0.9rem;
 }
 
 .phoneClickable {
@@ -266,34 +469,37 @@
   transition: opacity 0.15s;
 }
 
-.phoneClickable:hover { opacity: 0.7; }
+.phoneClickable:hover { opacity: 0.75; }
 
-/* ── Call History ─────────────────────────────────────── */
+/* ── Call history ────────────────────────────────────── */
 .callHistoryList {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .callRecord {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.6rem;
+  gap: 0.75rem;
   padding: 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: 0.55rem;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 50%, transparent);
-  cursor: pointer;
-  transition: background 0.15s;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  transition: border-color 0.15s;
 }
 
-.callRecord:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.callRecord:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
 
 .callRecordIcon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  width: 34px;
+  height: 34px;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -305,7 +511,8 @@
 .callRecordMeta {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 .callRecordTop {
@@ -316,68 +523,74 @@
 }
 
 .callDate {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
 .callDuration {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--fg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
 }
 
 .callDisposition {
-  font-size: 0.75rem;
-  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+  padding: 0.12rem 0.45rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
-  font-weight: 500;
+  color: color-mix(in srgb, var(--accent) 70%, #fff);
+  font-weight: 600;
 }
 
 .callNotes {
+  margin: 0;
   font-size: 0.8rem;
   color: var(--muted);
-  line-height: 1.35;
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* ── Script Panel ─────────────────────────────────────── */
+/* ── Script panel ────────────────────────────────────── */
 .scriptPanel {
-  background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.65rem;
   overflow: hidden;
-  margin-bottom: 0.85rem;
 }
 
 .scriptHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   padding: 0.75rem 1rem;
+  border: none;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  color: var(--fg);
   cursor: pointer;
-  user-select: none;
+  font: inherit;
   transition: background 0.15s;
 }
 
-.scriptHeader:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.scriptHeader:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
 
 .scriptTitle {
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .scriptVersion {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--muted);
+  margin-left: 0.35rem;
 }
 
 .scriptToggle {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   color: var(--muted);
   transition: transform 0.2s;
 }
@@ -386,6 +599,8 @@
 
 .scriptSections {
   border-top: 1px solid var(--line);
+  max-height: 280px;
+  overflow-y: auto;
 }
 
 .scriptSection {
@@ -398,283 +613,132 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.6rem 1rem;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: none;
+  background: transparent;
   cursor: pointer;
-  font-size: 0.88rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--fg);
+  font-family: inherit;
   transition: background 0.15s;
 }
 
-.scriptSectionHeader:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.scriptSectionHeader:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
 
 .scriptSectionBody {
-  padding: 0.6rem 1rem 0.85rem;
-  font-size: 0.88rem;
+  padding: 0.65rem 1rem 0.85rem;
+  font-size: 0.85rem;
   line-height: 1.6;
   color: var(--muted);
-  white-space: pre-wrap;
 }
 
-.scriptVariable {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
-  padding: 0 0.2rem;
-  border-radius: 0.2rem;
-  font-weight: 600;
-}
-
-/* ── Call Controls ────────────────────────────────────── */
-.callControls {
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.callStatusBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.85rem;
-  font-size: 0.85rem;
-}
-
-.callStatus {
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  font-size: 0.78rem;
-}
-
-.callStatus.idle { color: var(--muted); }
-.callStatus.dialing { color: var(--warn, #f59e0b); }
-.callStatus.ringing { color: #3b82f6; }
-.callStatus.connected { color: var(--success, #22c55e); }
-.callStatus.on_hold { color: var(--warn, #f59e0b); }
-.callStatus.ending { color: var(--muted); }
-
-.callTimer {
-  font-family: monospace;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--fg);
-}
-
-.callButtons {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.callButtonPrimary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 52px;
-  border-radius: 0.6rem;
-  border: none;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-  letter-spacing: 0.02em;
-}
-
-.callButtonPrimary.dial {
-  background: var(--success, #22c55e);
-  color: #fff;
-}
-
-.callButtonPrimary.dial:hover { background: color-mix(in srgb, var(--success, #22c55e) 85%, #000); }
-
-.callButtonPrimary.hangup {
-  background: var(--error, #ef4444);
-  color: #fff;
-}
-
-.callButtonPrimary.hangup:hover { background: color-mix(in srgb, var(--error, #ef4444) 85%, #000); }
-
-.callButtonRow {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.4rem;
-}
-
-.callButtonSecondary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  min-height: 52px;
-  padding: 0.4rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.callButtonSecondary:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--fg); }
-.callButtonSecondary.active { background: color-mix(in srgb, var(--warn, #f59e0b) 20%, transparent); border-color: var(--warn, #f59e0b); color: var(--warn, #f59e0b); }
-
-/* ── Notes Panel ──────────────────────────────────────── */
+/* ── Notes panel ─────────────────────────────────────── */
 .notesPanel {
-  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
 }
 
 .notesHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.85rem 1rem;
+  padding: 0.85rem 1.1rem;
   border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
 }
 
 .notesTitle {
-  font-weight: 600;
-  font-size: 0.92rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  font-weight: 700;
+  font-size: 0.85rem;
 }
 
 .notesSaved {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--success, #22c55e);
+  font-size: 0.72rem;
+  color: var(--success);
+  font-weight: 600;
 }
-
-.notesSavedIcon { font-size: 0.85rem; }
 
 .notesBody {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
   padding: 1rem;
   overflow-y: auto;
 }
 
-.notesSection {
+.noteField {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
-.notesSectionLabel {
-  font-size: 0.75rem;
-  font-weight: 600;
+.noteFieldLabel {
+  font-size: 0.68rem;
+  font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
-.notesTextarea {
+.noteTextarea {
   width: 100%;
-  min-height: 90px;
+  min-height: 72px;
   padding: 0.65rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: 0.55rem;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 60%, transparent);
   color: var(--fg);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   line-height: 1.5;
   resize: vertical;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.notesTextarea:focus {
+.noteTextarea:focus {
   outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-.notesTextarea::placeholder { color: var(--muted); }
-
-.notesCharCount {
-  font-size: 0.72rem;
-  color: var(--muted);
-  text-align: right;
-}
+.noteTextarea::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 
 .notesFooter {
-  padding: 0.6rem 1rem;
+  padding: 0.65rem 1rem;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
+  background: color-mix(in srgb, var(--bg) 25%, transparent);
 }
 
-.notesInfo {
-  font-size: 0.75rem;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-/* Past call notes */
-.pastNotes {
-  border-top: 1px solid var(--line);
-  padding: 0.75rem 1rem;
-}
-
-.pastNotesTitle {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.5rem;
-}
-
-.pastNote {
-  padding: 0.5rem 0.6rem;
-  border-radius: 0.4rem;
-  border: 1px solid var(--line);
-  margin-bottom: 0.4rem;
-  background: color-mix(in srgb, var(--bg) 50%, transparent);
-}
-
-.pastNoteDate {
+.notesFooterText {
   font-size: 0.72rem;
   color: var(--muted);
-  margin-bottom: 0.2rem;
 }
 
-.pastNoteText {
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: var(--fg);
-}
-
-/* ── Disposition Panel ─────────────────────────────────── */
+/* ── Disposition ─────────────────────────────────────── */
 .dispositionPanel {
-  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
-  border-radius: 0.75rem;
-  padding: 1rem;
-  margin: 0.85rem 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  overflow: hidden;
 }
 
 .dispositionTitle {
+  margin: 0 0 0.85rem;
   font-weight: 700;
-  font-size: 1rem;
-  margin-bottom: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  font-size: 0.95rem;
 }
 
 .dispositionForm {
@@ -690,18 +754,20 @@
 }
 
 .fieldLabel {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .fieldSelect,
 .fieldInput {
   min-height: 2.5rem;
-  padding: 0 0.65rem;
-  border-radius: 0.45rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
   color: var(--fg);
   font: inherit;
   font-size: 0.88rem;
@@ -724,41 +790,61 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  height: 2.8rem;
-  border-radius: 0.5rem;
+  height: 2.75rem;
+  border-radius: 0.55rem;
   border: none;
   background: var(--accent);
   color: #fff;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.15s;
-  margin-top: 0.25rem;
 }
 
-.saveButton:hover { opacity: 0.85; }
-.saveButton:disabled { opacity: 0.5; cursor: not-allowed; }
+.saveButton:hover { opacity: 0.88; }
+.saveButton:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* ── Next Lead Preview ────────────────────────────────── */
+.saveButtonSecondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.saveButtonSecondary:hover { opacity: 0.88; }
+
+/* ── Next lead ───────────────────────────────────────── */
 .nextLead {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px dashed var(--line);
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px dashed color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
   cursor: pointer;
   transition: all 0.15s;
 }
 
-.nextLead:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.nextLead:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
 
 .nextLeadIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.55rem;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   display: flex;
   align-items: center;
@@ -770,13 +856,13 @@
 .nextLeadInfo {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.12rem;
   min-width: 0;
 }
 
 .nextLeadName {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .nextLeadCompany {
@@ -787,196 +873,121 @@
 .nextLeadPhone {
   font-size: 0.78rem;
   color: var(--accent);
-  font-weight: 500;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
 }
 
-/* ── Bottom Bar ───────────────────────────────────────── */
+/* ── Stats sidebar card ──────────────────────────────── */
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.statsGridItem {
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+
+.statsGridLabel {
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.statsGridValue {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-top: 0.15rem;
+}
+
+/* ── Footer ──────────────────────────────────────────── */
 .bottomBar {
-  position: sticky;
-  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.6rem 1.25rem;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 95%, transparent);
-  backdrop-filter: blur(8px);
   gap: 1rem;
   flex-wrap: wrap;
-  z-index: 10;
+  margin-top: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
 }
 
 .bottomStats {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 1.25rem;
   font-size: 0.82rem;
   color: var(--muted);
 }
 
-.bottomStat {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
+.bottomStat strong {
+  color: var(--fg);
+  font-weight: 700;
 }
-
-.bottomStat strong { color: var(--fg); }
 
 .bottomLinks {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .quickLink {
-  padding: 0.3rem 0.7rem;
+  padding: 0.4rem 0.85rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   font-size: 0.78rem;
+  font-weight: 600;
   text-decoration: none;
   color: var(--muted);
   transition: all 0.15s;
 }
 
-.quickLink:hover { border-color: var(--accent); color: var(--fg); }
-
-/* ── Empty State ──────────────────────────────────────── */
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 3rem 1.5rem;
-  text-align: center;
-  color: var(--muted);
-}
-
-.emptyStateIcon {
-  font-size: 2.5rem;
-  opacity: 0.4;
-}
-
-.emptyStateText {
-  font-size: 0.92rem;
-  max-width: 24rem;
-  line-height: 1.5;
-}
-
-/* ── Notifications ────────────────────────────────────── */
-.notifBell {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: background 0.15s;
-  color: var(--muted);
-}
-
-.notifBell:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--fg); }
-
-.notifBadge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--error, #ef4444);
-  color: #fff;
-  font-size: 0.6rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--bg);
-}
-
-/* ── DTMF Keypad ──────────────────────────────────────── */
-.dtmfKeypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.4rem;
-  padding: 0.75rem;
-  border-top: 1px solid var(--line);
-}
-
-.dtmfKey {
-  height: 44px;
-  border-radius: 0.4rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
+.quickLink:hover {
+  border-color: var(--accent);
   color: var(--fg);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
-.dtmfKey:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
-.dtmfKey.dtmfSend { background: var(--success, #22c55e); color: #fff; border-color: var(--success, #22c55e); }
-
-/* ── Mobile Responsive ────────────────────────────────── */
-@media (max-width: 768px) {
-  .main {
+/* ── Responsive ────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .grid {
     grid-template-columns: 1fr;
-  }
-
-  .leftCol {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
   }
 
   .rightCol {
-    min-height: 60vh;
+    position: static;
   }
 
-  .callButtonRow {
-    grid-template-columns: repeat(2, 1fr);
+  .notesPanel {
+    max-height: none;
   }
+}
 
-  .leadFields {
-    grid-template-columns: 1fr;
-  }
-
-  .callbackFields {
-    grid-template-columns: 1fr;
-  }
-
-  .header {
-    padding: 0.6rem 1rem;
+@media (max-width: 640px) {
+  .workspace {
+    padding: 0 1rem 1rem;
   }
 
   .statsRow {
     display: none;
   }
 
-  .bottomBar {
-    padding: 0.5rem 1rem;
+  .leadFields {
+    grid-template-columns: 1fr;
   }
 
-  .section {
-    padding: 0.85rem 1rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .callButtonPrimary {
-    height: 56px;
-    font-size: 1.1rem;
+  .callButtonRow {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  .phoneStatus span:last-child {
-    display: none;
+  .callbackFields {
+    grid-template-columns: 1fr;
   }
 }

@@ -1,14 +1,17 @@
 :root {
-  --bg: #0f1419;
-  --fg: #e8eef4;
-  --muted: #9aabbc;
-  --accent: #2f6fed;
-  --panel: #182029;
-  --ok: #2f9e6b;
-  --warn: #c4892a;
-  --line: #2a3644;
+  --bg: #0b1017;
+  --fg: #eef3f8;
+  --muted: #8fa3b8;
+  --accent: #3b82f6;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --panel: #141c26;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --line: #243041;
   --success: #22c55e;
   --error: #ef4444;
+  --radius: 0.65rem;
+  --shadow: 0 8px 32px color-mix(in srgb, #000 35%, transparent);
   --font: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif;
 }
 

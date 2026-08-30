@@ -4,6 +4,8 @@ import { useState, useRef, useCallback } from "react";
 import { DEMO_LEADS } from "@/demo/seed";
 import type { DemoLead } from "@/demo/seed";
 import styles from "./leads.module.css";
+import { useDictionary } from "@/i18n/client-dict";
+import { t } from "@/i18n/format";
 
 type Lead = DemoLead;
 
@@ -70,6 +72,9 @@ const EMPTY_FORM: LeadFormData = {
 };
 
 export function LeadsClient() {
+  const dict = useDictionary();
+  const lp = dict.leadsPage;
+  const demo = dict.demo;
   const [leads] = useState<Lead[]>(DEMO_LEADS);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -108,6 +113,25 @@ export function LeadsClient() {
     if (selected.size === filteredLeads.length) setSelected(new Set());
     else setSelected(new Set(filteredLeads.map((l) => l.id)));
   };
+
+  const exportCsv = useCallback(() => {
+    const rows = selected.size > 0 ? leads.filter((l) => selected.has(l.id)) : filteredLeads;
+    const headers = ["name", "company", "phone", "status", "attempts"];
+    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [
+      headers.join(","),
+      ...rows.map((l) =>
+        [l.name, l.company, l.phone, l.status, String(l.attempts)].map(escape).join(","),
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [filteredLeads, leads, selected]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -195,6 +219,10 @@ export function LeadsClient() {
   return (
     <>
       <div className={styles.container}>
+        <div style={{ marginBottom: "1rem" }}>
+          <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageLeads}</h1>
+          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>{demo.pageLeadsLead}</p>
+        </div>
         {/* Toolbar */}
         <div className={styles.toolbar}>
           <div className={styles.toolbarLeft}>
@@ -202,30 +230,33 @@ export function LeadsClient() {
               <span>🔍</span>
               <input
                 type="search"
-                placeholder="Search leads..."
+                placeholder={lp.search}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search leads"
+                aria-label={lp.search}
               />
             </div>
             <select
               className={styles.filterSelect}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by status"
+              aria-label={lp.colStatus}
             >
-              <option value="">All statuses</option>
+              <option value="">{lp.allStatuses}</option>
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>{s.replace("_", " ")}</option>
               ))}
             </select>
           </div>
           <div className={styles.toolbarRight}>
+            <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={exportCsv} type="button">
+              📤 {lp.exportCsv}
+            </button>
             <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setShowImport(true)} type="button">
-              📥 Import CSV
+              📥 {lp.importCsv}
             </button>
             <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => setShowAddForm(true)} type="button">
-              + Add Lead
+              + {lp.addLead}
             </button>
           </div>
         </div>
@@ -233,19 +264,19 @@ export function LeadsClient() {
         {/* Bulk Actions */}
         {selected.size > 0 && (
           <div className={styles.bulkBar}>
-            <span className={styles.bulkBarText}>{selected.size} selected</span>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">Assign to Agent</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">Add Tag</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">Change Status</button>
-            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} type="button">Suppress Selected</button>
-            <button className={`${styles.btn} ${styles.btnSmall}`} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">Clear</button>
+            <span className={styles.bulkBarText}>{t(dict, "leadsPage.selected", { count: String(selected.size) })}</span>
+            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.assignAgent}</button>
+            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.addTag}</button>
+            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} type="button">{lp.changeStatus}</button>
+            <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} type="button">{lp.suppress}</button>
+            <button className={`${styles.btn} ${styles.btnSmall}`} style={{ marginLeft: "auto" }} onClick={() => setSelected(new Set())} type="button">{lp.clear}</button>
           </div>
         )}
 
         {/* Stats Row */}
         <div className={styles.statsRow}>
           {[
-            { label: "Total Leads", value: leads.length },
+            { label: lp.totalLeads, value: leads.length },
             { label: "New", value: leads.filter((l) => l.status === "new").length },
             { label: "Contacted", value: leads.filter((l) => l.status === "contacted").length },
             { label: "Interested", value: leads.filter((l) => l.status === "interested").length },
@@ -264,13 +295,13 @@ export function LeadsClient() {
             <thead>
               <tr>
                 <th><input type="checkbox" className={styles.tableCheckbox} checked={selected.size === filteredLeads.length && filteredLeads.length > 0} onChange={toggleSelectAll} aria-label="Select all" /></th>
-                <th>Name</th>
-                <th>Company</th>
-                <th>Phone</th>
-                <th>Status</th>
-                <th>Priority</th>
-                <th>Attempts</th>
-                <th>Actions</th>
+                <th>{lp.colName}</th>
+                <th>{lp.colCompany}</th>
+                <th>{lp.colPhone}</th>
+                <th>{lp.colStatus}</th>
+                <th>{lp.colPriority}</th>
+                <th>{lp.colAttempts}</th>
+                <th>{lp.colActions}</th>
               </tr>
             </thead>
             <tbody>

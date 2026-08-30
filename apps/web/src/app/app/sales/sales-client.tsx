@@ -3,6 +3,7 @@
 import { useState } from "react";
 import styles from "./sales.module.css";
 import local from "./sales-client.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 type SaleStage = "new" | "contacted" | "qualified" | "interested" | "appointment" | "proposal" | "won" | "lost";
 
@@ -48,6 +49,8 @@ const PRODUCTS = [
 ];
 
 export function SalesClient() {
+  const dict = useDictionary();
+  const demo = dict.demo;
   const [sales] = useState<Sale[]>(DEMO_SALES);
   const [dragSale, setDragSale] = useState<Sale | null>(null);
 
@@ -69,8 +72,8 @@ export function SalesClient() {
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerInfo}>
-          <h1>Sales Pipeline</h1>
-          <p>CRM pipeline with commission tracking</p>
+          <h1>{demo.pageSales}</h1>
+          <p>{demo.pageSalesLead}</p>
         </div>
         <div className={styles.headerActions}>
           <button className={styles.btn} type="button">+ New Sale</button>

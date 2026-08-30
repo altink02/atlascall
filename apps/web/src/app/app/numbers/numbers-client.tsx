@@ -1,181 +1,385 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import styles from "./numbers.module.css";
+import type { Dictionary } from "@/i18n/types";
 
-const DEMO_NUMBERS = [
-  { id: "n1", e164: "+33184990042", country: "FR", region: "Paris", kind: "geographic", status: "assigned", monthlyPrice: 149, campaign: "FR B2B Sales" },
-  { id: "n2", e164: "+33123456789", country: "FR", region: "Lyon", kind: "geographic", status: "available", monthlyPrice: 149, campaign: null },
-  { id: "n3", e164: "+33612345678", country: "FR", region: "National", kind: "mobile", status: "available", monthlyPrice: 249, campaign: null },
-  { id: "n4", e164: "+33800123456", country: "FR", region: "National", kind: "tollfree", status: "provisioning", monthlyPrice: 499, campaign: null },
-];
+const API = "/api/proxy";
 
-const KIND_LABELS: Record<string, string> = {
-  geographic: "Geographic",
-  mobile: "Mobile",
-  national: "National",
-  tollfree: "Toll-Free",
+type DidNumber = {
+  id: string;
+  e164: string;
+  country: string;
+  kind: string;
+  regionLabel?: string;
+  status: string;
+  organizationId?: string;
+  monthlyPriceCents: number;
+  provider: string;
+  demoPaid?: boolean;
+  label?: string;
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  available: "#22c55e",
-  assigned: "#3b82f6",
-  provisioning: "#f59e0b",
-  reserved: "#8b5cf6",
-  released: "#6b7280",
+type ProviderReadiness = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  status: string;
+  adapterImplemented: boolean;
+  active: boolean;
+  detail: string;
 };
 
-export function NumbersClient() {
-  const [numbers] = useState(DEMO_NUMBERS);
-  const [tab, setTab] = useState<"catalog" | "my_numbers">("my_numbers");
+type Props = { dict: Dictionary };
 
-  const myNumbers = numbers.filter((n) => n.status === "assigned");
-  const availableNumbers = numbers.filter((n) => n.status === "available");
+export function NumbersClient({ dict }: Props) {
+  const np = dict.numbersPage;
+  const [catalog, setCatalog] = useState<DidNumber[]>([]);
+  const [assigned, setAssigned] = useState<DidNumber[]>([]);
+  const [providers, setProviders] = useState<ProviderReadiness[]>([]);
+  const [tab, setTab] = useState<"mine" | "catalog">("mine");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [messageOk, setMessageOk] = useState(true);
+  const [error, setError] = useState("");
+  const [showPorting, setShowPorting] = useState(false);
+  const [portNumber, setPortNumber] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [catRes, asnRes, provRes] = await Promise.all([
+        fetch(`${API}/numbers/catalog?country=FR`, { cache: "no-store" }),
+        fetch(`${API}/numbers/assigned`, { cache: "no-store" }),
+        fetch(`${API}/numbers/providers`, { cache: "no-store" }),
+      ]);
+      if (!catRes.ok || !asnRes.ok || !provRes.ok) throw new Error("API error");
+      const catJson = (await catRes.json()) as { numbers: DidNumber[]; readiness?: ProviderReadiness[] };
+      const asnJson = (await asnRes.json()) as { numbers: DidNumber[] };
+      const provJson = (await provRes.json()) as { items: ProviderReadiness[] };
+      setCatalog(catJson.numbers);
+      setAssigned(asnJson.numbers);
+      setProviders(provJson.items.length ? provJson.items : catJson.readiness ?? []);
+    } catch {
+      setError(np.apiDown);
+    } finally {
+      setLoading(false);
+    }
+  }, [np.apiDown]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const available = useMemo(
+    () => catalog.filter((n) => n.status === "available"),
+    [catalog],
+  );
+
+  const filtered = useMemo(() => {
+    const list = tab === "mine" ? assigned : available;
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (n) =>
+        n.e164.includes(q) ||
+        (n.regionLabel?.toLowerCase().includes(q) ?? false) ||
+        n.kind.includes(q),
+    );
+  }, [tab, assigned, available, query]);
+
+  const monthlyTotal = useMemo(
+    () => assigned.reduce((s, n) => s + n.monthlyPriceCents, 0) / 100,
+    [assigned],
+  );
+
+  async function purchase(id: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch(`${API}/numbers/purchase`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerNumberId: id }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(j.message ?? "Purchase failed");
+      }
+      setMessageOk(true);
+      setMessage(np.purchased);
+      await load();
+      setTab("mine");
+    } catch (e) {
+      setMessageOk(false);
+      setMessage(e instanceof Error ? e.message : np.purchaseFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release(id: string) {
+    if (!confirm(np.releaseConfirm)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch(`${API}/numbers/${id}/release`, { method: "POST" });
+      if (!res.ok) throw new Error("Release failed");
+      setMessageOk(true);
+      setMessage(np.released);
+      await load();
+    } catch {
+      setMessageOk(false);
+      setMessage(np.releaseFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function testNumber(e164: string) {
+    setMessageOk(true);
+    setMessage(np.testOk.replace("{number}", e164));
+  }
 
   return (
-    <div>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
+    <div className={styles.page}>
+      <header className={styles.hero}>
         <div>
-          <h1 style={{ margin: "0 0 0.25rem" }}>Phone Numbers</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-            Manage DID numbers for your outbound campaigns
-          </p>
+          <p className={styles.eyebrow}>{np.eyebrow}</p>
+          <h1>{np.title}</h1>
+          <p className={styles.lead}>{np.lead}</p>
         </div>
-        <button style={{ padding: "0.45rem 1rem", borderRadius: "0.45rem", border: "none", background: "var(--accent)", color: "#fff", cursor: "pointer", font: "inherit", fontWeight: 600, fontSize: "0.88rem" }} type="button">
-          + Order New Number
-        </button>
-      </div>
-
-      {/* Summary */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.75rem", marginBottom: "1.5rem" }}>
-        {[
-          { label: "Total Numbers", value: numbers.length },
-          { label: "Available", value: availableNumbers.length },
-          { label: "Assigned", value: myNumbers.length },
-          { label: "Monthly Cost", value: `${(numbers.reduce((s, n) => s + n.monthlyPrice, 0) / 100).toFixed(2)} €` },
-        ].map(({ label, value }) => (
-          <div key={label} style={{ padding: "0.85rem", borderRadius: "0.6rem", border: "1px solid var(--line)", background: "var(--panel)", textAlign: "center" }}>
-            <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{value}</div>
-            <div style={{ fontSize: "0.72rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginTop: "0.2rem" }}>{label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem" }}>
-        {([
-          { key: "my_numbers" as const, label: `My Numbers (${myNumbers.length})` },
-          { key: "catalog" as const, label: `Available (${availableNumbers.length})` },
-        ]).map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            style={{
-              padding: "0.5rem 1rem",
-              borderRadius: "0.5rem",
-              border: `1px solid ${tab === key ? "var(--accent)" : "var(--line)"}`,
-              background: tab === key ? "var(--accent)" : "transparent",
-              color: tab === key ? "#fff" : "var(--fg)",
-              font: "inherit",
-              fontSize: "0.88rem",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-            type="button"
-          >
-            {label}
+        <div className={styles.heroActions}>
+          <button type="button" className={styles.btnSecondary} onClick={() => setShowPorting(true)}>
+            {np.porting}
           </button>
-        ))}
+          <button type="button" className={styles.btnSecondary} onClick={() => void load()} disabled={loading}>
+            {loading ? np.loading : np.refresh}
+          </button>
+          <button type="button" className={styles.btnPrimary} onClick={() => setTab("catalog")} disabled={busy}>
+            {np.orderNew}
+          </button>
+        </div>
+      </header>
+
+      <div className={styles.statsRow}>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>{np.statTotal}</span>
+          <strong className={styles.statValue}>{catalog.length}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>{np.statAvailable}</span>
+          <strong className={styles.statValue}>{available.length}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>{np.statAssigned}</span>
+          <strong className={styles.statValue}>{assigned.length}</strong>
+        </article>
+        <article className={styles.statCard}>
+          <span className={styles.statLabel}>{np.statMonthly}</span>
+          <strong className={styles.statValue}>{monthlyTotal.toFixed(2)} €</strong>
+        </article>
       </div>
 
-      {/* Numbers table */}
-      <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", overflow: "hidden", overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
-          <thead>
-            <tr>
-              {["Number", "Country", "Type", "Region", "Monthly Price", "Status", "Campaign", "Actions"].map((h) => (
-                <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(tab === "my_numbers" ? myNumbers : availableNumbers).map((num, i, arr) => (
-              <tr key={num.id} style={{ borderBottom: i < arr.length - 1 ? "1px solid var(--line)" : "none" }}>
-                <td style={{ padding: "0.7rem 0.85rem" }}>
-                  <code style={{ fontFamily: "monospace", fontSize: "0.9rem", fontWeight: 700 }}>{num.e164}</code>
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>FR {num.country}</span>
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem" }}>
-                  <span style={{ fontSize: "0.8rem", padding: "0.15rem 0.45rem", borderRadius: "0.3rem", border: "1px solid var(--line)", background: "var(--panel)", fontWeight: 500 }}>
-                    {KIND_LABELS[num.kind]}
-                  </span>
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: "var(--muted)" }}>{num.region}</td>
-                <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", fontWeight: 600 }}>
-                  {(num.monthlyPrice / 100).toFixed(2)} €
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem" }}>
-                  <span style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    padding: "0.2rem 0.5rem",
-                    borderRadius: 999,
-                    border: `1px solid ${STATUS_COLORS[num.status]}`,
-                    color: STATUS_COLORS[num.status],
-                    background: `${STATUS_COLORS[num.status]}18`,
-                    textTransform: "capitalize",
-                    display: "inline-block",
-                  }}>
-                    {num.status}
-                  </span>
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: num.campaign ? "var(--fg)" : "var(--muted)" }}>
-                  {num.campaign || "—"}
-                </td>
-                <td style={{ padding: "0.7rem 0.85rem" }}>
-                  <div style={{ display: "flex", gap: "0.3rem" }}>
-                    {num.status === "available" && (
-                      <button style={{ padding: "0.25rem 0.5rem", borderRadius: "0.35rem", border: "none", background: "var(--accent)", color: "#fff", cursor: "pointer", fontSize: "0.75rem", fontWeight: 600 }} type="button">
-                        Assign
-                      </button>
-                    )}
-                    {num.status === "assigned" && (
-                      <>
-                        <button style={{ padding: "0.25rem 0.5rem", borderRadius: "0.35rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: "0.75rem" }} type="button">
-                          Test
-                        </button>
-                        <button style={{ padding: "0.25rem 0.5rem", borderRadius: "0.35rem", border: "1px solid var(--error)", background: "transparent", cursor: "pointer", fontSize: "0.75rem", color: "var(--error)" }} type="button">
-                          Release
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {error ? <p className={styles.warn}>{error}</p> : null}
+      {message ? <p className={messageOk ? styles.toastOk : styles.toastErr}>{message}</p> : null}
 
-      {/* SIP Provider Info */}
-      <h2 style={{ margin: "1.5rem 0 0.75rem", fontSize: "1rem" }}>SIP Trunk Configuration</h2>
-      <div style={{ border: "1px solid var(--line)", borderRadius: "0.75rem", padding: "1rem", background: "var(--panel)" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-          {[
-            { label: "SIP Server", value: "sip.atlascall.io" },
-            { label: "Port", value: "5060" },
-            { label: "Transport", value: "UDP (primary), TLS (secondary)" },
-            { label: "Codecs", value: "G.711 μ-law, G.729, Opus" },
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <span style={{ fontSize: "0.75rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", display: "block" }}>{label}</span>
-              <p style={{ margin: "0.15rem 0 0", fontFamily: "monospace", fontSize: "0.9rem", fontWeight: 600 }}>{value}</p>
+      <section className={styles.providerPanel}>
+        <div className={styles.providerHead}>
+          <h2>{np.providersTitle}</h2>
+          <Link href="/app/admin/integrations" className={styles.providerLink}>
+            {np.configureProviders} ↗
+          </Link>
+        </div>
+        <div className={styles.providerGrid}>
+          {providers.map((p) => (
+            <div key={p.id} className={styles.providerCard}>
+              <div className={styles.providerName}>{p.name}</div>
+              <div className={styles.providerDetail}>{p.detail}</div>
+              <span
+                className={
+                  p.active ? styles.chipActive : p.enabled ? styles.chipPending : styles.chipIdle
+                }
+              >
+                {p.active ? np.statusActive : p.enabled ? np.statusPending : np.statusIdle}
+              </span>
             </div>
           ))}
         </div>
+      </section>
+
+      <div className={styles.toolbar}>
+        <div className={styles.tabs}>
+          <button
+            type="button"
+            className={tab === "mine" ? styles.tabActive : styles.tab}
+            onClick={() => setTab("mine")}
+          >
+            {np.tabMine} ({assigned.length})
+          </button>
+          <button
+            type="button"
+            className={tab === "catalog" ? styles.tabActive : styles.tab}
+            onClick={() => setTab("catalog")}
+          >
+            {np.tabCatalog} ({available.length})
+          </button>
+        </div>
+        <input
+          type="search"
+          className={styles.search}
+          placeholder={np.searchPlaceholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={np.searchPlaceholder}
+        />
       </div>
+
+      <div className={styles.tableWrap}>
+        {loading ? (
+          <p className={styles.empty}>{np.loading}</p>
+        ) : filtered.length === 0 ? (
+          <p className={styles.empty}>{tab === "mine" ? np.emptyMine : np.emptyCatalog}</p>
+        ) : (
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>{np.colNumber}</th>
+                <th>{np.colRegion}</th>
+                <th>{np.colType}</th>
+                <th>{np.colMonthly}</th>
+                <th>{np.colStatus}</th>
+                <th>{np.colActions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((num) => (
+                <tr key={num.id}>
+                  <td>
+                    <span className={styles.mono}>{num.e164}</span>
+                    {num.demoPaid ? (
+                      <span className={`${styles.badge} ${styles.badgeDemo}`} style={{ marginLeft: "0.4rem" }}>
+                        demo
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>{num.regionLabel ?? "—"}</td>
+                  <td>{num.kind}</td>
+                  <td>{(num.monthlyPriceCents / 100).toFixed(2)} €</td>
+                  <td>
+                    <span
+                      className={`${styles.badge} ${
+                        num.status === "available"
+                          ? styles.badgeAvailable
+                          : styles.badgeAssigned
+                      }`}
+                    >
+                      {num.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div className={styles.rowActions}>
+                      {num.status === "available" && (
+                        <button
+                          type="button"
+                          className={styles.rowBtnPrimary}
+                          disabled={busy}
+                          onClick={() => void purchase(num.id)}
+                        >
+                          {np.assign}
+                        </button>
+                      )}
+                      {num.status === "assigned" && (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.rowBtn}
+                            disabled={busy}
+                            onClick={() => testNumber(num.e164)}
+                          >
+                            {np.test}
+                          </button>
+                          {!num.demoPaid && (
+                            <button
+                              type="button"
+                              className={styles.rowBtnDanger}
+                              disabled={busy}
+                              onClick={() => void release(num.id)}
+                            >
+                              {np.release}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <section className={styles.sipPanel}>
+        <h2>{np.sipTitle}</h2>
+        <div className={styles.sipGrid}>
+          <div>
+            <span className={styles.sipLabel}>{np.sipServer}</span>
+            <p className={styles.sipValue}>sip.atlascall.io</p>
+          </div>
+          <div>
+            <span className={styles.sipLabel}>{np.sipPort}</span>
+            <p className={styles.sipValue}>5060 / TLS 5061</p>
+          </div>
+          <div>
+            <span className={styles.sipLabel}>{np.sipTransport}</span>
+            <p className={styles.sipValue}>UDP, TCP, TLS</p>
+          </div>
+          <div>
+            <span className={styles.sipLabel}>{np.sipCodecs}</span>
+            <p className={styles.sipValue}>G.711, G.729, Opus</p>
+          </div>
+        </div>
+      </section>
+
+      {showPorting ? (
+        <div className={styles.portOverlay} role="dialog" aria-modal="true">
+          <div className={styles.portModal}>
+            <h2>{np.portingTitle}</h2>
+            <p className={styles.lead}>{np.portingLead}</p>
+            <label className={styles.portLabel}>
+              {np.portingNumber}
+              <input
+                className={styles.search}
+                value={portNumber}
+                onChange={(e) => setPortNumber(e.target.value)}
+                placeholder="+33…"
+              />
+            </label>
+            <div className={styles.portActions}>
+              <button type="button" className={styles.btnSecondary} onClick={() => setShowPorting(false)}>
+                {np.portingCancel}
+              </button>
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                onClick={() => {
+                  setShowPorting(false);
+                  setMessageOk(true);
+                  setMessage(np.portingSubmitted.replace("{number}", portNumber || "—"));
+                  setPortNumber("");
+                }}
+              >
+                {np.portingSubmit}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

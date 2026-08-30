@@ -2,17 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { ROLE_LABELS, type RoleCode } from "@atlascall/rbac";
+import type { RoleCode } from "@atlascall/rbac";
+import type { Dictionary } from "@/i18n/types";
 import styles from "./role-switcher.module.css";
 
-const ROLES = Object.keys(ROLE_LABELS) as RoleCode[];
+const ROLES: RoleCode[] = [
+  "PLATFORM_SUPER_ADMIN",
+  "TENANT_ADMIN",
+  "SUPERVISOR",
+  "AGENT",
+];
 
 type Props = {
   role: RoleCode;
   label: string;
+  roleLabels: Dictionary["roles"];
 };
 
-export function RoleSwitcher({ role, label }: Props) {
+export function RoleSwitcher({ role, label, roleLabels }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -37,7 +44,7 @@ export function RoleSwitcher({ role, label }: Props) {
       >
         {ROLES.map((code) => (
           <option key={code} value={code}>
-            {ROLE_LABELS[code]}
+            {roleLabels[code]}
           </option>
         ))}
       </select>

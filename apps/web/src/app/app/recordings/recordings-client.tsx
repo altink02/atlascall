@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { DEMO_RECORDINGS, type DemoRecording } from "@/demo/seed";
 import styles from "./recordings.module.css";
 
@@ -322,7 +323,7 @@ export function RecordingsClient({ locale }: Props) {
         <p className={styles.retentionInfo}>
           Retention policy:{" "}
           <strong>30 days</strong> (auto-purge). Configure in{" "}
-          <a href="/app/settings">Settings</a>.
+          <Link href="/app/settings">Settings</Link>.
         </p>
       </div>
 

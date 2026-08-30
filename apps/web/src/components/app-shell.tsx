@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { RoleSwitcher } from "@/components/role-switcher";
+import { DictionaryProvider } from "@/i18n/client-dict";
 import type { Dictionary } from "@/i18n/types";
 import type { Locale } from "@/i18n/config";
 import {
-  ROLE_LABELS,
   navForRole,
   type NavItemId,
   type RoleCode,
 } from "@atlascall/rbac";
-import styles from "../app/app/app.module.css";
+import styles from "./app-shell.module.css";
 
 type Props = {
   dict: Dictionary;
@@ -77,7 +77,7 @@ export function AppShell({ dict, locale, role, active, children }: Props) {
         <Link href="/" className={styles.brand}>
           {dict.brand}
         </Link>
-        <div className={styles.roleBadge}>{ROLE_LABELS[role]}</div>
+        <div className={styles.roleBadge}>{dict.roles[role]}</div>
         <p className={styles.banner}>{dict.common.demoBanner}</p>
         <nav aria-label={dict.nav.application}>
           {items.map((item) => (
@@ -91,7 +91,7 @@ export function AppShell({ dict, locale, role, active, children }: Props) {
           ))}
         </nav>
         <div className={styles.asideFooter}>
-          <RoleSwitcher role={role} label={dict.common.viewAs} />
+          <RoleSwitcher role={role} label={dict.common.viewAs} roleLabels={dict.roles} />
           <LanguageSwitcher locale={locale} label={dict.language} />
           <p className={styles.asideNote}>{dict.app.demoNote}</p>
         </div>
@@ -99,10 +99,12 @@ export function AppShell({ dict, locale, role, active, children }: Props) {
       <main className={styles.main}>
         <header className={styles.pageHead}>
           <p className={styles.crumb}>
-            {dict.brand} · {ROLE_LABELS[role]}
+            {dict.brand} · {dict.roles[role]}
           </p>
         </header>
-        {children}
+        <div className={styles.content}>
+          <DictionaryProvider dict={dict}>{children}</DictionaryProvider>
+        </div>
       </main>
     </div>
   );

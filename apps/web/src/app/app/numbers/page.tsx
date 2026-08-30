@@ -6,7 +6,7 @@ export default async function NumbersPage() {
   const { locale, dict, role } = await getAppContext();
   return (
     <AppShell dict={dict} locale={locale} role={role} active="/app/numbers">
-      <NumbersClient />
+      <NumbersClient dict={dict} />
     </AppShell>
   );
 }

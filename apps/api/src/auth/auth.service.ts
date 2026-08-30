@@ -21,7 +21,13 @@ export class AuthService {
   private async initRedis() {
     try {
       const Redis = (await import('ioredis')).default;
-      this.redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+      const client = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+        retryStrategy: () => null,
+      });
+      await client.connect();
+      this.redis = client;
     } catch {
       console.warn('Redis not available, using in-memory session store');
       this.redis = null;

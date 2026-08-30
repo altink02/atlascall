@@ -28,9 +28,10 @@ function formatDuration(seconds: number): string {
   return `${m}:${s}`;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: Locale): string {
   const d = new Date(iso);
-  return d.toLocaleDateString("fr-FR", {
+  const tag = locale === "sq" ? "sq-AL" : locale === "fr" ? "fr-FR" : "en-GB";
+  return d.toLocaleDateString(tag, {
     day: "2-digit", month: "2-digit", year: "2-digit",
     hour: "2-digit", minute: "2-digit",
   });
@@ -74,59 +75,77 @@ function ScriptSectionRow({ section, lead }: { section: ScriptSection; lead: Cur
 
 function CallControls({
   callState,
+  callSeconds,
   onDial,
   onHangup,
   muted,
   onMute,
   onHold,
+  dict,
 }: {
   callState: CallState;
+  callSeconds: number;
   onDial: () => void;
   onHangup: () => void;
   muted: boolean;
   onMute: () => void;
   onHold: () => void;
+  dict: Dictionary;
 }) {
+  const ui = dict.agentUi;
+  const statusText =
+    callState === "idle" ? ui.ready :
+    callState === "dialing" ? ui.dialing :
+    callState === "ringing" ? ui.ringing :
+    callState === "connected" ? ui.connected :
+    callState === "on_hold" ? ui.onHold : ui.ending;
+
+  const primaryLabel =
+    callState === "idle" ? ui.startCall :
+    callState === "dialing" || callState === "ringing" ? ui.cancel :
+    ui.endCall;
   const isOnCall = callState === "connected" || callState === "ringing" || callState === "dialing";
 
   return (
     <div className={styles.callControls}>
-      <div className={styles.callStatusBar}>
-        <span className={`${styles.callStatus} ${styles[callState]}`}>
-          {callState === "idle" ? "Ready" :
-           callState === "dialing" ? "Dialing..." :
-           callState === "ringing" ? "Ringing" :
-           callState === "connected" ? "Connected" :
-           callState === "on_hold" ? "On Hold" : "Ending"}
-        </span>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Call Controls</h2>
+        {(callState === "connected" || callState === "on_hold") && (
+          <span className={styles.callTimer}>{formatDuration(callSeconds)}</span>
+        )}
       </div>
-      <div className={styles.callButtons}>
-        <button
-          className={`${styles.callButtonPrimary} ${callState === "idle" ? styles.dial : styles.hangup}`}
-          onClick={isOnCall ? onHangup : onDial}
-          type="button"
-        >
-          {callState === "idle" ? "📞 DIAL" :
-           callState === "dialing" || callState === "ringing" ? "↩ CANCEL" :
-           "📴 HANG UP"}
-        </button>
-        <div className={styles.callButtonRow}>
-          {[
-            { label: muted ? "Unmute" : "Mute", icon: muted ? "🔇" : "🔈", active: muted, action: onMute },
-            { label: callState === "on_hold" ? "Resume" : "Hold", icon: "⏸", active: callState === "on_hold", action: onHold },
-            { label: "Transfer", icon: "↗", active: false, action: () => alert("Transfer: Enter number or select agent") },
-            { label: "DTMF", icon: "#", active: false, action: () => alert("DTMF pad") },
-          ].map(({ label, icon, active, action }) => (
-            <button
-              key={label}
-              className={`${styles.callButtonSecondary}${active ? " " + styles.active : ""}`}
-              onClick={action}
-              type="button"
-            >
-              <span>{icon}</span>
-              <span>{label}</span>
-            </button>
-          ))}
+      <div className={styles.cardBody}>
+        <div className={styles.callStatusBar}>
+          <span className={`${styles.callStatus} ${styles[callState]}`}>
+            {statusText}
+          </span>
+        </div>
+        <div className={styles.callButtons}>
+          <button
+            className={`${styles.callButtonPrimary} ${callState === "idle" ? styles.dial : styles.hangup}`}
+            onClick={isOnCall ? onHangup : onDial}
+            type="button"
+          >
+            {primaryLabel}
+          </button>
+          <div className={styles.callButtonRow}>
+            {[
+              { label: muted ? ui.unmute : ui.mute, icon: "◉", active: muted, action: onMute },
+              { label: callState === "on_hold" ? ui.resume : ui.hold, icon: "⏸", active: callState === "on_hold", action: onHold },
+              { label: ui.transfer, icon: "↗", active: false, action: () => alert("Transfer: Enter number or select agent") },
+              { label: ui.dtmf, icon: "#", active: false, action: () => alert("DTMF pad") },
+            ].map(({ label, icon, active, action }) => (
+              <button
+                key={label}
+                className={`${styles.callButtonSecondary}${active ? " " + styles.active : ""}`}
+                onClick={action}
+                type="button"
+              >
+                <span className={styles.callButtonIcon}>{icon}</span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -173,10 +192,10 @@ function NotesPanel({ leadId }: { leadId: string }) {
   return (
     <div className={styles.notesPanel}>
       <div className={styles.notesHeader}>
-        <span className={styles.notesTitle}>📝 Call Notes</span>
+        <span className={styles.notesTitle}>Call Notes</span>
         {savedAt && (
           <span className={styles.notesSaved}>
-            <span>✓</span> Saved {savedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+            Saved {savedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
           </span>
         )}
       </div>
@@ -205,9 +224,9 @@ function NotesPanel({ leadId }: { leadId: string }) {
       </div>
       <div className={styles.notesFooter}>
         <span className={styles.notesFooterText}>
-          🔒 Notes are saved automatically and persist across sessions
+          Auto-saved locally for this lead
         </span>
-        {total > 0 && <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{total} chars</span>}
+        {total > 0 && <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>{total} chars</span>}
       </div>
     </div>
   );
@@ -227,8 +246,9 @@ function DispositionPanel({
 
   return (
     <div className={styles.dispositionPanel}>
-      <h3 className={styles.dispositionTitle}>📋 Save Disposition</h3>
-      <div className={styles.dispositionForm}>
+      <div className={styles.cardBody}>
+        <h3 className={styles.dispositionTitle}>Save Disposition</h3>
+        <div className={styles.dispositionForm}>
         <div className={styles.fieldGroup}>
           <label className={styles.fieldLabel}>Result *</label>
           <select
@@ -272,16 +292,16 @@ function DispositionPanel({
           disabled={!disposition}
           type="button"
         >
-          ✓ Save Disposition
+          Save Disposition
         </button>
         <button
-          className={styles.saveButton}
-          style={{ background: "var(--muted)" }}
+          className={styles.saveButtonSecondary}
           onClick={onCancel}
           type="button"
         >
           Cancel
         </button>
+        </div>
       </div>
     </div>
   );
@@ -294,6 +314,7 @@ type Props = {
 };
 
 export function AgentClient({ locale, dict, role }: Props) {
+  const ui = dict.agentUi;
   const lead = CURRENT_LEAD;
   const script = CAMPAIGN_SCRIPT;
 
@@ -359,8 +380,7 @@ export function AgentClient({ locale, dict, role }: Props) {
 
   return (
     <AppShell dict={dict} locale={locale} role={role} active="/app/agent">
-      <div className={styles.desktop}>
-        {/* Header */}
+      <div className={styles.workspace}>
         <header className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.avatar}>MA</div>
@@ -372,10 +392,10 @@ export function AgentClient({ locale, dict, role }: Props) {
           <div className={styles.headerRight}>
             <div className={styles.statsRow}>
               {[
-                { value: AGENT_STATS.callsToday, label: "Calls" },
-                { value: `${AGENT_STATS.talkTimeMinutes}m`, label: "Talk" },
-                { value: AGENT_STATS.conversions, label: "Won" },
-                { value: AGENT_STATS.callbacksDue, label: "Callbacks" },
+                { value: AGENT_STATS.callsToday, label: ui.calls },
+                { value: `${AGENT_STATS.talkTimeMinutes}m`, label: ui.talk },
+                { value: AGENT_STATS.conversions, label: ui.won },
+                { value: AGENT_STATS.callbacksDue, label: ui.callbacks },
               ].map(({ value, label }) => (
                 <div key={label} className={styles.statChip}>
                   <span className={styles.statValue}>{value}</span>
@@ -390,9 +410,9 @@ export function AgentClient({ locale, dict, role }: Props) {
             >
               <span className={styles.phoneStatusDot} />
               <span>
-                {phoneStatus === "connected" ? "Phone Connected" :
-                 phoneStatus === "connecting" ? "Connecting..." :
-                 phoneStatus === "disconnected" ? "Disconnected" : "Phone Error"}
+                {phoneStatus === "connected" ? ui.phoneConnected :
+                 phoneStatus === "connecting" ? ui.connecting :
+                 phoneStatus === "disconnected" ? ui.disconnected : ui.phoneError}
               </span>
             </div>
             <button className={styles.notifBell} type="button" aria-label="Notifications">
@@ -404,23 +424,24 @@ export function AgentClient({ locale, dict, role }: Props) {
           </div>
         </header>
 
-        {/* Main layout */}
-        <div className={styles.main}>
-          {/* Left Column */}
+        <div className={styles.grid}>
           <div className={styles.leftCol}>
             <CallControls
               callState={callState}
+              callSeconds={callSeconds}
               onDial={handleDial}
               onHangup={handleHangup}
               muted={muted}
               onMute={() => setMuted(!muted)}
               onHold={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")}
+              dict={dict}
             />
 
-            {/* Current Lead */}
-            <div className={styles.section}>
-              <h2 className={styles.sectionTitle}>Current Lead</h2>
-              <div className={styles.leadCard}>
+            <div className={styles.leadCard}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>Current Lead</h2>
+              </div>
+              <div className={styles.cardBody}>
                 <div className={styles.leadHeader}>
                   <div>
                     <h3 className={styles.leadName}>{lead.firstName} {lead.lastName}</h3>
@@ -430,13 +451,13 @@ export function AgentClient({ locale, dict, role }: Props) {
                   </div>
                   <div className={styles.badgeRow}>
                     <span className={`${styles.badge} ${styles[`priority_${lead.priority}`]}`}>
-                      ⚡ {lead.priority}
+                      {lead.priority}
                     </span>
                     <span className={`${styles.badge} ${styles[`status_${lead.status}`]}`}>
                       {lead.status}
                     </span>
                     <span className={`${styles.badge} ${styles[`consent_${lead.consentStatus}`]}`}>
-                      ✓ {lead.consentStatus}
+                      {lead.consentStatus}
                     </span>
                   </div>
                 </div>
@@ -444,7 +465,7 @@ export function AgentClient({ locale, dict, role }: Props) {
                   <div className={styles.leadField}>
                     <span className={styles.leadFieldLabel}>Phone</span>
                     <span className={`${styles.leadFieldValue} ${styles.phoneClickable}`} onClick={handleCopyPhone}>
-                      {lead.phone} {copied && "✓ copied"}
+                      {lead.phone}{copied ? " · copied" : ""}
                     </span>
                   </div>
                   <div className={styles.leadField}>
@@ -454,7 +475,7 @@ export function AgentClient({ locale, dict, role }: Props) {
                   <div className={styles.leadField}>
                     <span className={styles.leadFieldLabel}>Last Contact</span>
                     <span className={styles.leadFieldValue}>
-                      {lead.lastContactAt ? formatDate(lead.lastContactAt) : "Never"}
+                      {lead.lastContactAt ? formatDate(lead.lastContactAt, locale) : ui.never}
                     </span>
                   </div>
                   <div className={styles.leadField}>
@@ -481,63 +502,70 @@ export function AgentClient({ locale, dict, role }: Props) {
               </div>
             </div>
 
-            {/* Call History */}
-            <div className={styles.section}>
-              <h2 className={styles.sectionTitle}>Call History</h2>
-              <div className={styles.callHistoryList}>
-                {CALL_HISTORY.map((call) => (
-                  <div key={call.id} className={styles.callRecord}>
-                    <div className={styles.callRecordIcon}>📞</div>
-                    <div className={styles.callRecordMeta}>
-                      <div className={styles.callRecordTop}>
-                        <span className={styles.callDate}>{formatDate(call.date)}</span>
-                        <span className={styles.callDuration}>{formatDuration(call.durationSec)}</span>
-                        <span className={styles.callDisposition}>{call.disposition}</span>
-                        {call.recordingAvailable && <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>🔊</span>}
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>Call History</h2>
+              </div>
+              <div className={styles.cardBody}>
+                <div className={styles.callHistoryList}>
+                  {CALL_HISTORY.map((call) => (
+                    <div key={call.id} className={styles.callRecord}>
+                      <div className={styles.callRecordIcon}>☎</div>
+                      <div className={styles.callRecordMeta}>
+                        <div className={styles.callRecordTop}>
+                          <span className={styles.callDate}>{formatDate(call.date, locale)}</span>
+                          <span className={styles.callDuration}>{formatDuration(call.durationSec)}</span>
+                          <span className={styles.callDisposition}>{call.disposition}</span>
+                        </div>
+                        <p className={styles.callNotes}>{call.notes}</p>
                       </div>
-                      <p className={styles.callNotes}>{call.notes}</p>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Script Panel */}
-            <div className={styles.section}>
-              <h2 className={styles.sectionTitle}>Call Script</h2>
-              <div className={styles.scriptPanel}>
-                <button className={styles.scriptHeader} onClick={() => setScriptOpen(!scriptOpen)} type="button">
-                  <div>
-                    <span className={styles.scriptTitle}>{script.name}</span>
-                    <span className={styles.scriptVersion}> v{script.version}</span>
-                  </div>
-                  <span className={`${styles.scriptToggle} ${scriptOpen ? styles.open : ""}`}>▼</span>
-                </button>
-                {scriptOpen && (
-                  <div className={styles.scriptSections}>
-                    {script.sections.map((section: ScriptSection) => (
-                      <ScriptSectionRow key={section.id} section={section} lead={lead} />
-                    ))}
-                  </div>
-                )}
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>Call Script</h2>
+              </div>
+              <div className={styles.cardBody} style={{ padding: 0 }}>
+                <div className={styles.scriptPanel}>
+                  <button className={styles.scriptHeader} onClick={() => setScriptOpen(!scriptOpen)} type="button">
+                    <div>
+                      <span className={styles.scriptTitle}>{script.name}</span>
+                      <span className={styles.scriptVersion}>v{script.version}</span>
+                    </div>
+                    <span className={`${styles.scriptToggle} ${scriptOpen ? styles.open : ""}`}>▼</span>
+                  </button>
+                  {scriptOpen && (
+                    <div className={styles.scriptSections}>
+                      {script.sections.map((section: ScriptSection) => (
+                        <ScriptSectionRow key={section.id} section={section} lead={lead} />
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Next Lead */}
-            <div className={styles.section}>
-              <h2 className={styles.sectionTitle}>Next Lead</h2>
-              <div className={styles.nextLead}>
-                <div className={styles.nextLeadIcon}>📋</div>
-                <div className={styles.nextLeadInfo}>
-                  <span className={styles.nextLeadName}>{NEXT_LEAD.firstName} {NEXT_LEAD.lastName}</span>
-                  <span className={styles.nextLeadCompany}>{NEXT_LEAD.company}</span>
-                  <span className={styles.nextLeadPhone}>{NEXT_LEAD.phone}</span>
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>Next in Queue</h2>
+              </div>
+              <div className={styles.cardBody}>
+                <div className={styles.nextLead}>
+                  <div className={styles.nextLeadIcon}>→</div>
+                  <div className={styles.nextLeadInfo}>
+                    <span className={styles.nextLeadName}>{NEXT_LEAD.firstName} {NEXT_LEAD.lastName}</span>
+                    <span className={styles.nextLeadCompany}>{NEXT_LEAD.company}</span>
+                    <span className={styles.nextLeadPhone}>{NEXT_LEAD.phone}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column */}
           <div className={styles.rightCol}>
             <NotesPanel leadId={lead.id} />
             {showDisposition && (
@@ -546,38 +574,41 @@ export function AgentClient({ locale, dict, role }: Props) {
                 onCancel={() => { setShowDisposition(false); setCallSeconds(0); }}
               />
             )}
-            <div className={styles.section}>
-              <h2 className={styles.sectionTitle}>My Stats Today</h2>
-              <div className={styles.leadFields}>
-                {[
-                  { label: "Calls Made", value: AGENT_STATS.callsToday },
-                  { label: "Talk Time", value: `${AGENT_STATS.talkTimeMinutes} min` },
-                  { label: "Conversions", value: AGENT_STATS.conversions },
-                  { label: "Conversion Rate", value: `${AGENT_STATS.callsToday > 0 ? Math.round(AGENT_STATS.conversions / AGENT_STATS.callsToday * 100) : 0}%` },
-                  { label: "Callbacks Due", value: AGENT_STATS.callbacksDue },
-                  { label: "Leads Assigned", value: AGENT_STATS.leadsAssigned },
-                ].map(({ label, value }) => (
-                  <div key={label} className={styles.leadField}>
-                    <span className={styles.leadFieldLabel}>{label}</span>
-                    <span className={styles.leadFieldValue}>{value}</span>
-                  </div>
-                ))}
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>My Stats Today</h2>
+              </div>
+              <div className={styles.cardBody}>
+                <div className={styles.statsGrid}>
+                  {[
+                    { label: "Calls Made", value: AGENT_STATS.callsToday },
+                    { label: "Talk Time", value: `${AGENT_STATS.talkTimeMinutes} min` },
+                    { label: "Conversions", value: AGENT_STATS.conversions },
+                    { label: "Conv. Rate", value: `${AGENT_STATS.callsToday > 0 ? Math.round(AGENT_STATS.conversions / AGENT_STATS.callsToday * 100) : 0}%` },
+                    { label: "Callbacks Due", value: AGENT_STATS.callbacksDue },
+                    { label: "Leads Assigned", value: AGENT_STATS.leadsAssigned },
+                  ].map(({ label, value }) => (
+                    <div key={label} className={styles.statsGridItem}>
+                      <span className={styles.statsGridLabel}>{label}</span>
+                      <span className={styles.statsGridValue}>{value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Bar */}
         <footer className={styles.bottomBar}>
           <div className={styles.bottomStats}>
-            <span className={styles.bottomStat}>📞 <strong>{AGENT_STATS.callsToday}</strong> calls</span>
-            <span className={styles.bottomStat}>⏱ <strong>{AGENT_STATS.talkTimeMinutes}m</strong> talk</span>
-            <span className={styles.bottomStat}>🔔 <strong>{AGENT_STATS.callbacksDue}</strong> due</span>
+            <span className={styles.bottomStat}><strong>{AGENT_STATS.callsToday}</strong> calls today</span>
+            <span className={styles.bottomStat}><strong>{AGENT_STATS.talkTimeMinutes}m</strong> talk time</span>
+            <span className={styles.bottomStat}><strong>{AGENT_STATS.callbacksDue}</strong> callbacks due</span>
           </div>
           <div className={styles.bottomLinks}>
-            <Link href="/app/callbacks" className={styles.quickLink}>Callbacks ({AGENT_STATS.callbacksDue})</Link>
-            <Link href="/app/leads" className={styles.quickLink}>My Leads</Link>
-            <Link href="/app/campaigns" className={styles.quickLink}>Campaigns</Link>
+            <Link href="/app/callbacks" className={styles.quickLink}>{ui.quickCallbacks} ({AGENT_STATS.callbacksDue})</Link>
+            <Link href="/app/leads" className={styles.quickLink}>{ui.myLeads}</Link>
+            <Link href="/app/campaigns" className={styles.quickLink}>{dict.nav.campaigns}</Link>
           </div>
         </footer>
       </div>

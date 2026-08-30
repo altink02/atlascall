@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { DEMO_CAMPAIGNS, type DemoCampaign } from "@/demo/seed";
 import styles from "./campaigns.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -161,6 +162,8 @@ const INITIAL_DATA: ExtendedCampaign[] = [
 // ─── Component ─────────────────────────────────────────────────────────────────
 
 export function CampaignsClient() {
+  const dict = useDictionary();
+  const demo = dict.demo;
   const [campaigns, setCampaigns] = useState<ExtendedCampaign[]>(INITIAL_DATA);
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<CampaignState | "all">("all");
@@ -399,9 +402,9 @@ export function CampaignsClient() {
   return (
     <>
       {/* ── Page heading ─────────────────────────────────────────────────── */}
-      <h1>Campaigns</h1>
+      <h1>{demo.pageCampaigns}</h1>
       <p className="lead">
-        Manage outbound call campaigns, states, and dialing modes.
+        {demo.pageCampaignsLead}
       </p>
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}

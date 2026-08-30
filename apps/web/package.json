@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3000",
+    "dev": "next dev --port 3000 --turbopack",
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node e2e-smoke.mjs"
   },
   "dependencies": {
     "@atlascall/billing": "workspace:*",
@@ -24,6 +25,7 @@
     "@types/node": "^22.17.2",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
+    "playwright": "^1.62.1",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   }

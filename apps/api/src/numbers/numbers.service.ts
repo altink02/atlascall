@@ -1,0 +1,112 @@
+import { Injectable } from "@nestjs/common";
+import {
+  DEMO_ORG_ID,
+  MockNumberProvider,
+  type DidNumber,
+  type NumberProvider,
+} from "@atlascall/numbers";
+import { INTEGRATION_CATALOG } from "@atlascall/integrations";
+import { IntegrationStore } from "../integrations/integration.store.js";
+
+export type NumberProviderReadiness = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  status: string;
+  adapterImplemented: boolean;
+  secretsConfigured: string[];
+  active: boolean;
+  detail: string;
+};
+
+@Injectable()
+export class NumbersService {
+  private readonly mock = new MockNumberProvider();
+  private readonly store = new IntegrationStore();
+
+  /** Active provider: mock until real adapters read integration store. */
+  resolveProvider(): NumberProvider {
+    return this.mock;
+  }
+
+  providerReadiness(): NumberProviderReadiness[] {
+    const configs = this.store.listPublic();
+    const numberDefs = INTEGRATION_CATALOG.filter((d) => d.category === "numbers");
+
+    return numberDefs.map((def) => {
+      const cfg = configs.find((c) => c.definitionId === def.id);
+      const enabled = cfg?.enabled ?? false;
+      const status = cfg?.status ?? "not_configured";
+      const secretsOk = (cfg?.secretsConfigured.length ?? 0) > 0;
+      const active =
+        def.id === "numbers.mock"
+          ? enabled || status === "ready_mock"
+          : enabled && secretsOk && def.adapterImplemented;
+
+      let detail = "Not configured";
+      if (def.id === "numbers.mock") detail = "Demo catalog — no API keys needed";
+      else if (!def.adapterImplemented) detail = "Save API keys now; live adapter ships next";
+      else if (active) detail = "Ready for live provisioning";
+      else if (enabled && secretsOk) detail = "Keys saved — awaiting adapter activation";
+      else if (enabled) detail = "Enabled — add required API keys";
+
+      return {
+        id: def.id,
+        name: def.name,
+        enabled,
+        status,
+        adapterImplemented: def.adapterImplemented,
+        secretsConfigured: cfg?.secretsConfigured ?? [],
+        active: def.id === "numbers.mock" ? true : active,
+        detail,
+      };
+    });
+  }
+
+  async catalog(country: string, contains?: string) {
+    const provider = this.resolveProvider();
+    const health = await provider.healthCheck();
+    const numbers = await provider.search({
+      country,
+      kind: "geographic",
+      limit: 50,
+      includeAssigned: true,
+      ...(contains ? { contains } : {}),
+    });
+    return { provider: provider.name, health, numbers, readiness: this.providerReadiness() };
+  }
+
+  async assigned(organizationId: string) {
+    const provider = this.resolveProvider();
+    const numbers = await provider.listAssigned(organizationId);
+    return { organizationId, numbers, provider: provider.name };
+  }
+
+  async purchase(providerNumberId: string, organizationId: string) {
+    const provider = this.resolveProvider();
+    const result = await provider.purchase({ providerNumberId, organizationId });
+    return result;
+  }
+
+  async release(providerNumberId: string) {
+    const provider = this.resolveProvider();
+    await provider.release(providerNumberId);
+    return { ok: true, providerNumberId };
+  }
+
+  async health() {
+    const provider = this.resolveProvider();
+    return provider.healthCheck();
+  }
+
+  defaultOrgId(): string {
+    return DEMO_ORG_ID;
+  }
+
+  formatDid(d: DidNumber) {
+    return {
+      ...d,
+      monthlyPriceEur: (d.monthlyPriceCents / 100).toFixed(2),
+    };
+  }
+}

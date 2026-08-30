@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import styles from "./leads.module.css";
+import styles from "../leads/leads.module.css";
+import { useDictionary } from "@/i18n/client-dict";
 
 export function ComplianceClient() {
+  const dict = useDictionary();
+  const demo = dict.demo;
   const [activeTab, setActiveTab] = useState<"suppression" | "rules" | "consent">("suppression");
   const [suppressionTab, setSuppressionTab] = useState<"list" | "import">("list");
 
@@ -37,9 +40,9 @@ export function ComplianceClient() {
   return (
     <div className={styles.container}>
       <div style={{ marginBottom: "1.5rem" }}>
-        <h1 style={{ margin: "0 0 0.25rem" }}>Compliance Center</h1>
+        <h1 style={{ margin: "0 0 0.25rem" }}>{demo.pageCompliance}</h1>
         <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.88rem" }}>
-          Manage suppression lists, consent tracking, and calling rules for France (CNIL/ARCEP)
+          {demo.pageComplianceLead}
         </p>
       </div>
 
