@@ -28,7 +28,7 @@ services:
       - key: APP_NAME
         value: AtlasCall
       - key: APP_URL
-        value: https://atlascall-web.vercel.app
+        value: https://web-tini6.vercel.app
       - key: SESSION_SECRET
         generateValue: true
       - key: TELEPHONY_PROVIDER

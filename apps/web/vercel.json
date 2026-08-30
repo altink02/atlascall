@@ -1,0 +1,4 @@
+{
+  "installCommand": "corepack enable && corepack prepare pnpm@10.34.5 --activate && pnpm install",
+  "buildCommand": "pnpm --filter @atlascall/web... run build"
+}
