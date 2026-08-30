@@ -1,7 +1,7 @@
 import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
-import * as jwt from 'jsonwebtoken';
+import { verify } from 'jsonwebtoken';
 import { getJwtSecret } from './jwt-config.js';
 import { PrismaClient } from '@prisma/client';
 
@@ -14,7 +14,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const token = extractToken(request);
     if (!token) throw new UnauthorizedException({ code: 'NO_TOKEN', message: 'Authentication required' });
     try {
-      const payload = jwt.verify(token, getJwtSecret()) as { sub: string; email?: string; role?: string; orgId?: string | null };
+      const payload = verify(token, getJwtSecret()) as { sub: string; email?: string; role?: string; orgId?: string | null };
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
       if (!user || !user.active) {
         throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'Account disabled or not found' });

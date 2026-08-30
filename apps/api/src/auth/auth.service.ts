@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import * as jwt from 'jsonwebtoken';
+import { sign, verify } from 'jsonwebtoken';
 import { getJwtSecret } from './jwt-config.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
@@ -78,7 +78,7 @@ export class AuthService {
       data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
 
-    const accessToken = jwt.sign(
+    const accessToken = sign(
       { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
       jwtSecret(),
       { expiresIn: JWT_EXPIRY }
@@ -137,7 +137,7 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
     }
 
-    const accessToken = jwt.sign(
+    const accessToken = sign(
       { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
       jwtSecret(),
       { expiresIn: JWT_EXPIRY },
