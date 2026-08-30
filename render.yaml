@@ -1,19 +1,19 @@
-# Render Blueprint for AtlasCall Infrastructure
-# https://render.com/docs/blueprint-spec
+# Render Blueprint for AtlasCall API
+# Database 'atlascall-db' is already created separately
 
 services:
-  - type: postgres
-    name: atlascall-db
-    plan: free
-    databaseName: atlascall
-    ipAllowList: []
-
   - type: web
     name: atlascall-api
     runtime: node
+    region: oregon
+    plan: free
     buildCommand: pnpm install && pnpm --filter @atlascall/api run build
     startCommand: pnpm --filter @atlascall/api run start
     healthCheckPath: /health
+    autoDeploy: yes
+    branch: main
+    repo: https://github.com/tinikneyy/atlascall
+    rootDir: apps/api
     envVars:
       - key: NODE_ENV
         value: production
@@ -23,30 +23,15 @@ services:
           property: connectionString
       - key: APP_NAME
         value: AtlasCall
-      - key: API_URL
-        value: https://atlascall-api.onrender.com
-      - key: APP_URL
-        fromService:
-          type: web
-          name: atlascall-web
-          envVarKey: APP_URL
-      - key: REDIS_URL
-        value: redis://localhost:6379
       - key: SESSION_SECRET
         generateValue: true
-
-  - type: web
-    name: atlascall-web
-    runtime: node
-    buildCommand: pnpm install && pnpm --filter @atlascall/web run build
-    startCommand: pnpm --filter @atlascall/web run start
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NEXT_PUBLIC_API_URL
-        fromService:
-          type: web
-          name: atlascall-api
-          envVarKey: API_URL
-      - key: APP_URL
-        value: https://atlascall-web.vercel.app
+      - key: TELEPHONY_PROVIDER
+        value: mock
+      - key: FEATURE_WEBRTC
+        value: false
+      - key: FEATURE_PREDICTIVE
+        value: false
+      - key: FEATURE_AI
+        value: false
+      - key: COMPLIANCE_FAIL_CLOSED
+        value: true
