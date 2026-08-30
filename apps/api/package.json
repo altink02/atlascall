@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -37,10 +37,12 @@
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",
+    "@types/express": "^5.0.3",
     "@types/papaparse": "^5.3.14",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.17.2",
     "@types/passport": "^1.0.17",
+    "fastify": "^5.4.0",
     "prisma": "^6.0.0",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2",

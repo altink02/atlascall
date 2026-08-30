@@ -7,22 +7,28 @@ services:
     runtime: node
     region: oregon
     plan: free
-    buildCommand: pnpm install && pnpm --filter @atlascall/api run build
+    buildCommand: >-
+      pnpm install &&
+      pnpm -r --filter './packages/*' run build &&
+      pnpm --filter @atlascall/api run build
     startCommand: pnpm --filter @atlascall/api run start
     healthCheckPath: /health
     autoDeploy: yes
     branch: main
     repo: https://github.com/tinikneyy/atlascall
-    rootDir: apps/api
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "24"
       - key: DATABASE_URL
         fromDatabase:
           name: atlascall-db
           property: connectionString
       - key: APP_NAME
         value: AtlasCall
+      - key: APP_URL
+        value: https://atlascall-web.vercel.app
       - key: SESSION_SECRET
         generateValue: true
       - key: TELEPHONY_PROVIDER

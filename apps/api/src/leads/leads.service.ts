@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { PrismaClient, Lead, Prisma } from '@prisma/client';
-import { CreateLeadSchema, UpdateLeadSchema, LeadFilterSchema } from './dto/leads.dto';
-import { CsvImportService } from './csv-import.service';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { PrismaClient, Prisma } from '@prisma/client';
+import { CreateLeadSchema, UpdateLeadSchema, LeadFilterSchema } from './dto/leads.dto.js';
+import { CsvImportService } from './csv-import.service.js';
 
 const prisma = new PrismaClient();
 
@@ -12,12 +12,12 @@ export class LeadsService {
   async list(userId: string, userOrgId: string | null, userRole: string, filter: unknown) {
     const dto = LeadFilterSchema.parse(filter);
     const skip = (dto.page - 1) * dto.limit;
-    const where: Prisma.LeadWhereInput = {
-      deletedAt: null,
-      organizationId: userRole === 'PLATFORM_SUPER_ADMIN' ? dto.campaignId : userOrgId,
-    };
-    if (dto.status) where.status = dto.status as any;
-    if (dto.priority) where.priority = dto.priority as any;
+    const where: Prisma.LeadWhereInput = { deletedAt: null };
+    if (userRole !== 'PLATFORM_SUPER_ADMIN') {
+      if (userOrgId) where.organizationId = userOrgId;
+    }
+    if (dto.status) where.status = dto.status as Prisma.EnumLeadStatusFilter;
+    if (dto.priority) where.priority = dto.priority as Prisma.EnumLeadPriorityFilter;
     if (dto.search) {
       where.OR = [
         { firstName: { contains: dto.search, mode: 'insensitive' } },
@@ -47,20 +47,41 @@ export class LeadsService {
 
   async create(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const data = CreateLeadSchema.parse(dto);
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+    const organizationId = userOrgId as string;
     const phoneNormalized = this.normalizePhone(data.phone);
-    const emailNormalized = data.email?.toLowerCase();
 
     const lead = await prisma.lead.create({
       data: {
-        ...data,
+        organizationId,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
         phoneNormalized,
-        emailNormalized,
-        organizationId: userRole === 'PLATFORM_SUPER_ADMIN' ? data.organizationId as any : (userOrgId as string),
-        consentDate: data.consentDate ? new Date(data.consentDate) : undefined,
+        country: data.country,
+        ...(data.company !== undefined ? { company: data.company } : {}),
+        ...(data.jobTitle !== undefined ? { jobTitle: data.jobTitle } : {}),
+        ...(data.secondaryPhone !== undefined ? { secondaryPhone: data.secondaryPhone } : {}),
+        ...(data.email !== undefined ? { email: data.email, emailNormalized: data.email.toLowerCase() } : {}),
+        ...(data.region !== undefined ? { region: data.region } : {}),
+        ...(data.city !== undefined ? { city: data.city } : {}),
+        ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.source !== undefined ? { source: data.source } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.priority !== undefined ? { priority: data.priority } : {}),
+        ...(data.consentStatus !== undefined ? { consentStatus: data.consentStatus } : {}),
+        ...(data.consentSource !== undefined ? { consentSource: data.consentSource } : {}),
+        ...(data.consentDate !== undefined ? { consentDate: new Date(data.consentDate) } : {}),
+        ...(data.consentProof !== undefined ? { consentProof: data.consentProof } : {}),
+        ...(data.tags !== undefined ? { tags: data.tags } : {}),
+        ...(data.customFields !== undefined ? { customFields: data.customFields as Prisma.InputJsonValue } : {}),
+        ...(data.notes !== undefined ? { notes: data.notes } : {}),
       },
     });
 
-    await this.logAudit(userOrgId, userId, 'LEAD_CREATED', 'Lead', lead.id, { firstName: lead.firstName, lastName: lead.lastName });
+    await this.logAudit(userId, 'LEAD_CREATED', 'Lead', lead.id, { firstName: lead.firstName, lastName: lead.lastName });
 
     return lead;
   }
@@ -69,26 +90,47 @@ export class LeadsService {
     const existing = await this.get(id, userId, userOrgId, userRole);
     const data = UpdateLeadSchema.parse(dto);
     const phoneNormalized = data.phone ? this.normalizePhone(data.phone) : existing.phoneNormalized;
-    const emailNormalized = data.email ? data.email.toLowerCase() : existing.emailNormalized;
+    const emailNormalized = data.email !== undefined
+      ? (data.email ? data.email.toLowerCase() : null)
+      : existing.emailNormalized;
 
     const lead = await prisma.lead.update({
       where: { id },
       data: {
-        ...data,
         phoneNormalized,
         emailNormalized,
-        consentDate: data.consentDate !== undefined ? (data.consentDate ? new Date(data.consentDate as string) : null) : undefined,
+        ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+        ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+        ...(data.company !== undefined ? { company: data.company } : {}),
+        ...(data.jobTitle !== undefined ? { jobTitle: data.jobTitle } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.secondaryPhone !== undefined ? { secondaryPhone: data.secondaryPhone } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.country !== undefined ? { country: data.country } : {}),
+        ...(data.region !== undefined ? { region: data.region } : {}),
+        ...(data.city !== undefined ? { city: data.city } : {}),
+        ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.source !== undefined ? { source: data.source } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.priority !== undefined ? { priority: data.priority } : {}),
+        ...(data.consentStatus !== undefined ? { consentStatus: data.consentStatus } : {}),
+        ...(data.consentSource !== undefined ? { consentSource: data.consentSource } : {}),
+        ...(data.consentDate !== undefined ? { consentDate: data.consentDate ? new Date(data.consentDate) : null } : {}),
+        ...(data.consentProof !== undefined ? { consentProof: data.consentProof } : {}),
+        ...(data.tags !== undefined ? { tags: data.tags } : {}),
+        ...(data.customFields !== undefined ? { customFields: data.customFields as Prisma.InputJsonValue } : {}),
+        ...(data.notes !== undefined ? { notes: data.notes } : {}),
       },
     });
 
-    await this.logAudit(userOrgId, userId, 'LEAD_UPDATED', 'Lead', id, { fields: Object.keys(data) });
+    await this.logAudit(userId, 'LEAD_UPDATED', 'Lead', id, { fields: Object.keys(data) });
     return lead;
   }
 
   async delete(id: string, userId: string, userOrgId: string | null, userRole: string) {
     await this.get(id, userId, userOrgId, userRole);
     await prisma.lead.update({ where: { id }, data: { deletedAt: new Date() } });
-    await this.logAudit(userOrgId, userId, 'LEAD_DELETED', 'Lead', id, {});
+    await this.logAudit(userId, 'LEAD_DELETED', 'Lead', id, {});
     return { success: true };
   }
 
@@ -111,7 +153,7 @@ export class LeadsService {
         lastContactAt: new Date(),
       },
     });
-    await this.logAudit(userOrgId, userId, 'LEAD_NOTE_ADDED', 'Lead', id, { noteLength: note.length });
+    await this.logAudit(userId, 'LEAD_NOTE_ADDED', 'Lead', id, { noteLength: note.length });
     return lead;
   }
 
@@ -130,10 +172,19 @@ export class LeadsService {
     return phone.startsWith('+') ? phone : '+' + digits;
   }
 
-  private async logAudit(orgId: string | null, userId: string, action: string, entityType: string, entityId: string, details: Record<string, unknown>) {
+  private async logAudit(userId: string, action: string, entityType: string, entityId: string, details: Record<string, unknown>) {
     try {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+      if (!user) return;
       await prisma.auditLog.create({
-        data: { organizationId: orgId, userId, action, entityType, entityId, details: details as Prisma.JsonValue },
+        data: {
+          userId,
+          userEmail: user.email,
+          action,
+          entityType,
+          entityId,
+          details: details as Prisma.InputJsonValue,
+        },
       });
     } catch { /* non-critical */ }
   }

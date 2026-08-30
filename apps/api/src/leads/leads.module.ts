@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { LeadsController } from './leads.controller';
-import { LeadsService } from './leads.service';
-import { CsvImportService } from './csv-import.service';
+import { LeadsController } from './leads.controller.js';
+import { LeadsService } from './leads.service.js';
+import { CsvImportService } from './csv-import.service.js';
 
 @Module({
   controllers: [LeadsController],

@@ -5,7 +5,7 @@
   "description": "AtlasCall — self-hosted outbound sales call-center platform",
   "packageManager": "pnpm@10.34.5",
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <=24"
   },
   "scripts": {
     "build": "pnpm -r --filter \"./packages/*\" run build && pnpm -r --filter \"./apps/*\" run build",

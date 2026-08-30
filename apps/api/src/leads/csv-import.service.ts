@@ -45,7 +45,13 @@ export class CsvImportService {
         return;
       }
 
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+      const headerLine = lines[0];
+      if (!headerLine) {
+        this.updateJob(jobId, { status: 'failed', errors: ['CSV header row is missing'] });
+        return;
+      }
+
+      const headers = headerLine.split(',').map(h => h.trim().replace(/"/g, ''));
       const rows = lines.slice(1);
 
       const job = this.jobs.get(jobId)!;
@@ -62,7 +68,9 @@ export class CsvImportService {
       const errors: string[] = [];
 
       for (let i = 0; i < rows.length; i++) {
-        const values = this.parseCsvRow(rows[i]);
+        const line = rows[i];
+        if (!line) continue;
+        const values = this.parseCsvRow(line);
         const row: Record<string, string> = {};
         headers.forEach((h, idx) => { row[h] = values[idx] || ''; });
 

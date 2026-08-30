@@ -1,8 +1,8 @@
 import { Controller, Post, Get, Body, UseGuards, Req, HttpCode, HttpStatus } from '@nestjs/common';
-import { AuthService } from './auth.service';
-import { LoginSchema, RegisterSchema, ChangePasswordSchema } from './dto/auth.dto';
-import { JwtAuthGuard } from './jwt-auth.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthService } from './auth.service.js';
+import { LoginSchema, RegisterSchema, ChangePasswordSchema } from './dto/auth.dto.js';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { Request } from 'express';
 
 @Controller('auth')

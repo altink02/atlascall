@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
-import type { LoginDto, RegisterDto } from './dto/auth.dto';
+import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
 
 const prisma = new PrismaClient();
@@ -20,7 +20,8 @@ export class AuthService {
 
   private async initRedis() {
     try {
-      const Redis = (await import('ioredis')).default;
+      type RedisCtor = new (url: string, options?: object) => { connect(): Promise<void> };
+      const Redis = (await import('ioredis')).default as unknown as RedisCtor;
       const client = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
         lazyConnect: true,
         maxRetriesPerRequest: 1,

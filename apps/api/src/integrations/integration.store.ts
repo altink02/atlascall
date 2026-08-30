@@ -93,9 +93,9 @@ export class IntegrationStore {
       settings: { ...existing.settings, ...split.settings },
       sealedSecrets,
       updatedAt: new Date().toISOString(),
-      lastTestAt: existing.lastTestAt,
-      lastTestOk: existing.lastTestOk,
-      lastTestDetail: existing.lastTestDetail,
+      ...(existing.lastTestAt !== undefined ? { lastTestAt: existing.lastTestAt } : {}),
+      ...(existing.lastTestOk !== undefined ? { lastTestOk: existing.lastTestOk } : {}),
+      ...(existing.lastTestDetail !== undefined ? { lastTestDetail: existing.lastTestDetail } : {}),
     };
 
     store.rows[def.id] = row;
