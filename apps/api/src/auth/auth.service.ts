@@ -15,6 +15,7 @@ const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
 @Injectable()
 export class AuthService {
   private redis: any = null;
+  private readonly memoryRefresh = new Map<string, { userId: string; expiresAt: number }>();
 
   constructor() {
     this.initRedis();
@@ -108,20 +109,46 @@ export class AuthService {
   }
 
   async refreshAccessToken(refreshToken: string) {
+    let userId: string | null = null;
+
     if (this.redis) {
-      const stored = await this.redis.get(`refresh:${refreshToken}`);
-      if (!stored) throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid refresh token' });
-      const payload = JSON.parse(stored);
-      const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-      if (!user || !user.active) throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
-      const accessToken = jwt.sign(
-        { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
-        JWT_SECRET,
-        { expiresIn: JWT_EXPIRY }
-      );
-      return { accessToken, user: { id: user.id, email: user.email, name: user.name, role: user.role as RoleCode, organizationId: user.organizationId } };
+      try {
+        const stored = await this.redis.get(`refresh:${refreshToken}`);
+        if (stored) userId = JSON.parse(stored).userId;
+      } catch {
+        /* fall back to memory store */
+      }
     }
-    throw new BadRequestException({ code: 'REDIS_NOT_AVAILABLE', message: 'Session management unavailable' });
+
+    if (!userId) {
+      const mem = this.memoryRefresh.get(refreshToken);
+      if (mem && mem.expiresAt > Date.now()) userId = mem.userId;
+    }
+
+    if (!userId) {
+      throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid refresh token' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.active) {
+      throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const accessToken = jwt.sign(
+      { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRY },
+    );
+    return {
+      accessToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role as RoleCode,
+        organizationId: user.organizationId,
+      },
+    };
   }
 
   async getMe(userId: string) {
@@ -227,9 +254,19 @@ export class AuthService {
   }
 
   private async storeRefreshToken(userId: string, token: string) {
+    const payload = JSON.stringify({ userId, createdAt: Date.now() });
     if (this.redis) {
-      await this.redis.setex(`refresh:${token}`, REFRESH_EXPIRY, JSON.stringify({ userId, createdAt: Date.now() }));
+      try {
+        await this.redis.setex(`refresh:${token}`, REFRESH_EXPIRY, payload);
+        return;
+      } catch {
+        /* fall back to memory store */
+      }
     }
+    this.memoryRefresh.set(token, {
+      userId,
+      expiresAt: Date.now() + REFRESH_EXPIRY * 1000,
+    });
   }
 
   private async recordFailedLogin(email: string, ip: string) {

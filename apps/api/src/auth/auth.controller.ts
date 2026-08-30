@@ -3,7 +3,7 @@ import { AuthService } from './auth.service.js';
 import { LoginSchema, RegisterSchema, ChangePasswordSchema, RefreshSchema } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
-import type { Request } from 'express';
+import type { FastifyRequest } from 'fastify';
 
 @Controller('auth')
 export class AuthController {
@@ -11,9 +11,11 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() body: unknown, @Req() req: Request) {
+  async login(@Body() body: unknown, @Req() req: FastifyRequest) {
     const dto = LoginSchema.parse(body);
-    return { success: true, data: await this.auth.login(dto, req.ip || 'unknown', req.headers['user-agent'] || 'unknown'), error: null };
+    const ip = req.ip ?? req.socket?.remoteAddress ?? 'unknown';
+    const userAgent = req.headers['user-agent'] ?? 'unknown';
+    return { success: true, data: await this.auth.login(dto, ip, userAgent), error: null };
   }
 
   @Post('register')

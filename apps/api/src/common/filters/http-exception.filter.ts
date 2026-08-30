@@ -34,6 +34,9 @@ export class ApiExceptionFilter {
       }
     } else if (exception instanceof Error) {
       message = exception.message;
+      if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
+        console.error('[api] unhandled error:', exception.message, exception.stack?.split('\n').slice(0, 3).join(' | '));
+      }
     }
 
     reply.status(status).send({

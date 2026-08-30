@@ -11,11 +11,23 @@ import { AppModule } from "./app.module.js";
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: true }),
+    new FastifyAdapter({ logger: true, trustProxy: true }),
   );
 
+  const allowedOrigins = [
+    process.env.APP_URL,
+    "https://web-five-rho-47.vercel.app",
+    "http://localhost:3000",
+  ].filter(Boolean) as string[];
+
   app.enableCors({
-    origin: process.env.APP_URL ?? "http://localhost:3000",
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        cb(null, true);
+        return;
+      }
+      cb(null, false);
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "Accept"],

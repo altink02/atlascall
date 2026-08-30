@@ -2,8 +2,10 @@
 
 .page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 /* ── Nav ── */
@@ -19,10 +21,11 @@
 .navInner {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  position: relative;
 }
 
 .logo {
@@ -1023,32 +1026,101 @@
 @media (max-width: 900px) {
   .heroGrid {
     grid-template-columns: 1fr;
-    padding: var(--space-8) var(--space-4);
+    padding: var(--space-6) var(--space-4);
+    gap: var(--space-6);
+  }
+
+  .heroCopy {
+    text-align: center;
+  }
+
+  .heroEyebrow {
+    margin-inline: auto;
+  }
+
+  .heroTitle {
+    margin-inline: auto;
+    font-size: clamp(1.5rem, 6vw, 2rem);
+  }
+
+  .heroSubtitle {
+    margin-inline: auto;
+  }
+
+  .heroCtas {
+    justify-content: center;
+  }
+
+  .heroChecks {
+    align-items: center;
   }
 
   .heroVisual {
     order: -1;
-    min-height: 18rem;
+    min-height: 14rem;
+    max-width: 28rem;
+    margin-inline: auto;
+    width: 100%;
   }
 
-  .heroFloatingCard[data-pos="tl"] { left: 0; }
-  .heroFloatingCard[data-pos="br"] { right: 0; }
+  .heroFloatingCard {
+    display: none;
+  }
+
+  .heroMockupStats {
+    display: none;
+  }
 
   .statsBar {
     grid-template-columns: repeat(2, 1fr);
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .statItem {
+    padding: var(--space-3);
+  }
+
+  .statValue {
+    font-size: var(--text-xl);
+  }
+
+  .trustBar {
+    padding: var(--space-4);
+  }
+
+  .trustLogos {
+    gap: var(--space-4) var(--space-5);
+  }
+
+  .trustLogos li {
+    font-size: var(--text-xs);
   }
 
   .stepsList {
     grid-template-columns: 1fr;
   }
 
+  .showcase {
+    padding: var(--space-8) var(--space-4);
+  }
+
   .showcaseInner {
     grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+
+  .showcaseCopy {
+    text-align: center;
+  }
+
+  .showcaseCopy p {
+    margin-inline: auto;
   }
 
   .showcaseGallery {
     grid-template-columns: 1fr;
+    gap: var(--space-4);
   }
 
   .showcaseFigure[data-index="1"] {
@@ -1056,13 +1128,37 @@
   }
 
   .featuresGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
+  }
+
+  .pricingGrid {
+    grid-template-columns: 1fr;
   }
 
   .demoPanel {
     flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    padding: var(--space-5);
+  }
+
+  .demoPanel .btnPrimary {
+    width: 100%;
+    text-align: center;
+  }
+
+  .ctaSection {
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .ctaPanel {
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .footer {
+    flex-direction: column;
     align-items: flex-start;
-    text-align: left;
+    padding: var(--space-5) var(--space-4);
   }
 
   .navLinks,
@@ -1104,28 +1200,84 @@
 
 @media (max-width: 640px) {
   .heroGrid {
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-3);
+  }
+
+  .heroTitle {
+    font-size: 1.375rem;
+  }
+
+  .heroVisual {
+    min-height: 12rem;
+  }
+
+  .heroMockupGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .heroMockupScript {
+    display: none;
   }
 
   .statsBar {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .featuresGrid {
-    grid-template-columns: 1fr;
+    padding: var(--space-4) var(--space-3);
   }
 
   .section,
   .sectionAlt {
-    padding: var(--space-8) var(--space-4);
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .sectionAlt > * {
+    padding-inline: 0;
+  }
+
+  .showcase {
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .stepItem {
+    flex-direction: column;
+    padding: var(--space-4);
+  }
+
+  .featureCard {
+    padding: var(--space-4);
+  }
+
+  .priceCard {
+    padding: var(--space-4);
+  }
+
+  .faqItem summary {
+    padding: var(--space-3);
+    font-size: var(--text-xs);
   }
 
   .heroCtas {
     flex-direction: column;
+    width: 100%;
   }
 
   .heroCtas a {
     width: 100%;
+    min-height: 2.75rem;
     text-align: center;
+  }
+
+  .btnPrimary,
+  .btnSecondary,
+  .btnGhost,
+  .btnOutline {
+    min-height: 2.75rem;
+  }
+
+  .navInner {
+    padding: var(--space-3);
+  }
+
+  .logo span:last-child {
+    font-size: var(--text-sm);
   }
 }
