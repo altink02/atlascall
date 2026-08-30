@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Req, Inject } from '@nestjs/common';
 import { LeadsService } from './leads.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -6,7 +6,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 @Controller('leads')
 @UseGuards(JwtAuthGuard)
 export class LeadsController {
-  constructor(private readonly leads: LeadsService) {}
+  constructor(@Inject(LeadsService) private readonly leads: LeadsService) {}
 
   @Get()
   async list(@CurrentUser() user: any, @Query() query: unknown) {
@@ -49,7 +49,7 @@ export class LeadsController {
   }
 
   @Get('import/:jobId')
-  async importStatus(@Param('jobId') jobId: string) {
-    return { success: true, data: await this.leads.getImportStatus(jobId), error: null };
+  async importStatus(@Param('jobId') jobId: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.leads.getImportStatus(jobId, user.sub, user.orgId, user.role), error: null };
   }
 }

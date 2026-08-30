@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useDictionary } from "@/i18n/client-dict";
 import { DEMO_RECORDINGS, type DemoRecording } from "@/demo/seed";
 import styles from "./recordings.module.css";
 
@@ -64,6 +65,9 @@ function estimateStorageGB(recordings: DemoRecording[]): string {
 type Props = { locale: string };
 
 export function RecordingsClient({ locale }: Props) {
+  const dict = useDictionary();
+  const rp = dict.recordingsPage;
+  const demo = dict.demo;
   const [recordings, setRecordings] = useState<DemoRecording[]>(DEMO_RECORDINGS);
   const [search, setSearch] = useState("");
   const [campaignFilter, setCampaignFilter] = useState("all");
@@ -216,11 +220,8 @@ export function RecordingsClient({ locale }: Props) {
   return (
     <>
       {/* ── Page heading ─────────────────────────────────────────────────── */}
-      <h1>Recordings</h1>
-      <p className="lead">
-        Call recording archive. Play, download, and manage retention for all
-        answered calls.
-      </p>
+      <h1>{demo.pageRecordings}</h1>
+      <p className="lead">{demo.pageRecordingsLead}</p>
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       <div className={styles.toolbar}>
@@ -239,10 +240,10 @@ export function RecordingsClient({ locale }: Props) {
           </svg>
           <input
             type="search"
-            placeholder="Search by agent or lead…"
+            placeholder={rp.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search recordings"
+            aria-label={rp.searchPlaceholder}
           />
         </div>
 
@@ -285,11 +286,11 @@ export function RecordingsClient({ locale }: Props) {
       {/* ── Stats row ───────────────────────────────────────────────────── */}
       <div className={styles.statsRow}>
         <div className={styles.statCard}>
-          <h3>Total Recordings</h3>
+          <h3>{rp.statTotal}</h3>
           <p className={styles.statValue}>{totalCount}</p>
         </div>
         <div className={styles.statCard}>
-          <h3>Total Duration</h3>
+          <h3>{rp.statDuration}</h3>
           <p className={styles.statValue}>{totalDuration}</p>
         </div>
         <div className={styles.statCard}>

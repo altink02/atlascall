@@ -53,8 +53,8 @@ export class UsersService {
       throw new BadRequestException({ code: 'EMAIL_EXISTS', message: 'Email already registered' });
     }
 
-    if (userRole !== 'PLATFORM_SUPER_ADMIN' && dto.role === 'TENANT_ADMIN' && userRole !== 'TENANT_ADMIN') {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot create tenant admin' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && dto.role === 'TENANT_ADMIN') {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Only platform admins can create tenant admins' });
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);

@@ -1,16 +1,16 @@
-import { Body, Controller, Get, Inject, Param, Post, Put } from "@nestjs/common";
-import type { UpsertIntegrationInput } from "@atlascall/integrations";
-import { IntegrationsService } from "./integrations.service.js";
+import { Controller, Get, Post, Put, Body, Param, UseGuards, Inject } from '@nestjs/common';
+import type { UpsertIntegrationInput } from '@atlascall/integrations';
+import { IntegrationsService } from './integrations.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { PermissionsGuard } from '../auth/permissions.guard.js';
+import { RequirePermissions } from '../auth/rbac.decorator.js';
 
-/**
- * Admin integrations API.
- * Auth/RBAC gate arrives in Phase 4 — until then treat as technician-only network.
- */
-@Controller("admin/integrations")
+@Controller('admin/integrations')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermissions('platform.integrations.manage')
 export class IntegrationsController {
   constructor(
-    @Inject(IntegrationsService)
-    private readonly integrations: IntegrationsService,
+    @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
   ) {}
 
   @Get("catalog")

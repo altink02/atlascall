@@ -8,6 +8,7 @@ import { TelephonyModule } from './telephony/telephony.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
+import { CallsModule } from './calls/calls.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { PrismaClient } from '@prisma/client';
 
@@ -23,6 +24,7 @@ const prisma = new PrismaClient();
     TelephonyModule,
     LeadsModule,
     UsersModule,
+    CallsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

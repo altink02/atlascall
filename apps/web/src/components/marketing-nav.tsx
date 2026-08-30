@@ -16,6 +16,8 @@ type Props = {
   status: string;
   openApp: string;
   login: string;
+  menu: string;
+  close: string;
 };
 
 export function MarketingNav({
@@ -28,6 +30,8 @@ export function MarketingNav({
   status,
   openApp,
   login,
+  menu,
+  close,
 }: Props) {
   const [open, setOpen] = useState(false);
 
@@ -59,7 +63,7 @@ export function MarketingNav({
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "Close" : "Menu"}
+          {open ? close : menu}
         </button>
         <nav
           className={open ? styles.navDrawer : `${styles.navDrawer} ${styles.navDrawerClosed}`}

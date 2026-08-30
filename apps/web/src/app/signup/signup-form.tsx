@@ -16,6 +16,9 @@ type Props = {
   demoLabel: string;
   loginPrompt: string;
   loginLink: string;
+  registrationFailed: string;
+  serverUnreachable: string;
+  orgOptionalPlaceholder: string;
   noCharge: string;
 };
 
@@ -30,6 +33,9 @@ export function SignupForm({
   demoLabel,
   loginPrompt,
   loginLink,
+  registrationFailed,
+  serverUnreachable,
+  orgOptionalPlaceholder,
   noCharge,
 }: Props) {
   const router = useRouter();
@@ -57,13 +63,13 @@ export function SignupForm({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.error?.message ?? json?.message ?? "Registration failed");
+        setError(json?.error?.message ?? json?.message ?? registrationFailed);
         return;
       }
       router.push("/app");
       router.refresh();
     } catch {
-      setError("Could not reach the server. Check that the API is running.");
+      setError(serverUnreachable);
     } finally {
       setLoading(false);
     }
@@ -90,7 +96,7 @@ export function SignupForm({
           className={styles.authInput}
           value={organizationName}
           onChange={(e) => setOrganizationName(e.target.value)}
-          placeholder="Optional for first admin"
+          placeholder={orgOptionalPlaceholder}
         />
       </label>
       <label className={styles.authLabel}>

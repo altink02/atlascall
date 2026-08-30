@@ -1,13 +1,13 @@
-import { Controller, Post, Get, Body, UseGuards, Req, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, UseGuards, Req, HttpCode, HttpStatus, Inject } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
-import { LoginSchema, RegisterSchema, ChangePasswordSchema } from './dto/auth.dto.js';
+import { LoginSchema, RegisterSchema, ChangePasswordSchema, RefreshSchema } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { Request } from 'express';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -24,14 +24,15 @@ export class AuthController {
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
-  async logout(@CurrentUser('sub') userId: string) {
-    return { success: true, data: await this.auth.logout(userId), error: null };
+  async logout(@CurrentUser('sub') userId: string, @Body() body: { refreshToken?: string }) {
+    return { success: true, data: await this.auth.logout(userId, body?.refreshToken), error: null };
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  async refresh(@Body() body: { refreshToken: string }) {
-    return { success: true, data: await this.auth.refreshAccessToken(body.refreshToken), error: null };
+  async refresh(@Body() body: unknown) {
+    const dto = RefreshSchema.parse(body);
+    return { success: true, data: await this.auth.refreshAccessToken(dto.refreshToken), error: null };
   }
 
   @Get('me')

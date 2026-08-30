@@ -1,6 +1,6 @@
 import type { Dictionary } from "../types";
 
-const sq: Dictionary = {
+const sq = {
   meta: {
     description:
       "Platformë call-center për thirrje dalëse, me numra VoIP dhe abonime — self-hosted ose hosted.",
@@ -153,6 +153,9 @@ const sq: Dictionary = {
     createAccount: "Krijo llogarinë",
     orgName: "Emri i organizatës",
     password: "Fjalëkalimi (min. 8 karaktere)",
+    registrationFailed: "Regjistrimi dështoi. Provo përsëri.",
+    serverUnreachable: "Serveri nuk arrihet. Kontrollo që API-ja është nisur.",
+    orgOptionalPlaceholder: "Emri i organizatës (opsional)",
   },
   login: {
     title: "Hyr",
@@ -163,6 +166,8 @@ const sq: Dictionary = {
     noAccount: "Nuk ke llogari?",
     createAccount: "Krijo një",
     sessionExpired: "Sesioni skadoi. Hyr përsëri.",
+    loginFailed: "Hyrja dështoi. Kontrollo email-in dhe fjalëkalimin.",
+    serverUnreachable: "Serveri nuk arrihet. Kontrollo që API-ja është nisur.",
   },
   health: {
     title: "Statusi i sistemit",

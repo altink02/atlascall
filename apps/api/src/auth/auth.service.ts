@@ -1,12 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
+import { getJwtSecret } from './jwt-config.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
+const JWT_SECRET = getJwtSecret();
 const JWT_EXPIRY = '8h';
 const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
 
@@ -98,9 +100,9 @@ export class AuthService {
     };
   }
 
-  async logout(userId: string) {
-    if (this.redis) {
-      await this.redis.del(`refresh:${userId}`);
+  async logout(userId: string, refreshToken?: string) {
+    if (this.redis && refreshToken) {
+      await this.redis.del(`refresh:${refreshToken}`);
     }
     return { success: true };
   }
@@ -142,6 +144,16 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PUBLIC_REGISTER !== 'true') {
+      const userCount = await prisma.user.count();
+      if (userCount > 0) {
+        throw new BadRequestException({
+          code: 'REGISTRATION_CLOSED',
+          message: 'Public registration is disabled. Contact your administrator.',
+        });
+      }
+    }
+
     const existing = await prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) throw new BadRequestException({ code: 'EMAIL_EXISTS', message: 'Email already registered' });
 
@@ -192,7 +204,7 @@ export class AuthService {
   }
 
   private generateRefreshToken(): string {
-    return Math.random().toString(36).substring(2) + Math.random().toString(36).substring(2);
+    return randomBytes(32).toString('base64url');
   }
 
   private async storeRefreshToken(userId: string, token: string) {

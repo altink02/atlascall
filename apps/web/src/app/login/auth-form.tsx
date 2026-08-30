@@ -14,6 +14,8 @@ type Props = {
   demoLabel: string;
   signupPrompt: string;
   signupLink: string;
+  loginFailed: string;
+  serverUnreachable: string;
   errorExpired?: string | undefined;
 };
 
@@ -26,6 +28,8 @@ export function AuthForm({
   demoLabel,
   signupPrompt,
   signupLink,
+  loginFailed,
+  serverUnreachable,
   errorExpired,
 }: Props) {
   const router = useRouter();
@@ -46,13 +50,13 @@ export function AuthForm({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.error?.message ?? json?.message ?? "Login failed");
+        setError(json?.error?.message ?? json?.message ?? loginFailed);
         return;
       }
       router.push("/app");
       router.refresh();
     } catch {
-      setError("Could not reach the server. Check that the API is running.");
+      setError(serverUnreachable);
     } finally {
       setLoading(false);
     }

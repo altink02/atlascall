@@ -30,6 +30,8 @@ export default async function LoginPage({ searchParams }: Props) {
         demoLabel={dict.signup.enterDemo}
         signupPrompt={dict.login.noAccount}
         signupLink={dict.login.createAccount}
+        loginFailed={dict.login.loginFailed}
+        serverUnreachable={dict.login.serverUnreachable}
         errorExpired={params.expired ? dict.login.sessionExpired : undefined}
       />
     </main>

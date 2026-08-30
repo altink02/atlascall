@@ -136,7 +136,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
             <RoleSwitcher role={role} label={dict.common.viewAs} roleLabels={dict.roles} />
           ) : (
             <button type="button" className={styles.logoutBtn} onClick={logout}>
-              Sign out
+              {dict.common.signOut}
             </button>
           )}
           <LanguageSwitcher locale={locale} label={dict.language} />
@@ -154,7 +154,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
             onClick={() => setNavOpen((open) => !open)}
           >
             <span className={styles.menuIcon} aria-hidden="true" />
-            <span>{navOpen ? dict.common.cancel : dict.nav.application}</span>
+            <span>{navOpen ? dict.common.closeMenu : dict.nav.application}</span>
           </button>
           <p className={styles.crumb}>
             {dict.brand} · {isDemo ? dict.common.demoBanner : user?.name ?? dict.roles[role]}

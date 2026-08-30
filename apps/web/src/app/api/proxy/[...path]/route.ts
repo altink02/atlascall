@@ -32,56 +32,88 @@ function allowedForRole(path: string, role: RoleCode): boolean {
   return false;
 }
 
+async function safeJson(res: Response): Promise<Record<string, unknown> | null> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 async function proxy(request: NextRequest, path: string) {
-  const jar = await cookies();
-  const mode = jar.get(AUTH_MODE_COOKIE)?.value;
-  const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+  try {
+    const jar = await cookies();
+    const mode = jar.get(AUTH_MODE_COOKIE)?.value;
+    const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
 
-  let role: RoleCode;
-  if (mode === "real" && token) {
-    const meRes = await fetch(`${API_BASE}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!meRes.ok) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    let role: RoleCode;
+    if (mode === "real" && token) {
+      const meRes = await fetch(`${API_BASE}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!meRes.ok) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const meJson = await safeJson(meRes);
+      if (!meJson?.data) {
+        // #region agent log
+        fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:me',message:'auth/me invalid json',data:{path,status:meRes.status},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
+        // #endregion
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      role = (meJson.data as { role: RoleCode }).role;
+    } else {
+      role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
     }
-    const meJson = await meRes.json();
-    role = meJson.data.role as RoleCode;
-  } else {
-    role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
+
+    if (!allowedForRole(path, role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const url = `${API_BASE}/${path}${request.nextUrl.search}`;
+    const headers = new Headers();
+    const contentType = request.headers.get("content-type");
+    if (contentType) headers.set("content-type", contentType);
+    if (mode === "real" && token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const init: RequestInit = {
+      method: request.method,
+      headers,
+      cache: "no-store",
+    };
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      init.body = await request.text();
+    }
+
+    const upstream = await fetch(url, init);
+    const body = await upstream.text();
+
+    if (upstream.status >= 500) {
+      // #region agent log
+      fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:upstream',message:'upstream 5xx',data:{path,status:upstream.status,preview:body.slice(0,120)},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
+      // #endregion
+    }
+
+    return new NextResponse(body, {
+      status: upstream.status,
+      headers: {
+        "content-type": upstream.headers.get("content-type") ?? "application/json",
+      },
+    });
+  } catch (err) {
+    // #region agent log
+    fetch('http://127.0.0.1:7862/ingest/553f7a95-5de6-4969-9ed8-d662d97ce683',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'425c7d'},body:JSON.stringify({sessionId:'425c7d',location:'api/proxy/route.ts:catch',message:'proxy route error',data:{path,err:err instanceof Error?err.message:'unknown'},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
+    // #endregion
+    return NextResponse.json(
+      { success: false, error: { code: "PROXY_ERROR", message: "Upstream request failed" } },
+      { status: 502 },
+    );
   }
-
-  if (!allowedForRole(path, role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const url = `${API_BASE}/${path}${request.nextUrl.search}`;
-  const headers = new Headers();
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  if (mode === "real" && token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  const init: RequestInit = {
-    method: request.method,
-    headers,
-    cache: "no-store",
-  };
-
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = await request.text();
-  }
-
-  const upstream = await fetch(url, init);
-  const body = await upstream.text();
-  return new NextResponse(body, {
-    status: upstream.status,
-    headers: {
-      "content-type": upstream.headers.get("content-type") ?? "application/json",
-    },
-  });
 }
 
 type Ctx = { params: Promise<{ path: string[] }> };

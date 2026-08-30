@@ -5,6 +5,7 @@ const prisma = new PrismaClient();
 
 interface ImportJob {
   id: string;
+  organizationId: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   total: number;
   imported: number;
@@ -22,6 +23,7 @@ export class CsvImportService {
     const jobId = 'job_' + Date.now() + '_' + Math.random().toString(36).substring(2);
     const job: ImportJob = {
       id: jobId,
+      organizationId,
       status: 'processing',
       total: 0,
       imported: 0,
@@ -135,8 +137,13 @@ export class CsvImportService {
     }
   }
 
-  getJobStatus(jobId: string): ImportJob | null {
-    return this.jobs.get(jobId) || null;
+  getJobStatus(jobId: string, organizationId: string | null, userRole: string): ImportJob | null {
+    const job = this.jobs.get(jobId);
+    if (!job) return null;
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && job.organizationId !== organizationId) {
+      return null;
+    }
+    return job;
   }
 
   private updateJob(jobId: string, updates: Partial<ImportJob>) {

@@ -7,6 +7,7 @@ import { useDictionary } from "@/i18n/client-dict";
 
 export function ComplianceClient() {
   const dict = useDictionary();
+  const cp = dict.compliancePage;
   const demo = dict.demo;
   const [activeTab, setActiveTab] = useState<"suppression" | "rules" | "consent">("suppression");
   const [suppressionTab, setSuppressionTab] = useState<"list" | "import">("list");
@@ -47,10 +48,10 @@ export function ComplianceClient() {
 
       <div className={cStyles.statsRow}>
         {[
-          { label: "DNC Entries", value: dncList.length.toString(), icon: "🚫", ok: true },
-          { label: "Consent Coverage", value: "94%", icon: "✓", ok: true },
-          { label: "Compliance Blocks", value: "12", icon: "🛑", ok: false },
-          { label: "Last Import", value: "2026-08-25", icon: "📥", ok: true },
+          { label: cp.statDncEntries, value: dncList.length.toString(), icon: "🚫", ok: true },
+          { label: cp.statConsentCoverage, value: "94%", icon: "✓", ok: true },
+          { label: cp.statComplianceBlocks, value: "12", icon: "🛑", ok: false },
+          { label: cp.statLastImport, value: "2026-08-25", icon: "📥", ok: true },
         ].map(({ label, value, icon, ok }) => (
           <div key={label} className={`${cStyles.statCard} ${!ok ? cStyles.statCardWarn : ""}`}>
             <span className={cStyles.statIcon}>{icon}</span>
@@ -62,9 +63,9 @@ export function ComplianceClient() {
 
       <div className={cStyles.tabRow}>
         {([
-          { key: "suppression" as const, label: "🚫 Suppression List (DNC)" },
-          { key: "consent" as const, label: "✓ Consent Tracking" },
-          { key: "rules" as const, label: "📋 Compliance Rules" },
+          { key: "suppression" as const, label: cp.tabSuppression },
+          { key: "consent" as const, label: cp.tabConsent },
+          { key: "rules" as const, label: cp.tabRules },
         ]).map(({ key, label }) => (
           <button
             key={key}
@@ -124,31 +125,31 @@ export function ComplianceClient() {
             <>
               <div className={cStyles.addForm}>
                 <div className={cStyles.formField}>
-                  <label className={cStyles.formLabel}>Add Phone Number</label>
+                  <label className={cStyles.formLabel}>{cp.addPhoneLabel}</label>
                   <input
                     type="tel"
                     className={cStyles.formInput}
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
-                    placeholder="+33612345678"
+                    placeholder={cp.phonePlaceholder}
                   />
                 </div>
                 <div className={cStyles.formField}>
-                  <label className={cStyles.formLabel}>Reason</label>
+                  <label className={cStyles.formLabel}>{cp.reasonLabel}</label>
                   <select
                     className={cStyles.formSelect}
                     value={suppressionReason}
                     onChange={(e) => setSuppressionReason(e.target.value)}
                   >
-                    <option value="user_requested">User Requested</option>
-                    <option value="legal">Legal / Court Order</option>
-                    <option value="wrong_number">Wrong Number</option>
-                    <option value="internal_blacklist">Internal Blacklist</option>
-                    <option value="other">Other</option>
+                    <option value="user_requested">{cp.reasonUserRequested}</option>
+                    <option value="legal">{cp.reasonLegal}</option>
+                    <option value="wrong_number">{cp.reasonWrongNumber}</option>
+                    <option value="internal_blacklist">{cp.reasonInternalBlacklist}</option>
+                    <option value="other">{cp.reasonOther}</option>
                   </select>
                 </div>
                 <button onClick={handleAddDnc} className={cStyles.addBtn} type="button">
-                  + Add to DNC
+                  {cp.addToDnc}
                 </button>
               </div>
 

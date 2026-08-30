@@ -1,6 +1,6 @@
 import type { Dictionary } from "../types";
 
-const en: Dictionary = {
+const en = {
   meta: {
     description:
       "Self-hosted and hosted outbound sales call-center platform with VoIP numbers and subscriptions.",
@@ -153,6 +153,9 @@ const en: Dictionary = {
     createAccount: "Create account",
     orgName: "Organization name",
     password: "Password (min 8 characters)",
+    registrationFailed: "Registration failed. Please try again.",
+    serverUnreachable: "Could not reach the server. Check that the API is running.",
+    orgOptionalPlaceholder: "Organization name (optional)",
   },
   login: {
     title: "Sign in",
@@ -163,6 +166,8 @@ const en: Dictionary = {
     noAccount: "No account yet?",
     createAccount: "Create one",
     sessionExpired: "Your session expired. Please sign in again.",
+    loginFailed: "Login failed. Check your email and password.",
+    serverUnreachable: "Could not reach the server. Check that the API is running.",
   },
   health: {
     title: "System status",

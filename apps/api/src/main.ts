@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { loadEnvFiles } from "./load-env.js";
+loadEnvFiles();
 import { NestFactory } from "@nestjs/core";
 import {
   FastifyAdapter,

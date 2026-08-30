@@ -20,3 +20,7 @@ export const ChangePasswordSchema = z.object({
 export type LoginDto = z.infer<typeof LoginSchema>;
 export type RegisterDto = z.infer<typeof RegisterSchema>;
 export type ChangePasswordDto = z.infer<typeof ChangePasswordSchema>;
+
+export const RefreshSchema = z.object({
+  refreshToken: z.string().min(16),
+});

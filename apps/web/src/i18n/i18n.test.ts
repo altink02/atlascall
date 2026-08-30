@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { getCatalog } from "./catalog.js";
 import en from "./messages/en.js";
 import sq from "./messages/sq.js";
 import fr from "./messages/fr.js";
-import type { Dictionary } from "./types.js";
+import { modulePagesEn, modulePagesFr, modulePagesSq } from "./messages/partials/module-pages.js";
 
 function leafKeys(obj: object, prefix = ""): string[] {
   const out: string[] = [];
@@ -15,7 +16,15 @@ function leafKeys(obj: object, prefix = ""): string[] {
 }
 
 describe("i18n dictionaries", () => {
-  it("keeps en / sq / fr keys in sync", () => {
+  it("keeps en / sq / fr keys in sync (merged catalogs)", () => {
+    const enKeys = leafKeys(getCatalog("en") as unknown as object).sort();
+    const sqKeys = leafKeys(getCatalog("sq") as unknown as object).sort();
+    const frKeys = leafKeys(getCatalog("fr") as unknown as object).sort();
+    expect(sqKeys).toEqual(enKeys);
+    expect(frKeys).toEqual(enKeys);
+  });
+
+  it("keeps base locale files in sync before merge", () => {
     const enKeys = leafKeys(en as unknown as object).sort();
     const sqKeys = leafKeys(sq as unknown as object).sort();
     const frKeys = leafKeys(fr as unknown as object).sort();
@@ -23,8 +32,17 @@ describe("i18n dictionaries", () => {
     expect(frKeys).toEqual(enKeys);
   });
 
+  it("keeps module partials in sync across locales", () => {
+    const enKeys = leafKeys(modulePagesEn as unknown as object).sort();
+    const sqKeys = leafKeys(modulePagesSq as unknown as object).sort();
+    const frKeys = leafKeys(modulePagesFr as unknown as object).sort();
+    expect(sqKeys).toEqual(enKeys);
+    expect(frKeys).toEqual(enKeys);
+  });
+
   it("defaults brand to AtlasCall in all locales", () => {
-    const all: Dictionary[] = [en, sq, fr];
-    for (const d of all) expect(d.brand).toBe("AtlasCall");
+    for (const locale of ["en", "sq", "fr"] as const) {
+      expect(getCatalog(locale).brand).toBe("AtlasCall");
+    }
   });
 });

@@ -85,6 +85,8 @@ export default async function HomePage() {
         status={dict.nav.status}
         openApp={dict.common.tryDemo}
         login={dict.login.submit}
+        menu={dict.common.menu}
+        close={dict.common.close}
       />
 
       {/* ─── Hero ─── */}

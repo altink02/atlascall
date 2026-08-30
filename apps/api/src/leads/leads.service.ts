@@ -161,8 +161,10 @@ export class LeadsService {
     return this.csvImport.processImport(userOrgId, userId, fileContent, columnMapping);
   }
 
-  async getImportStatus(jobId: string) {
-    return this.csvImport.getJobStatus(jobId);
+  async getImportStatus(jobId: string, userId: string, userOrgId: string | null, userRole: string) {
+    const job = this.csvImport.getJobStatus(jobId, userOrgId, userRole);
+    if (!job) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Import job not found' });
+    return job;
   }
 
   private normalizePhone(phone: string): string {

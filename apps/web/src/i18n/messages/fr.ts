@@ -1,6 +1,6 @@
 import type { Dictionary } from "../types";
 
-const fr: Dictionary = {
+const fr = {
   meta: {
     description:
       "Plateforme de centre d’appels sortants, auto-hébergée ou hébergée, avec numéros VoIP et abonnements.",
@@ -153,6 +153,9 @@ const fr: Dictionary = {
     createAccount: "Créer le compte",
     orgName: "Nom de l’organisation",
     password: "Mot de passe (8 caractères min.)",
+    registrationFailed: "Échec de l'inscription. Veuillez réessayer.",
+    serverUnreachable: "Impossible de joindre le serveur. Vérifiez que l'API est démarrée.",
+    orgOptionalPlaceholder: "Nom de l'organisation (optionnel)",
   },
   login: {
     title: "Connexion",
@@ -163,6 +166,8 @@ const fr: Dictionary = {
     noAccount: "Pas encore de compte ?",
     createAccount: "Créer un compte",
     sessionExpired: "Session expirée. Reconnectez-vous.",
+    loginFailed: "Échec de connexion. Vérifiez votre e-mail et mot de passe.",
+    serverUnreachable: "Impossible de joindre le serveur. Vérifiez que l'API est démarrée.",
   },
   health: {
     title: "Statut système",

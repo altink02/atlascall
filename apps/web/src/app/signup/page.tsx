@@ -33,6 +33,9 @@ export default async function SignupPage({ searchParams }: Props) {
         demoLabel={dict.signup.enterDemo}
         loginPrompt={dict.login.noAccount}
         loginLink={dict.login.submit}
+        registrationFailed={dict.signup.registrationFailed}
+        serverUnreachable={dict.signup.serverUnreachable}
+        orgOptionalPlaceholder={dict.signup.orgOptionalPlaceholder}
         noCharge={dict.signup.noCharge}
       />
     </main>
