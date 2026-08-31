@@ -17,10 +17,27 @@ type HealthPayload = {
 
 async function fetchHealth(): Promise<HealthPayload | null> {
   const base = process.env.API_URL ?? "http://localhost:4000";
+  const token = process.env.HEALTH_INTERNAL_SECRET?.trim();
   try {
-    const res = await fetch(`${base}/health`, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as HealthPayload;
+    if (token) {
+      const res = await fetch(`${base}/health`, {
+        cache: "no-store",
+        headers: { "X-Health-Token": token },
+      });
+      if (res.ok) return (await res.json()) as HealthPayload;
+    }
+
+    const live = await fetch(`${base}/health/live`, { cache: "no-store" });
+    if (!live.ok) return null;
+    const body = (await live.json()) as { status?: string };
+    if (body.status !== "ok") return null;
+
+    return {
+      status: "ok",
+      version: "—",
+      components: [{ name: "api", status: "ok", detail: "Live probe" }],
+      checkedAt: new Date().toISOString(),
+    };
   } catch {
     return null;
   }
