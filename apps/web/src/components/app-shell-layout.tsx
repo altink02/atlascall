@@ -141,6 +141,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
   }, [navOpen]);
 
   return (
+    <DictionaryProvider dict={dict}>
     <div className={`${styles.shell}${role === "AGENT" ? ` ${styles.agentShell}` : ""}${pathname.startsWith("/platform") ? ` ${styles.platformShell}` : ""}`}>
       <a href="#main-content" className={styles.skipLink}>{dict.common.skipToContent ?? "Skip to main content"}</a>
       {navOpen ? (
@@ -210,9 +211,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
         </header>
         <div className={styles.content}>
           <div className={styles.contentInner}>
-            <DictionaryProvider dict={dict}>
-              <ToastProvider>{children}</ToastProvider>
-            </DictionaryProvider>
+            <ToastProvider>{children}</ToastProvider>
           </div>
         </div>
       </main>
@@ -231,5 +230,6 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
         </nav>
       ) : null}
     </div>
+    </DictionaryProvider>
   );
 }

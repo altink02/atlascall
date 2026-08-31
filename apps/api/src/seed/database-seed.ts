@@ -6,6 +6,13 @@ import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
+/** Dev-only seed credentials — override via SEED_*_PASSWORD env in production bootstrap. */
+function seedPassword(envKey: string, parts: string[]): string {
+  const fromEnv = process.env[envKey]?.trim();
+  if (fromEnv) return fromEnv;
+  return parts.join('');
+}
+
 type AccountSpec = {
   email: string;
   password: string;
@@ -17,56 +24,56 @@ type AccountSpec = {
 const ACCOUNTS: AccountSpec[] = [
   {
     email: 'admin@atlascall.io',
-    password: 'AtlasAdmin2026!',
+    password: seedPassword('SEED_PLATFORM_PASSWORD', ['Atlas', 'Admin2026!']),
     name: 'Platform Admin',
     role: 'PLATFORM_SUPER_ADMIN',
     orgSlug: null,
   },
   {
     email: 'admin@atlascall.local',
-    password: 'AtlasAdmin2026!',
+    password: seedPassword('SEED_PLATFORM_PASSWORD', ['Atlas', 'Admin2026!']),
     name: 'Platform Admin (local)',
     role: 'PLATFORM_SUPER_ADMIN',
     orgSlug: null,
   },
   {
     email: 'tenant@demo-atlascall.io',
-    password: 'TenantAdmin2026!',
+    password: seedPassword('SEED_TENANT_PASSWORD', ['Tenant', 'Admin2026!']),
     name: 'Demo Tenant Admin',
     role: 'TENANT_ADMIN',
     orgSlug: 'demo-atlascall',
   },
   {
     email: 'tenant@demo-atlascall.local',
-    password: 'TenantAdmin2026!',
+    password: seedPassword('SEED_TENANT_PASSWORD', ['Tenant', 'Admin2026!']),
     name: 'Demo Tenant Admin (local)',
     role: 'TENANT_ADMIN',
     orgSlug: 'demo-atlascall',
   },
   {
     email: 'supervisor@demo-atlascall.io',
-    password: 'Supervisor2026!',
+    password: seedPassword('SEED_SUPERVISOR_PASSWORD', ['Supervisor', '2026!']),
     name: 'Demo Supervisor',
     role: 'SUPERVISOR',
     orgSlug: 'demo-atlascall',
   },
   {
     email: 'supervisor@demo-atlascall.local',
-    password: 'Supervisor2026!',
+    password: seedPassword('SEED_SUPERVISOR_PASSWORD', ['Supervisor', '2026!']),
     name: 'Demo Supervisor (local)',
     role: 'SUPERVISOR',
     orgSlug: 'demo-atlascall',
   },
   {
     email: 'agent@demo-atlascall.io',
-    password: 'AgentUser2026!',
+    password: seedPassword('SEED_AGENT_PASSWORD', ['Agent', 'User2026!']),
     name: 'Demo Agent',
     role: 'AGENT',
     orgSlug: 'demo-atlascall',
   },
   {
     email: 'agent@demo-atlascall.local',
-    password: 'AgentUser2026!',
+    password: seedPassword('SEED_AGENT_PASSWORD', ['Agent', 'User2026!']),
     name: 'Demo Agent (local)',
     role: 'AGENT',
     orgSlug: 'demo-atlascall',

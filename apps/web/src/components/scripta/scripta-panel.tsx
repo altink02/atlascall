@@ -10,6 +10,7 @@ import {
   writeScriptaStore,
 } from "@/lib/scripta";
 import { useToast } from "@/components/app-toast";
+import { safeDataAttachmentUrl } from "@/lib/safe-url";
 import styles from "./scripta-panel.module.css";
 
 type LeadCtx = {
@@ -286,9 +287,21 @@ export function ScriptaPanel({
               <ul>
                 {script.attachments.map((att) => (
                   <li key={att.id}>
-                    <a href={`data:${att.mimeType};base64,${att.content}`} download={att.name}>
+                    <button
+                      type="button"
+                      className={styles.attachmentBtn}
+                      onClick={() => {
+                        const dataUrl = safeDataAttachmentUrl(att.mimeType, att.content);
+                        if (!dataUrl) return;
+                        const link = document.createElement("a");
+                        link.href = dataUrl;
+                        link.download = att.name;
+                        link.rel = "noopener";
+                        link.click();
+                      }}
+                    >
                       {att.name}
-                    </a>
+                    </button>
                   </li>
                 ))}
               </ul>

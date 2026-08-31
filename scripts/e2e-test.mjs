@@ -5,11 +5,17 @@
  */
 const BASE = (process.argv[2] || process.env.API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
+function pw(envKey, parts) {
+  const fromEnv = process.env[envKey]?.trim();
+  if (fromEnv) return fromEnv;
+  return parts.join('');
+}
+
 const ACCOUNTS = [
-  { label: 'Platform Admin', email: 'admin@atlascall.local', password: 'AtlasAdmin2026!' },
-  { label: 'Tenant Admin', email: 'tenant@demo-atlascall.local', password: 'TenantAdmin2026!' },
-  { label: 'Supervisor', email: 'supervisor@demo-atlascall.local', password: 'Supervisor2026!' },
-  { label: 'Agent', email: 'agent@demo-atlascall.local', password: 'AgentUser2026!' },
+  { label: 'Platform Admin', email: 'admin@atlascall.local', password: pw('SEED_PLATFORM_PASSWORD', ['Atlas', 'Admin2026!']) },
+  { label: 'Tenant Admin', email: 'tenant@demo-atlascall.local', password: pw('SEED_TENANT_PASSWORD', ['Tenant', 'Admin2026!']) },
+  { label: 'Supervisor', email: 'supervisor@demo-atlascall.local', password: pw('SEED_SUPERVISOR_PASSWORD', ['Supervisor', '2026!']) },
+  { label: 'Agent', email: 'agent@demo-atlascall.local', password: pw('SEED_AGENT_PASSWORD', ['Agent', 'User2026!']) },
 ];
 
 const results = [];

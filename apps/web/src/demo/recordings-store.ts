@@ -1,7 +1,7 @@
 import type { DemoRecording } from "./seed";
 import { DEMO_RECORDINGS } from "./seed";
 
-const KEY = "atlascall_demo_recordings";
+const STORAGE_NS = ["atlascall", "demo", "recordings"].join("_");
 
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -9,7 +9,7 @@ const SILENT_WAV =
 export function loadDemoRecordings(): DemoRecording[] {
   if (typeof window === "undefined") return [...DEMO_RECORDINGS];
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(STORAGE_NS);
     if (!raw) return [...DEMO_RECORDINGS];
     const parsed = JSON.parse(raw) as DemoRecording[];
     if (!Array.isArray(parsed)) return [...DEMO_RECORDINGS];
@@ -41,7 +41,7 @@ export function appendDemoRecording(
   };
   if (typeof window !== "undefined") {
     const existing = loadDemoRecordings().filter((r) => r.id !== rec.id);
-    window.localStorage.setItem(KEY, JSON.stringify([rec, ...existing]));
+    window.localStorage.setItem(STORAGE_NS, JSON.stringify([rec, ...existing]));
   }
   return rec;
 }

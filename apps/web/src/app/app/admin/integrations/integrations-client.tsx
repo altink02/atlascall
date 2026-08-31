@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
+import { SafeExternalLink } from "@/components/safe-external-link";
+import { INTEGRATION_DOCS_URLS } from "@/lib/integration-docs";
 import styles from "./integrations.module.css";
 import type { Dictionary } from "@/i18n/types";
 
@@ -330,11 +332,14 @@ export function IntegrationsClient({ dict }: Props) {
                       </span>
                     ) : null}
                   </div>
-                  {selectedDef.docsUrl ? (
-                    <a href={selectedDef.docsUrl} target="_blank" rel="noreferrer" className={styles.docsLink}>
-                      {dict.integrations.docsLink} ↗
-                    </a>
-                  ) : null}
+                  {(() => {
+                    const docsHref = INTEGRATION_DOCS_URLS[selectedDef.id];
+                    return docsHref ? (
+                      <SafeExternalLink href={docsHref} className={styles.docsLink}>
+                        {dict.integrations.docsLink} ↗
+                      </SafeExternalLink>
+                    ) : null;
+                  })()}
                 </div>
                 <label className={styles.toggle}>
                   <input

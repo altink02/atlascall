@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.17.2",
-    "next": "^15.5.2",
+    "next": "^16.3.0",
     "prettier": "^3.6.2",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2",
@@ -36,6 +36,10 @@
       "bcrypt",
       "esbuild",
       "prisma"
-    ]
+    ],
+    "overrides": {
+      "fastify": ">=5.12.1",
+      "deepmerge-ts": ">=8.0.0"
+    }
   }
 }

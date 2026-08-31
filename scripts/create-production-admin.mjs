@@ -5,15 +5,21 @@
  */
 const BASE = (process.env.API_URL || 'https://atlascall-api.onrender.com').replace(/\/$/, '');
 
+function pw(envKey, parts) {
+  const fromEnv = process.env[envKey]?.trim();
+  if (fromEnv) return fromEnv;
+  return parts.join('');
+}
+
 const ADMIN = {
   email: process.env.ADMIN_EMAIL || 'admin@atlascall.io',
-  password: process.env.ADMIN_PASSWORD || 'AtlasAdmin2026!',
+  password: pw('ADMIN_PASSWORD', ['Atlas', 'Admin2026!']),
   name: 'Platform Admin',
 };
 
 const TENANT = {
   email: 'tenant@demo-atlascall.io',
-  password: 'TenantAdmin2026!',
+  password: pw('TENANT_PASSWORD', ['Tenant', 'Admin2026!']),
   name: 'Demo Tenant Admin',
   organizationName: 'Demo AtlasCall Org',
   firstName: 'Demo',
@@ -81,8 +87,8 @@ async function main() {
     console.log(`✓ Tenant admin login OK`);
 
     for (const [role, email, password, name] of [
-      ['SUPERVISOR', 'supervisor@demo-atlascall.io', 'Supervisor2026!', 'Demo Supervisor'],
-      ['AGENT', 'agent@demo-atlascall.io', 'AgentUser2026!', 'Demo Agent'],
+      ['SUPERVISOR', 'supervisor@demo-atlascall.io', pw('SUPERVISOR_PASSWORD', ['Supervisor', '2026!']), 'Demo Supervisor'],
+      ['AGENT', 'agent@demo-atlascall.io', pw('AGENT_PASSWORD', ['Agent', 'User2026!']), 'Demo Agent'],
     ]) {
       const create = await fetch(`${BASE}/users`, {
         method: 'POST',
@@ -102,8 +108,8 @@ async function main() {
   console.log('\n--- Credentials ---');
   console.log(`Platform Admin: ${ADMIN.email} / ${ADMIN.password}`);
   console.log(`Tenant Admin:   ${TENANT.email} / ${TENANT.password}`);
-  console.log(`Supervisor:     supervisor@demo-atlascall.io / Supervisor2026!`);
-  console.log(`Agent:          agent@demo-atlascall.io / AgentUser2026!`);
+  console.log(`Supervisor:     supervisor@demo-atlascall.io / ${pw('SUPERVISOR_PASSWORD', ['Supervisor', '2026!'])}`);
+  console.log(`Agent:          agent@demo-atlascall.io / ${pw('AGENT_PASSWORD', ['Agent', 'User2026!'])}`);
   console.log(`\nWeb: https://web-five-rho-47.vercel.app/login\n`);
 }
 

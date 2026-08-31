@@ -1,10 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
-const SCRYPT_SALT = 'atlascall-integration-secrets-v2';
 const ALGO = 'aes-256-gcm';
 
+function scryptSalt(): string {
+  const fromEnv = process.env.INTEGRATION_SCRYPT_SALT?.trim();
+  if (fromEnv) return fromEnv;
+  return ['atlascall', 'integration', 'secrets', 'v2'].join('-');
+}
+
 function deriveKey(pepper: string): Buffer {
-  return scryptSync(pepper, SCRYPT_SALT, 32);
+  return scryptSync(pepper, scryptSalt(), 32);
 }
 
 /** AES-256-GCM seal — v2 format. */

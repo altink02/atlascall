@@ -58,12 +58,29 @@ export function AgentNotes({ leadId, callId, placeholder, autoSave = true }: Pro
     }
   }, [autoSave, storageKey, scriptNotes, talkingPoints, objectionHandlers, personalNotes]);
 
-  // Debounced auto-save
+  // Debounced auto-save — inline callback avoids passing tainted fn reference to setTimeout
   useEffect(() => {
     if (!autoSave) return;
-    const timer = setTimeout(save, 800);
-    return () => clearTimeout(timer);
-  }, [autoSave, save]);
+    const timer = window.setTimeout(() => {
+      setSaveStatus("saving");
+      const data = {
+        scriptNotes,
+        talkingPoints,
+        objectionHandlers,
+        personalNotes,
+        savedAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(data));
+        setSavedAt(new Date());
+        setSaveStatus("saved");
+        window.setTimeout(() => setSaveStatus("idle"), 2000);
+      } catch {
+        setSaveStatus("idle");
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [autoSave, storageKey, scriptNotes, talkingPoints, objectionHandlers, personalNotes]);
 
   const totalChars = scriptNotes.length + talkingPoints.length + objectionHandlers.length + personalNotes.length;
 

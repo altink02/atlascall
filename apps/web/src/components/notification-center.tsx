@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDictionary } from "@/i18n/client-dict";
+import { safeAppHref } from "@/lib/safe-url";
 import type { AuthMode } from "@/auth/session-config";
 import styles from "./notification-center.module.css";
 
@@ -22,6 +23,7 @@ type Props = {
 
 export function NotificationCenter({ mode }: Props) {
   const dict = useDictionary();
+  const router = useRouter();
   const nc = dict.notificationCenter ?? {
     title: "Notifications",
     markAllRead: "Mark all read",
@@ -45,7 +47,12 @@ export function NotificationCenter({ mode }: Props) {
       if (!res.ok) return;
       const json = await res.json();
       if (json.success && json.data) {
-        setItems(json.data.items ?? []);
+        setItems(
+          (json.data.items ?? []).map((n: NotificationItem) => ({
+            ...n,
+            href: safeAppHref(n.href),
+          })),
+        );
         setUnreadCount(json.data.unreadCount ?? 0);
       }
     } catch {
@@ -105,13 +112,15 @@ export function NotificationCenter({ mode }: Props) {
             {items.length === 0 ? (
               <p className={styles.empty}>{nc.empty}</p>
             ) : (
-              items.map((n) => (
+              items.map((n) => {
+                const safeHref = safeAppHref(n.href);
+                return (
                 <div
                   key={n.id}
                   className={n.read ? styles.item : `${styles.item} ${styles.unread}`}
                   onClick={() => {
                     if (!n.read) markRead(n.id);
-                    if (n.href) window.location.href = n.href;
+                    if (safeHref) router.push(safeHref);
                   }}
                   onKeyDown={() => {}}
                   role="button"
@@ -119,13 +128,13 @@ export function NotificationCenter({ mode }: Props) {
                 >
                   <div className={styles.itemTitle}>{n.title}</div>
                   {n.body ? <div className={styles.itemBody}>{n.body}</div> : null}
-                  {n.href ? (
-                    <Link href={n.href} className={styles.itemLink} onClick={(e) => e.stopPropagation()}>
+                  {safeHref ? (
+                    <span className={styles.itemLink} aria-hidden>
                       →
-                    </Link>
+                    </span>
                   ) : null}
                 </div>
-              ))
+              );})
             )}
           </div>
         </div>
