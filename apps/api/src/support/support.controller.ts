@@ -1,6 +1,8 @@
 import { Controller, Get, Post, Body, Param, UseGuards, Inject } from '@nestjs/common';
 import { SupportService } from './support.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { PermissionsGuard } from '../auth/permissions.guard.js';
+import { RequirePermissions } from '../auth/rbac.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { z } from 'zod';
 
@@ -16,12 +18,15 @@ const ReplySchema = z.object({
   body: z.string().min(1).max(4000),
 });
 
+const SUPPORT_READ = ['agent.desktop', 'tenant.users.manage', 'tenant.settings.manage', 'platform.tenants.manage'] as const;
+
 @Controller('support')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class SupportController {
   constructor(@Inject(SupportService) private readonly support: SupportService) {}
 
   @Get('tickets')
+  @RequirePermissions(...SUPPORT_READ)
   async list(@CurrentUser() user: any) {
     const data =
       user.role === 'PLATFORM_SUPER_ADMIN'
@@ -31,6 +36,7 @@ export class SupportController {
   }
 
   @Get('unread')
+  @RequirePermissions('platform.tenants.manage')
   async unread(@CurrentUser() user: any) {
     if (user.role !== 'PLATFORM_SUPER_ADMIN') {
       return { success: true, data: { count: 0 }, error: null };
@@ -39,6 +45,7 @@ export class SupportController {
   }
 
   @Get('tickets/:id')
+  @RequirePermissions(...SUPPORT_READ)
   async get(@Param('id') id: string, @CurrentUser() user: any) {
     return {
       success: true,
@@ -48,6 +55,7 @@ export class SupportController {
   }
 
   @Post('tickets')
+  @RequirePermissions(...SUPPORT_READ)
   async create(@Body() body: unknown, @CurrentUser() user: any) {
     const dto = CreateTicketSchema.parse(body);
     return {
@@ -62,9 +70,10 @@ export class SupportController {
   }
 
   @Post('tickets/:id/reply')
+  @RequirePermissions(...SUPPORT_READ)
   async reply(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
     const dto = ReplySchema.parse(body);
-    const senderRole = user.role === 'PLATFORM_SUPER_ADMIN' ? 'admin' as const : 'client' as const;
+    const senderRole = user.role === 'PLATFORM_SUPER_ADMIN' ? ('admin' as const) : ('client' as const);
     const senderName = user.role === 'PLATFORM_SUPER_ADMIN' ? 'Platform Support' : (user.name ?? user.email ?? 'Client');
     return {
       success: true,
@@ -74,8 +83,9 @@ export class SupportController {
   }
 
   @Post('tickets/:id/read')
+  @RequirePermissions(...SUPPORT_READ)
   async markRead(@Param('id') id: string, @CurrentUser() user: any) {
-    const reader = user.role === 'PLATFORM_SUPER_ADMIN' ? 'admin' as const : 'client' as const;
+    const reader = user.role === 'PLATFORM_SUPER_ADMIN' ? ('admin' as const) : ('client' as const);
     return {
       success: true,
       data: await this.support.markRead(id, reader, user.role, user.email),

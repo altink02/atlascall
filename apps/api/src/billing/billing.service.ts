@@ -7,6 +7,7 @@ import {
   type SubscriptionStatus,
 } from "@atlascall/billing";
 import { PrismaClient } from "@prisma/client";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const prisma = new PrismaClient();
 
@@ -138,5 +139,92 @@ export class BillingService {
 
     const session = (await res.json()) as { id: string; url: string };
     return { sessionId: session.id, url: session.url };
+  }
+
+  /** Increment billable minutes after completed talk time. */
+  async recordMinutesUsed(organizationId: string, durationSec: number): Promise<void> {
+    if (durationSec <= 0) return;
+    const minutes = Math.max(1, Math.ceil(durationSec / 60));
+    await prisma.subscription.updateMany({
+      where: { organizationId },
+      data: { minutesUsed: { increment: minutes } },
+    });
+  }
+
+  verifyStripeSignature(payload: Buffer, signatureHeader: string): boolean {
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!secret) return process.env.NODE_ENV !== 'production';
+
+    const parts = signatureHeader.split(',').reduce<Record<string, string>>((acc, part) => {
+      const [k, v] = part.split('=');
+      if (k && v) acc[k] = v;
+      return acc;
+    }, {});
+    const timestamp = parts.t;
+    const sig = parts.v1;
+    if (!timestamp || !sig) return false;
+
+    const ts = Number.parseInt(timestamp, 10);
+    if (!Number.isFinite(ts) || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) {
+      return false;
+    }
+
+    const signed = `${timestamp}.${payload.toString('utf8')}`;
+    const expected = createHmac('sha256', secret).update(signed).digest('hex');
+    try {
+      return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+    } catch {
+      return false;
+    }
+  }
+
+  async handleStripeWebhook(rawBody: Buffer, signature: string) {
+    if (!this.verifyStripeSignature(rawBody, signature)) {
+      throw new BadRequestException({ code: 'INVALID_SIGNATURE', message: 'Stripe signature verification failed' });
+    }
+
+    const event = JSON.parse(rawBody.toString('utf8')) as {
+      type: string;
+      data: { object: Record<string, unknown> };
+    };
+
+    switch (event.type) {
+      case 'checkout.session.completed': {
+        const session = event.data.object;
+        const orgId = session.metadata as { organizationId?: string; planCode?: string } | undefined;
+        const organizationId = orgId?.organizationId;
+        const planCode = (orgId?.planCode ?? 'growth') as PlanCode;
+        if (organizationId) {
+          await prisma.subscription.upsert({
+            where: { organizationId },
+            create: {
+              organizationId,
+              planCode,
+              status: 'active',
+              seatsUsed: 0,
+              didsUsed: 0,
+              minutesUsed: 0,
+            },
+            update: { planCode, status: 'active' },
+          });
+        }
+        return { type: event.type, synced: Boolean(organizationId) };
+      }
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted': {
+        const sub = event.data.object as { metadata?: { organizationId?: string }; status?: string };
+        const organizationId = sub.metadata?.organizationId;
+        if (organizationId) {
+          const status = (sub.status ?? 'canceled') as SubscriptionStatus;
+          await prisma.subscription.updateMany({
+            where: { organizationId },
+            data: { status },
+          });
+        }
+        return { type: event.type, synced: Boolean(organizationId) };
+      }
+      default:
+        return { type: event.type, synced: false };
+    }
   }
 }

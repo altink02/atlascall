@@ -35,6 +35,8 @@ type Props = {
   canEdit?: boolean;
   /** Option D: agents edit personal copy, not master script */
   usePersonalCopy?: boolean;
+  /** Option D: scope personal copy per campaign */
+  campaignId?: string | null;
   labels: Labels;
 };
 
@@ -44,6 +46,7 @@ export function ScriptaPanel({
   authMode = "demo",
   canEdit = false,
   usePersonalCopy = false,
+  campaignId = null,
   labels,
 }: Props) {
   const { notify } = useToast();
@@ -65,7 +68,8 @@ export function ScriptaPanel({
         if (!master) return;
 
         if (usePersonalCopy && canEdit) {
-          const copyRes = await fetch(`/api/proxy/scripts/${master.id}/agent-copy`);
+          const copyQuery = campaignId ? `?campaignId=${encodeURIComponent(campaignId)}` : "";
+          const copyRes = await fetch(`/api/proxy/scripts/${master.id}/agent-copy${copyQuery}`);
           if (copyRes.ok) {
             const copyJson = await copyRes.json();
             const copy = copyJson.data as {
@@ -111,7 +115,7 @@ export function ScriptaPanel({
       window.removeEventListener("scripta-updated", onUpdate);
       window.removeEventListener("storage", onUpdate);
     };
-  }, [authMode]);
+  }, [authMode, campaignId, canEdit, usePersonalCopy]);
 
   async function saveScript() {
     if (!script || !canEdit) return;

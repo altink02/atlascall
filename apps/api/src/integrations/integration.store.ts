@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -12,6 +11,7 @@ import {
   type IntegrationTestResult,
   type UpsertIntegrationInput,
 } from "@atlascall/integrations";
+import { requireIntegrationPepper, sealSecret, unsealSecret } from "./secret-crypto.js";
 
 type StoredRow = {
   definitionId: string;
@@ -41,10 +41,7 @@ export class IntegrationStore {
 
   constructor(dataDir = path.join(process.cwd(), "data")) {
     this.filePath = path.join(dataDir, "integrations.json");
-    this.pepper =
-      process.env.INTEGRATION_SECRETS_PEPPER ??
-      process.env.SESSION_SECRET ??
-      "dev-only-pepper-change-me-32chars!!";
+    this.pepper = requireIntegrationPepper();
     mkdirSync(dataDir, { recursive: true });
     if (!existsSync(this.filePath)) {
       this.write({ version: 1, rows: defaultRows() });
@@ -78,12 +75,12 @@ export class IntegrationStore {
 
     const sealedSecrets = { ...existing.sealedSecrets };
     for (const [k, v] of Object.entries(split.secrets)) {
-      sealedSecrets[k] = seal(v, this.pepper);
+      sealedSecrets[k] = sealSecret(v, this.pepper);
     }
     // Also accept secrets bag separately
     if (input.secrets) {
       for (const [k, v] of Object.entries(input.secrets)) {
-        if (v) sealedSecrets[k] = seal(v, this.pepper);
+        if (v) sealedSecrets[k] = sealSecret(v, this.pepper);
       }
     }
 
@@ -130,7 +127,7 @@ export class IntegrationStore {
     const row = store.rows[definitionId];
     const sealed = row?.sealedSecrets[key];
     if (!sealed) return undefined;
-    return unseal(sealed, this.pepper);
+    return unsealSecret(sealed, this.pepper);
   }
 
   private toPublic(definitionId: string, row: StoredRow): IntegrationConfigPublic {
@@ -198,37 +195,6 @@ function defaultRow(definitionId: string, enabled = false): StoredRow {
     sealedSecrets: {},
     updatedAt: new Date().toISOString(),
   };
-}
-
-/** Simple seal for foundation — replace with libsodium/KMS before production secrets audit. */
-function seal(value: string, pepper: string): string {
-  const iv = randomBytes(8).toString("hex");
-  const mac = createHash("sha256")
-    .update(pepper)
-    .update(iv)
-    .update(value)
-    .digest("hex")
-    .slice(0, 16);
-  const payload = Buffer.from(value, "utf8").toString("base64url");
-  return `v1.${iv}.${mac}.${payload}`;
-}
-
-function unseal(sealed: string, pepper: string): string {
-  const parts = sealed.split(".");
-  if (parts.length !== 4 || parts[0] !== "v1") {
-    throw new Error("Invalid sealed secret");
-  }
-  const [, iv, mac, payload] = parts;
-  if (!iv || !mac || !payload) throw new Error("Invalid sealed secret");
-  const value = Buffer.from(payload, "base64url").toString("utf8");
-  const expect = createHash("sha256")
-    .update(pepper)
-    .update(iv)
-    .update(value)
-    .digest("hex")
-    .slice(0, 16);
-  if (expect !== mac) throw new Error("Secret integrity check failed");
-  return value;
 }
 
 export function assertNoSecretLeak(body: unknown): void {

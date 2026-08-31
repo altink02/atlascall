@@ -136,9 +136,20 @@ async function ensureUser(spec: AccountSpec, organizationId: string | null) {
   const passwordHash = await bcrypt.hash(spec.password, 12);
   const existing = await prisma.user.findUnique({ where: { email: spec.email } });
   if (existing) {
+    const updateData: {
+      name: string;
+      role: AccountSpec['role'];
+      active: boolean;
+      organizationId: string | null;
+      passwordHash?: string;
+    } = { name: spec.name, role: spec.role, active: true, organizationId };
+    // Never reset passwords on re-seed in production — prevents known-credential exposure.
+    if (process.env.NODE_ENV !== 'production') {
+      updateData.passwordHash = passwordHash;
+    }
     await prisma.user.update({
       where: { id: existing.id },
-      data: { name: spec.name, role: spec.role, active: true, organizationId, passwordHash },
+      data: updateData,
     });
     return existing;
   }
@@ -254,7 +265,7 @@ async function ensureDemoData(orgId: string) {
   if (existingRec === 0) {
     const demoLead = await prisma.lead.findFirst({ where: { organizationId: orgId } });
     if (demoLead) {
-      await prisma.callRecording.create({
+      const recording = await prisma.callRecording.create({
         data: {
           organizationId: orgId,
           callId: `seed-call-${demoLead.id}`,
@@ -263,10 +274,14 @@ async function ensureDemoData(orgId: string) {
           campaignName: campaign.name,
           direction: 'outbound',
           durationSec: 45,
-          storagePath: `demo/${demoLead.id}.wav`,
+          storagePath: 'pending',
           mimeType: 'audio/wav',
           sizeBytes: 0,
         },
+      });
+      await prisma.callRecording.update({
+        where: { id: recording.id },
+        data: { storagePath: `demo/${recording.id}.wav` },
       });
     }
   }

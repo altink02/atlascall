@@ -667,6 +667,31 @@
   gap: 0.75rem;
 }
 
+.preflightList {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.preflightPass {
+  color: var(--success, #16a34a);
+  font-size: 0.9rem;
+}
+
+.preflightFail {
+  color: var(--error, #ef4444);
+  font-size: 0.9rem;
+}
+
+.preflightWarn {
+  margin: 0.75rem 0 0;
+  color: var(--error, #ef4444);
+  font-size: 0.88rem;
+}
+
 /* ─── Modal footer ───────────────────────────────────────────────────────── */
 
 .modalFooter {
@@ -770,5 +795,20 @@
   .timeRow,
   .retryRow {
     grid-template-columns: 1fr;
+  }
+
+  .modal {
+    width: calc(100% - 1rem);
+    max-height: 92dvh;
+    margin: 0.5rem;
+  }
+
+  .modalBody {
+    max-height: 55dvh;
+    overflow-y: auto;
+  }
+
+  .preflightList {
+    font-size: 0.85rem;
   }
 }

@@ -146,7 +146,12 @@ See `docs/PRODUCTION_AUDIT.md` and `docs/FEATURE_AUDIT.md` for gaps.
 - [`SPEC.md`](../SPEC.md) — full product spec
 - [`docs/GITHUB_RESEARCH_AND_IMPLEMENTATION_COMMAND.md`](./GITHUB_RESEARCH_AND_IMPLEMENTATION_COMMAND.md) — **GitHub research + full audit command**
 - [`docs/GITHUB_REFERENCES_EXTENDED.md`](./GITHUB_REFERENCES_EXTENDED.md) — **30+ repos catalog + patterns (2026-08-31)**
-- [`docs/REFERENCE_MATRIX.md`](./REFERENCE_MATRIX.md) — module comparison matrix
+- [`docs/REFERENCE_MATRIX.md`](./REFERENCE_MATRIX.md) — module comparison matrix (v1)
+- [`docs/REFERENCE_MATRIX_V2.md`](./REFERENCE_MATRIX_V2.md) — **deep research matrix (2026-08-31, 62 repos)**
+- [`docs/ATLASCALL_MISSING_FEATURES.md`](./ATLASCALL_MISSING_FEATURES.md) — **missing features by module + top 50**
+- [`docs/ATLASCALL_DO_NOT_BUILD.md`](./ATLASCALL_DO_NOT_BUILD.md) — **explicit anti-scope list**
+- [`docs/ATLASCALL_PRODUCT_ROADMAP_RESEARCH.md`](./ATLASCALL_PRODUCT_ROADMAP_RESEARCH.md) — **Foundation→Enterprise blueprint**
+- [`docs/ATLASCALL_DECISIONS_REQUIRED.md`](./ATLASCALL_DECISIONS_REQUIRED.md) — **18 human decision gates**
 - [`docs/GITHUB_CODE_ADOPTION_MAP.md`](./GITHUB_CODE_ADOPTION_MAP.md) — **file-level repo → AtlasCall path map (copy/adapt)**
 - [`docs/AI_HANDOFF.md`](./AI_HANDOFF.md) — handoff for next AI session
 - [`docs/ROLES_AND_TENANCY.md`](./ROLES_AND_TENANCY.md) — RBAC model

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SipClientConfig } from "@/app/api/telephony/sip-config/route";
+import type { AuthMode } from "@/auth/session-config";
 import styles from "./softphone-panel.module.css";
 
 export type SoftphoneCallState =
@@ -17,6 +18,7 @@ type Props = {
   phoneNumber: string;
   leadName?: string;
   disabled?: boolean;
+  authMode?: AuthMode;
   onCallStart?: () => void;
   onCallEnd?: (durationSec: number) => void;
   labels: {
@@ -33,6 +35,7 @@ type Props = {
     hold: string;
     sipReady: string;
     sipSimulated: string;
+    sipRequired?: string;
   };
 };
 
@@ -48,6 +51,7 @@ export function SoftphonePanel({
   phoneNumber,
   leadName,
   disabled,
+  authMode = "demo",
   onCallStart,
   onCallEnd,
   labels,
@@ -59,12 +63,20 @@ export function SoftphonePanel({
   const sessionRef = useRef<{ bye?: () => void; terminate?: () => void } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const allowSimulation = authMode === "demo";
+  const sipReady = Boolean(sipConfig?.configured);
+  const realModeBlocked = authMode === "real" && !sipReady;
+
   useEffect(() => {
     void (async () => {
-      const res = await fetch("/api/telephony/sip-config");
-      if (!res.ok) return;
-      const json = await res.json();
-      setSipConfig(json.data as SipClientConfig);
+      try {
+        const res = await fetch("/api/telephony/sip-config");
+        if (!res.ok) return;
+        const json = await res.json();
+        setSipConfig(json.data as SipClientConfig);
+      } catch {
+        /* SIP config unavailable */
+      }
     })();
   }, []);
 
@@ -81,11 +93,12 @@ export function SoftphonePanel({
   }, [callState]);
 
   const simulateCall = useCallback(() => {
+    if (!allowSimulation) return;
     setCallState("connecting");
     onCallStart?.();
     window.setTimeout(() => setCallState("ringing"), 800);
     window.setTimeout(() => setCallState("active"), 2500);
-  }, [onCallStart]);
+  }, [allowSimulation, onCallStart]);
 
   const startSipCall = useCallback(async () => {
     if (!sipConfig?.configured || !phoneNumber) return;
@@ -100,7 +113,7 @@ export function SoftphonePanel({
       const domain = sipConfig.domain!;
       const target = UserAgent.makeURI(`sip:${phoneNumber}@${domain}`);
       if (!target) {
-        simulateCall();
+        if (allowSimulation) simulateCall();
         return;
       }
 
@@ -130,15 +143,15 @@ export function SoftphonePanel({
       await inviter.invite();
       setCallState("ringing");
     } catch {
-      simulateCall();
+      if (allowSimulation) simulateCall();
     }
-  }, [sipConfig, phoneNumber, onCallStart, simulateCall]);
+  }, [sipConfig, phoneNumber, onCallStart, simulateCall, allowSimulation]);
 
   const startCall = useCallback(() => {
-    if (disabled || !phoneNumber) return;
+    if (disabled || !phoneNumber || realModeBlocked) return;
     if (sipConfig?.configured) void startSipCall();
-    else simulateCall();
-  }, [disabled, phoneNumber, sipConfig, startSipCall, simulateCall]);
+    else if (allowSimulation) simulateCall();
+  }, [disabled, phoneNumber, realModeBlocked, sipConfig, startSipCall, simulateCall, allowSimulation]);
 
   const endCall = useCallback(() => {
     if (sessionRef.current) {
@@ -174,6 +187,12 @@ export function SoftphonePanel({
 
   const onCall = callState !== "idle" && callState !== "ended";
 
+  const badgeLabel = realModeBlocked
+    ? (labels.sipRequired ?? "SIP not configured")
+    : sipReady
+      ? labels.sipReady
+      : labels.sipSimulated;
+
   return (
     <div className={styles.panel}>
       <div className={styles.head}>
@@ -181,10 +200,16 @@ export function SoftphonePanel({
           <p className={styles.title}>{leadName ?? phoneNumber}</p>
           <p className={styles.sub}>{phoneNumber}</p>
         </div>
-        <span className={styles.badge}>
-          {sipConfig?.configured ? labels.sipReady : labels.sipSimulated}
+        <span className={`${styles.badge}${realModeBlocked ? ` ${styles.badgeWarn}` : ""}`}>
+          {badgeLabel}
         </span>
       </div>
+
+      {realModeBlocked ? (
+        <p className={styles.blockedNote}>
+          {labels.sipRequired ?? "Configure SIP_* environment variables to place live calls."}
+        </p>
+      ) : null}
 
       <div className={styles.statusRow}>
         <span className={styles.state}>{stateLabel[callState]}</span>
@@ -193,7 +218,12 @@ export function SoftphonePanel({
 
       <div className={styles.actions}>
         {!onCall ? (
-          <button type="button" className={styles.dialBtn} disabled={disabled || !phoneNumber} onClick={startCall}>
+          <button
+            type="button"
+            className={styles.dialBtn}
+            disabled={disabled || !phoneNumber || realModeBlocked}
+            onClick={startCall}
+          >
             📞 {labels.dial}
           </button>
         ) : (

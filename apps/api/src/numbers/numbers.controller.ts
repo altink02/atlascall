@@ -83,8 +83,7 @@ export class NumbersController {
 
   @Post(':id/release')
   @RequirePermissions('tenant.numbers.assign', 'platform.numbers.global')
-  async release(@Param('id') id: string) {
-    await this.numbers.release(id);
-    return { ok: true, id };
+  async release(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.numbers.release(id, user.orgId ?? null, user.role);
   }
 }

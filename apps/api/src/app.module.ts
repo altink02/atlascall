@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { Reflector } from '@nestjs/core';
 import { HealthModule } from './health/health.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { NumbersModule } from './numbers/numbers.module.js';
@@ -20,7 +21,9 @@ import { DialerModule } from './dialer/dialer.module.js';
 import { LiveModule } from './live/live.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { RecordingsModule } from './recordings/recordings.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
+import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -47,9 +50,12 @@ const prisma = new PrismaClient();
     LiveModule,
     ReportsModule,
     RecordingsModule,
+    AuditModule,
   ],
   providers: [
+    Reflector,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: PrismaClient, useValue: prisma },
   ],
 })

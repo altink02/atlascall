@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { PrismaClient } from "@prisma/client";
 import {
   DEMO_ORG_ID,
   MockNumberProvider,
@@ -7,6 +8,8 @@ import {
 } from "@atlascall/numbers";
 import { INTEGRATION_CATALOG } from "@atlascall/integrations";
 import { IntegrationStore } from "../integrations/integration.store.js";
+
+const prisma = new PrismaClient();
 
 export type NumberProviderReadiness = {
   id: string;
@@ -88,10 +91,28 @@ export class NumbersService {
     return result;
   }
 
-  async release(providerNumberId: string) {
+  async release(providerNumberId: string, userOrgId: string | null, userRole: string) {
+    const did = await prisma.didNumber.findFirst({
+      where: {
+        OR: [{ id: providerNumberId }, { providerNumberId }],
+      },
+    });
+    if (!did) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Number not found' });
+    }
+    if (userRole !== 'PLATFORM_SUPER_ADMIN') {
+      if (!userOrgId || did.organizationId !== userOrgId) {
+        throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot release number outside your organization' });
+      }
+    }
+
     const provider = this.resolveProvider();
-    await provider.release(providerNumberId);
-    return { ok: true, providerNumberId };
+    await provider.release(did.providerNumberId ?? did.id);
+    await prisma.didNumber.update({
+      where: { id: did.id },
+      data: { organizationId: null, status: 'available' },
+    });
+    return { ok: true, providerNumberId: did.id };
   }
 
   async health() {

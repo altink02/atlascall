@@ -187,6 +187,110 @@
   }
 }
 
+.wallGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.wallTile {
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+}
+
+.wallTileOnCall {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+.wallTileHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.wallTileName {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.wallTileMeta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.wallTileDetail {
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.wallTileActions {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.opsAlertStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.opsAlert {
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--error) 35%, var(--line));
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+  font-size: 0.8125rem;
+}
+
+.opsAlertWarn {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+
+.liveLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.compactList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compactList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  font-size: 0.8125rem;
+}
+
+.compactList li:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 768px) {
+  .wallGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .liveLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 480px) {
   .miniStats {
     grid-template-columns: 1fr 1fr;

@@ -12,8 +12,33 @@ import {
   UpdateCampaignSchema,
   CampaignStateActionSchema,
 } from './dto/campaigns.dto.js';
+import { assertTenantAccess } from '../common/org-scope.js';
 
 const prisma = new PrismaClient();
+
+function withinCallingHours(start: string, end: string, now = new Date(), tz = 'Europe/Paris'): boolean {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const parts = fmt.formatToParts(now);
+    const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
+    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+    const current = `${hour}:${minute}`;
+    return current >= start && current <= end;
+  } catch {
+    return true;
+  }
+}
+
+function isWorkingDay(workingDays: string[], now = new Date(), tz = 'Europe/Paris'): boolean {
+  if (!workingDays.length) return true;
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now);
+  return workingDays.includes(day);
+}
 
 const STATE_TRANSITIONS: Record<string, CampaignState[]> = {
   draft: ['testing', 'ready'],
@@ -247,7 +272,7 @@ export class CampaignsService {
     if (!nextState) throw new BadRequestException({ code: 'INVALID_ACTION', message: 'Unknown action' });
 
     if (action === 'start') {
-      const checklist = await this.validateForStart(id);
+      const checklist = await this.validateForStart(id, userOrgId, userRole);
       if (!checklist.ok) {
         throw new BadRequestException({ code: 'NOT_READY', message: checklist.reasons.join('; ') });
       }
@@ -274,21 +299,51 @@ export class CampaignsService {
     return this.get(id, userOrgId, userRole);
   }
 
-  async validateForStart(campaignId: string) {
+  async validateForStart(campaignId: string, userOrgId: string | null, userRole: string) {
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
       include: { agents: true },
     });
-    if (!campaign) return { ok: false, reasons: ['Campaign not found'] };
+    if (!campaign) return { ok: false, reasons: ['Campaign not found'], checks: [] };
+
+    assertTenantAccess(userRole, userOrgId, campaign.organizationId);
 
     const reasons: string[] = [];
-    if (!campaign.scriptId) reasons.push('Script not assigned');
-    if (!campaign.phoneNumberId) reasons.push('Caller ID number not assigned');
-    if (campaign.agents.length === 0) reasons.push('No agents assigned');
-    const hopperCount = await prisma.dialerHopperEntry.count({ where: { campaignId } });
-    if (hopperCount === 0 && campaign.leadCount === 0) reasons.push('No leads in campaign');
+    const checks: { id: string; label: string; pass: boolean }[] = [];
 
-    return { ok: reasons.length === 0, reasons };
+    const scriptOk = Boolean(campaign.scriptId);
+    checks.push({ id: 'script', label: 'Script assigned', pass: scriptOk });
+    if (!scriptOk) reasons.push('Script not assigned');
+
+    const numberOk = Boolean(campaign.phoneNumberId);
+    checks.push({ id: 'caller_id', label: 'Caller ID assigned', pass: numberOk });
+    if (!numberOk) reasons.push('Caller ID number not assigned');
+
+    const agentsOk = campaign.agents.length > 0;
+    checks.push({ id: 'agents', label: 'Agents assigned', pass: agentsOk });
+    if (!agentsOk) reasons.push('No agents assigned');
+
+    const hopperCount = await prisma.dialerHopperEntry.count({ where: { campaignId } });
+    const leadsOk = hopperCount > 0 || campaign.leadCount > 0;
+    checks.push({ id: 'leads', label: 'Leads in hopper', pass: leadsOk });
+    if (!leadsOk) reasons.push('No leads in campaign');
+
+    const hoursOk = withinCallingHours(campaign.callingHoursStart, campaign.callingHoursEnd);
+    checks.push({ id: 'hours', label: 'Within calling hours', pass: hoursOk });
+    if (!hoursOk) reasons.push('Outside calling hours');
+
+    const daysOk = isWorkingDay(campaign.workingDays);
+    checks.push({ id: 'days', label: 'Working day', pass: daysOk });
+    if (!daysOk) reasons.push('Not a configured working day');
+
+    if (campaign.state !== 'ready' && campaign.state !== 'paused') {
+      checks.push({ id: 'state', label: 'Campaign ready to launch', pass: false });
+      reasons.push(`Campaign must be ready or paused (current: ${campaign.state})`);
+    } else {
+      checks.push({ id: 'state', label: 'Campaign ready to launch', pass: true });
+    }
+
+    return { ok: reasons.length === 0, reasons, checks };
   }
 
   async assignLeads(campaignId: string, userOrgId: string | null, userRole: string, leadIds: string[]) {

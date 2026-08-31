@@ -9,6 +9,18 @@ import { can, type RoleCode } from "@atlascall/rbac";
 
 const API_BASE = process.env.API_URL ?? "http://localhost:4000";
 
+/** Reject path traversal before allowlist checks. */
+function normalizeProxyPath(segments: string[]): string | null {
+  const parts: string[] = [];
+  for (const raw of segments) {
+    const seg = decodeURIComponent(raw).trim();
+    if (!seg || seg === ".") continue;
+    if (seg === ".." || seg.includes("/") || seg.includes("\\")) return null;
+    parts.push(seg);
+  }
+  return parts.length ? parts.join("/") : null;
+}
+
 function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("users")) {
     return can(role, "tenant.users.manage") || role === "PLATFORM_SUPER_ADMIN";
@@ -30,7 +42,7 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
     );
   }
   if (path.startsWith("support/")) {
-    return true;
+    return can(role, "tenant.settings.manage") || role === "PLATFORM_SUPER_ADMIN";
   }
   if (path.startsWith("scripts")) {
     if (method === "GET") return true;
@@ -82,6 +94,9 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   }
   if (path.startsWith("platform/")) {
     return role === "PLATFORM_SUPER_ADMIN";
+  }
+  if (path.startsWith("audit/")) {
+    return can(role, "platform.tenants.manage") || can(role, "tenant.settings.manage");
   }
   return false;
 }
@@ -161,8 +176,12 @@ async function proxy(request: NextRequest, path: string) {
 type Ctx = { params: Promise<{ path: string[] }> };
 
 async function handle(request: NextRequest, ctx: Ctx) {
-  const { path } = await ctx.params;
-  return proxy(request, path.join("/"));
+  const { path: segments } = await ctx.params;
+  const path = normalizeProxyPath(segments);
+  if (!path) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return proxy(request, path);
 }
 
 export async function GET(request: NextRequest, ctx: Ctx) {

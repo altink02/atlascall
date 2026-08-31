@@ -51,6 +51,8 @@ export type Dictionary = {
     closeMenu: string;
     menu: string;
     close: string;
+    skipToContent: string;
+    import: string;
     serverUnreachable: string;
     loginFailed: string;
     registrationFailed: string;
@@ -96,6 +98,9 @@ export type Dictionary = {
     users: string;
     scripts: string;
     support: string;
+    settings: string;
+    profile: string;
+    notifications: string;
     groupOperations: string;
     groupManagement: string;
     groupPlatform: string;
@@ -132,7 +137,14 @@ export type Dictionary = {
     tabApprovals: string;
     tabClients: string;
     tabUsers: string;
+    tabSupport: string;
+    tabAudit: string;
     tabProfile: string;
+    tabOverview: string;
+    tabBilling: string;
+    tabHealth: string;
+    policyBanner: string;
+    exportAudit: string;
     noPending: string;
     approve: string;
     reject: string;
@@ -694,6 +706,19 @@ export type Dictionary = {
     dispNoAnswer: string;
     dispBusy: string;
     dispDoNotCall: string;
+    phaseReady: string;
+    phaseOnCall: string;
+    phaseWrapup: string;
+    wrapupHint: string;
+    dispoHint: string;
+    saveAndNext: string;
+    moreResults: string;
+    shortcutsTitle: string;
+    shortcutDispo: string;
+    shortcutSave: string;
+    shortcutDial: string;
+    leadTimeline: string;
+    dialNext: string;
   };
   autodialerUi: {
     eyebrow: string;
@@ -747,6 +772,11 @@ export type Dictionary = {
     conv: string;
     updated: string;
     updatedDash: string;
+    coach: string;
+    opsAlertAcw: string;
+    opsAlertQueue: string;
+    campaignHealth: string;
+    callbacksDueNow: string;
   };
   reportsPage: {
     eyebrow: string;

@@ -5,13 +5,13 @@ import { AppShell } from "@/components/app-shell";
 import { BillingClient } from "./billing-client";
 
 export default async function BillingPage() {
-  const { dict, role } = await getAppContext();
+  const { dict, role, authMode } = await getAppContext();
   if (!can(role, "tenant.billing.view") && !can(role, "platform.billing.manage")) {
     redirect("/app");
   }
   return (
     <AppShell active="/app/billing">
-      <BillingClient dict={dict} />
+      <BillingClient dict={dict} authMode={authMode} />
     </AppShell>
   );
 }

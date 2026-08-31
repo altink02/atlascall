@@ -307,6 +307,10 @@ export class DialerService {
       data: { status: 'wrap_up', currentCallId: null },
     });
 
+    if (userOrgId && durationSec > 0) {
+      await this.billing.recordMinutesUsed(userOrgId, durationSec);
+    }
+
     return { success: true, callId: data.callId };
   }
 

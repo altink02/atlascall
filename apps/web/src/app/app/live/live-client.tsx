@@ -23,6 +23,7 @@ type Agent = {
 const DEMO_WALLBOARD: Agent[] = [
   { id: "a1", name: "Marie Agent", status: "on_call", campaign: "FR B2B Sales", lead: "Camille Dupont", callStart: "2026-08-28T10:00:00.000Z", duration: 84, disposition: null },
   { id: "a2", name: "Luc Agent", status: "available", campaign: "FR SMB Outreach", lead: "—", callStart: null, duration: 0, disposition: null },
+  { id: "a3", name: "Sophie Agent", status: "wrap_up", campaign: "FR B2B Sales", lead: "—", callStart: null, duration: 145, disposition: null },
 ];
 
 const STATUS_COLORS: Record<string, string> = {
@@ -40,7 +41,7 @@ function mapStatus(s: string): AgentStatus {
   if (s === "ready") return "available";
   if (s === "on_call") return "on_call";
   if (s === "paused") return "paused";
-  if (s === "wrap_up") return "break";
+  if (s === "wrap_up") return "wrap_up";
   return "offline";
 }
 
@@ -77,10 +78,39 @@ function LiveAgentRow({ agent }: { agent: Agent }) {
       </td>
       <td className={styles.muted}>{agent.disposition || "—"}</td>
       <td>
-        {agent.status === "on_call" && <button className={styles.rowBtn} type="button">{lp.listen}</button>}
+        {agent.status === "on_call" && (
+          <>
+            <button className={styles.rowBtn} type="button">{lp.listen}</button>
+            <button className={styles.rowBtn} type="button">{lp.coach}</button>
+          </>
+        )}
         {agent.status === "available" && <button className={`${styles.rowBtn} ${styles.rowBtnSuccess}`} type="button">{lp.transfer}</button>}
       </td>
     </tr>
+  );
+}
+
+function WallTile({ agent }: { agent: Agent }) {
+  const dict = useDictionary();
+  const lp = dict.livePage;
+  const statusColor = STATUS_COLORS[agent.status] ?? "#6b7280";
+  return (
+    <div className={`${styles.wallTile}${agent.status === "on_call" ? ` ${styles.wallTileOnCall}` : ""}`}>
+      <div className={styles.wallTileHead}>
+        <span className={styles.wallTileName}>{agent.name}</span>
+        <span className={styles.statusPill} style={{ borderColor: statusColor, color: statusColor, background: `${statusColor}18` }}>
+          {agent.status.replace("_", " ")}
+        </span>
+      </div>
+      <div className={styles.wallTileMeta}>{agent.campaign}</div>
+      <div className={`${styles.wallTileDetail} ${styles.mono}`}>{agent.duration > 0 ? formatDuration(agent.duration) : "—"} · {agent.lead}</div>
+      {(agent.status === "on_call" || agent.status === "dialing") ? (
+        <div className={styles.wallTileActions}>
+          <button className={styles.rowBtn} type="button">{lp.listen}</button>
+          <button className={styles.rowBtn} type="button">{lp.coach}</button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -142,7 +172,7 @@ export function LiveClient({ authMode = "demo" }: Props) {
         setAgents((prev) =>
           prev.map((a) => ({
             ...a,
-            duration: a.callStart ? Math.floor((Date.now() - new Date(a.callStart).getTime()) / 1000) : 0,
+            duration: a.callStart ? Math.floor((Date.now() - new Date(a.callStart).getTime()) / 1000) : a.duration,
           })),
         );
         setLastUpdate(new Date().toLocaleTimeString("fr-FR"));
@@ -167,6 +197,8 @@ export function LiveClient({ authMode = "demo" }: Props) {
   const online = agents.filter((a) => a.status !== "offline");
   const onCall = agents.filter((a) => a.status === "on_call" || a.status === "dialing");
   const available = agents.filter((a) => a.status === "available");
+  const acwAlerts = agents.filter((a) => a.status === "wrap_up" && a.duration > 120).length;
+  const queueDepth = campaignCards.reduce((sum, c) => sum + c.queued, 0) || 47;
 
   const cards = isLive && campaignCards.length > 0 ? campaignCards : [
     { name: "FR B2B Sales — Paris", state: "running", active: 3, queued: 47, connected: 38, conv: 25 },
@@ -190,11 +222,18 @@ export function LiveClient({ authMode = "demo" }: Props) {
           </div>
         </div>
         <button type="button" className={shared.btnSecondary} onClick={() => (isLive ? void load() : setAgents(DEMO_WALLBOARD))}>
-          {lp.reset}
+          {dict.common.refresh}
         </button>
       </header>
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+
+      {(acwAlerts > 0 || queueDepth > 30) ? (
+        <div className={styles.opsAlertStrip} role="status">
+          {acwAlerts > 0 ? <span className={styles.opsAlert}>{t(dict, "livePage.opsAlertAcw", { count: String(acwAlerts) })}</span> : null}
+          {queueDepth > 30 ? <span className={`${styles.opsAlert} ${styles.opsAlertWarn}`}>{t(dict, "livePage.opsAlertQueue", { count: String(queueDepth) })}</span> : null}
+        </div>
+      ) : null}
 
       <div className={shared.statsRow}>
         {[
@@ -210,52 +249,65 @@ export function LiveClient({ authMode = "demo" }: Props) {
         ))}
       </div>
 
-      <div className={styles.campaignGrid}>
-        {cards.map(({ name, state, active, queued, connected, conv }) => (
-          <div key={name} className={styles.campaignCard}>
-            <div className={styles.campaignHead}>
-              <span className={styles.campaignName}>{name}</span>
-              <span className={state === "running" ? styles.stateRunning : styles.statePaused}>{state}</span>
-            </div>
-            <div className={styles.miniStats}>
-              {[
-                { label: lp.active, value: active },
-                { label: lp.queued, value: queued },
-                { label: lp.connectedLabel, value: connected },
-                { label: lp.conv, value: `${conv}%` },
-              ].map(({ label, value }) => (
-                <div key={label}>
-                  <div className={styles.miniStatValue}>{value}</div>
-                  <div className={styles.miniStatLabel}>{label}</div>
-                </div>
-              ))}
+      <div className={styles.liveLayout}>
+        <div>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>{lp.wallboard}</span>
+            <span className={styles.muted}>{t(dict, "livePage.onlineCount", { count: String(online.length) })}</span>
+          </div>
+          <div className={styles.wallGrid}>
+            {agents.map((agent) => <WallTile key={agent.id} agent={agent} />)}
+          </div>
+
+          <div className={styles.tableWrap}>
+            <div className={styles.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    {[lp.totalAgents, "Status", dict.common.campaign, "Lead", "Start", "Duration", "Disposition", "Actions"].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {agents.length === 0 ? (
+                    <tr><td colSpan={8}>{dict.common.loading}</td></tr>
+                  ) : (
+                    agents.map((agent) => <LiveAgentRow key={agent.id} agent={agent} />)
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
-        ))}
-      </div>
-
-      <div className={styles.tableWrap}>
-        <div className={shared.panelHead}>
-          <span className={shared.panelHeadTitle}>{lp.wallboard}</span>
-          <span className={styles.muted}>{t(dict, "livePage.onlineCount", { count: String(online.length) })}</span>
         </div>
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                {["Agent", "Status", "Campaign", "Current Lead", "Call Start", "Duration", "Disposition", "Actions"].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {agents.length === 0 ? (
-                <tr><td colSpan={8}>{dict.common.loading}</td></tr>
-              ) : (
-                agents.map((agent) => <LiveAgentRow key={agent.id} agent={agent} />)
-              )}
-            </tbody>
-          </table>
+
+        <div>
+          <div className={styles.campaignGrid} style={{ gridTemplateColumns: "1fr" }}>
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>{lp.campaignHealth}</span>
+            </div>
+            {cards.map(({ name, state, active, queued, connected, conv }) => (
+              <div key={name} className={styles.campaignCard}>
+                <div className={styles.campaignHead}>
+                  <span className={styles.campaignName}>{name}</span>
+                  <span className={state === "running" ? styles.stateRunning : styles.statePaused}>{state}</span>
+                </div>
+                <div className={styles.miniStats}>
+                  {[
+                    { label: lp.active, value: active },
+                    { label: lp.queued, value: queued },
+                    { label: lp.connectedLabel, value: connected },
+                    { label: lp.conv, value: `${conv}%` },
+                  ].map(({ label, value }) => (
+                    <div key={label}>
+                      <div className={styles.miniStatValue}>{value}</div>
+                      <div className={styles.miniStatLabel}>{label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

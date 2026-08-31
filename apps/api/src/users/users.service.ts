@@ -98,6 +98,14 @@ export class UsersService {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
 
+    if (
+      dto.role !== undefined &&
+      userRole !== 'PLATFORM_SUPER_ADMIN' &&
+      dto.role === 'TENANT_ADMIN'
+    ) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot elevate user to tenant admin' });
+    }
+
     const updated = await prisma.user.update({
       where: { id },
       data: {

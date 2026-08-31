@@ -203,6 +203,11 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
     action: "start" | "stop";
     campaignName: string;
   } | null>(null);
+  const [preflight, setPreflight] = useState<{
+    ok: boolean;
+    reasons: string[];
+    checks: { id: string; label: string; pass: boolean }[];
+  } | null>(null);
 
   const loadCampaigns = useCallback(async () => {
     if (!isLive) return;
@@ -210,9 +215,11 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
     const res = await proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=100");
     if (res.ok && res.data) {
       setCampaigns(res.data.campaigns.map(mapApiCampaign));
+    } else if (isLive) {
+      notify(res.error ?? "Failed to load campaigns", "error");
     }
     setLoading(false);
-  }, [isLive]);
+  }, [isLive, notify]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -314,11 +321,36 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
     if (action === "start") {
       const camp = campaigns.find((c) => c.id === id);
       if (camp?.state === "ready") {
-        setConfirmAction({ campaignId: id, action: "start", campaignName: name });
+        void (async () => {
+          if (isLive) {
+            const res = await proxyJson<{ ok: boolean; reasons: string[]; checks: { id: string; label: string; pass: boolean }[] }>(
+              `campaigns/${id}/validate`,
+            );
+            if (res.ok && res.data) setPreflight(res.data);
+            else {
+              setPreflight({
+                ok: false,
+                reasons: [res.error ?? "Validation unavailable"],
+                checks: [{ id: "validate", label: "Pre-flight check", pass: false }],
+              });
+            }
+          } else {
+            setPreflight({
+              ok: camp.leads > 0 && Boolean(camp.dialerNumber),
+              reasons: [],
+              checks: [
+                { id: "leads", label: "Leads in hopper", pass: camp.leads > 0 },
+                { id: "caller_id", label: "Caller ID assigned", pass: Boolean(camp.dialerNumber) },
+              ],
+            });
+          }
+          setConfirmAction({ campaignId: id, action: "start", campaignName: name });
+        })();
         return;
       }
       void applyTransition(id, "start");
     } else {
+      setPreflight(null);
       setConfirmAction({ campaignId: id, action: "stop", campaignName: name });
     }
   }
@@ -347,6 +379,18 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   }
 
   function handleArchive(id: string) {
+    if (isLive) {
+      void (async () => {
+        const res = await proxyJson(`campaigns/${id}`, { method: "DELETE" });
+        if (!res.ok) {
+          notify(res.error ?? "Delete failed", "error");
+          return;
+        }
+        await loadCampaigns();
+        notify("Campaign removed", "success");
+      })();
+      return;
+    }
     setCampaigns((prev) => prev.filter((c) => c.id !== id));
     setSelected((prev) => {
       const next = new Set(prev);
@@ -356,6 +400,10 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   }
 
   function handleClone(id: string) {
+    if (isLive) {
+      notify("Clone is not available yet — create a new campaign instead.", "info");
+      return;
+    }
     const src = campaigns.find((c) => c.id === id);
     if (!src) return;
     const clone: ExtendedCampaign = {
@@ -371,6 +419,17 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   }
 
   function handleArchiveSelected() {
+    if (isLive) {
+      void (async () => {
+        for (const id of selected) {
+          await proxyJson(`campaigns/${id}`, { method: "DELETE" });
+        }
+        await loadCampaigns();
+        setSelected(new Set());
+        notify("Selected campaigns removed", "success");
+      })();
+      return;
+    }
     setCampaigns((prev) => prev.filter((c) => !selected.has(c.id)));
     setSelected(new Set());
   }
@@ -730,10 +789,15 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
                         <button
                           type="button"
                           className={styles.iconBtn}
-                          onClick={() =>
-                            console.log("Edit campaign", c.id)
-                          }
+                          onClick={() => {
+                            if (isLive) {
+                              notify("Campaign editor coming soon", "info");
+                              return;
+                            }
+                            console.log("Edit campaign", c.id);
+                          }}
                           title="Edit"
+                          disabled={isLive}
                         >
                           ✎
                         </button>
@@ -837,21 +901,40 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
                   ? `Launch "${confirmAction.campaignName}"? It will begin placing calls immediately.`
                   : `Pause "${confirmAction.campaignName}"? Active calls will continue until disposition.`}
               </p>
+              {confirmAction.action === "start" && preflight ? (
+                <ul className={styles.preflightList}>
+                  {preflight.checks.map((check) => (
+                    <li key={check.id} className={check.pass ? styles.preflightPass : styles.preflightFail}>
+                      {check.pass ? "✓" : "✗"} {check.label}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {confirmAction.action === "start" && preflight && !preflight.ok ? (
+                <p className={styles.preflightWarn}>
+                  {preflight.reasons.join(" · ")}
+                </p>
+              ) : null}
             </div>
             <div className={styles.modalFooter}>
               <button
                 type="button"
                 className={styles.btnSecondary}
-                onClick={() => setConfirmAction(null)}
+                onClick={() => {
+                  setConfirmAction(null);
+                  setPreflight(null);
+                }}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className={styles.btnPrimary}
+                disabled={confirmAction.action === "start" && preflight !== null && !preflight.ok}
                 onClick={() => {
                   void applyTransition(confirmAction.campaignId, confirmAction.action);
                   setConfirmAction(null);
+                  setPreflight(null);
                 }}
               >
                 {confirmAction.action === "start" ? "Launch" : "Pause"}

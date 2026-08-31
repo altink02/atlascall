@@ -127,6 +127,42 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
   const [importProgress, setImportProgress] = useState(0);
   const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
 
+  type LeadHistoryCall = { id: string; date: string; durationSec: number; disposition: string; notes: string };
+  const [drawerLead, setDrawerLead] = useState<Lead | null>(null);
+  const [drawerHistory, setDrawerHistory] = useState<LeadHistoryCall[]>([]);
+  const [drawerLoading, setDrawerLoading] = useState(false);
+
+  const openLeadDrawer = useCallback(async (lead: Lead) => {
+    setDrawerLead(lead);
+    setDrawerHistory([]);
+    if (authMode !== "real") {
+      setDrawerHistory([
+        { id: "demo-1", date: new Date().toISOString(), durationSec: 142, disposition: "interested", notes: "Requested callback next week." },
+      ]);
+      return;
+    }
+    setDrawerLoading(true);
+    try {
+      const res = await fetch(`/api/proxy/leads/${lead.id}/history`);
+      if (!res.ok) throw new Error("history failed");
+      const json = await res.json();
+      const calls = (json.data?.calls ?? []) as Array<Record<string, unknown>>;
+      setDrawerHistory(
+        calls.map((c) => ({
+          id: String(c.id),
+          date: String(c.startedAt ?? c.answeredAt ?? new Date().toISOString()),
+          durationSec: Number(c.durationSec ?? 0),
+          disposition: String(c.disposition ?? c.status ?? "no_answer"),
+          notes: String(c.notes ?? ""),
+        })),
+      );
+    } catch {
+      notify(lp.importFailed, "error");
+    } finally {
+      setDrawerLoading(false);
+    }
+  }, [authMode, lp.importFailed, notify]);
+
   const loadLeads = useCallback(async () => {
     if (authMode !== "real") return;
     setLoading(true);
@@ -579,9 +615,9 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
                   <td style={{ textAlign: "center", color: "var(--muted)" }}>{lead.attempts}</td>
                   <td>
                     <div className={styles.actionsCell}>
-                      <button className={styles.actionBtn} title={lp.actionView} type="button" disabled aria-label={lp.actionView}>👁</button>
+                      <button className={styles.actionBtn} title={lp.actionView} type="button" onClick={() => void openLeadDrawer(lead)} aria-label={lp.actionView}>👁</button>
                       <button className={styles.actionBtn} title={lp.comingSoon} type="button" disabled aria-label={lp.actionEdit}>✏️</button>
-                      <button className={styles.actionBtn} title={lp.actionCall} type="button" onClick={() => router.push("/app/agent")} aria-label={lp.actionCall}>📞</button>
+                      <button className={styles.actionBtn} title={lp.actionCall} type="button" onClick={() => router.push(`/app/agent?leadId=${encodeURIComponent(lead.id)}`)} aria-label={lp.actionCall}>📞</button>
                       {canManage ? (
                         <button className={`${styles.actionBtn} ${styles.danger}`} title={lp.actionDelete} type="button" onClick={() => void handleDeleteLead(lead.id)} aria-label={lp.actionDelete}>🗑</button>
                       ) : null}
@@ -841,6 +877,46 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
           </div>
         </div>
       )}
+
+      {drawerLead ? (
+        <div className={styles.drawerOverlay} onClick={(e) => e.target === e.currentTarget && setDrawerLead(null)}>
+          <aside className={styles.drawer} role="dialog" aria-label={lp.actionView}>
+            <div className={styles.drawerHeader}>
+              <div>
+                <h2 className={styles.drawerTitle}>{drawerLead.name}</h2>
+                <p className={styles.drawerSub}>{drawerLead.company} · {drawerLead.phone}</p>
+              </div>
+              <button className={styles.modalClose} type="button" onClick={() => setDrawerLead(null)} aria-label={dict.common.close}>✕</button>
+            </div>
+            <div className={styles.drawerBody}>
+              <div className={styles.drawerMeta}>
+                <span className={`${styles.statusPill} ${styles[drawerLead.status] || ""}`}>{statusLabel(drawerLead.status)}</span>
+                <span className={styles.drawerAttempts}>{lp.colAttempts}: {drawerLead.attempts}</span>
+              </div>
+              <h3 className={styles.drawerSectionTitle}>{dict.agentUi.callHistory}</h3>
+              {drawerLoading ? (
+                <p className={styles.drawerEmpty}>{dict.common.loading}</p>
+              ) : drawerHistory.length === 0 ? (
+                <p className={styles.drawerEmpty}>{lp.comingSoon}</p>
+              ) : (
+                <ul className={styles.drawerHistory}>
+                  {drawerHistory.map((call) => (
+                    <li key={call.id} className={styles.drawerHistoryItem}>
+                      <div className={styles.drawerHistoryTop}>
+                        <span>{new Date(call.date).toLocaleString()}</span>
+                        <span>{Math.floor(call.durationSec / 60)}m {call.durationSec % 60}s</span>
+                      </div>
+                      <div className={styles.drawerHistoryDispo}>{call.disposition}</div>
+                      {call.notes ? <p className={styles.drawerHistoryNotes}>{call.notes}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button className={styles.btnPrimary} type="button" onClick={() => router.push(`/app/agent?leadId=${encodeURIComponent(drawerLead.id)}`)}>{lp.actionCall}</button>
+            </div>
+          </aside>
+        </div>
+      ) : null}
     </>
   );
 }

@@ -22,6 +22,7 @@ import {
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { FastifyRequest } from 'fastify';
+import { RateLimit } from '../common/rate-limit.decorator.js';
 
 function parseOrThrow<T>(schema: { safeParse: (v: unknown) => { success: boolean; data?: T; error?: { errors: { message: string }[] } } }, body: unknown): T {
   const result = schema.safeParse(body ?? {});
@@ -38,6 +39,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 20, windowMs: 60_000 })
   async login(@Body() body: unknown, @Req() req: FastifyRequest) {
     const dto = parseOrThrow(LoginSchema, body);
     const ip = req.ip ?? req.socket?.remoteAddress ?? 'unknown';
@@ -46,6 +48,7 @@ export class AuthController {
   }
 
   @Post('register')
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   async register(@Body() body: unknown) {
     const dto = parseOrThrow(RegisterSchema, body);
     return { success: true, data: await this.auth.register(dto), error: null };
@@ -59,6 +62,7 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 30, windowMs: 60_000 })
   async refresh(@Body() body: unknown) {
     const dto = parseOrThrow(RefreshSchema, body);
     return { success: true, data: await this.auth.refreshAccessToken(dto.refreshToken), error: null };

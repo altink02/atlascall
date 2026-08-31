@@ -239,4 +239,15 @@
   .sectionHead {
     padding: var(--space-2);
   }
+
+  .editArea {
+    min-height: 6rem;
+    font-size: 0.9rem;
+  }
+
+  .saveBtn,
+  .editBtn {
+    width: 100%;
+    min-height: 2.5rem;
+  }
 }

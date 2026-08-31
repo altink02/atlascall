@@ -3,6 +3,7 @@
 import { useState } from "react";
 import styles from "./sales.module.css";
 import local from "./sales-client.module.css";
+import shared from "@/components/module-page.module.css";
 import { useDictionary } from "@/i18n/client-dict";
 
 type SaleStage = "new" | "contacted" | "qualified" | "interested" | "appointment" | "proposal" | "won" | "lost";
@@ -69,6 +70,7 @@ export function SalesClient() {
 
   return (
     <div className={styles.page}>
+      <p className={shared.bannerDemo}>{dict.common.demoBanner}</p>
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerInfo}>

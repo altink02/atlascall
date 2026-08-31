@@ -161,6 +161,79 @@ export type DemoUser = {
   status: "active" | "invited";
 };
 
+export const DEMO_BILLING_STATUS = {
+  plan: "growth" as string | null,
+  stripeConfigured: false,
+  telephonyConfigured: false,
+  telephonyProvider: "mock",
+};
+
+export type DemoDid = {
+  id: string;
+  e164: string;
+  country: string;
+  kind: string;
+  regionLabel?: string;
+  status: string;
+  organizationId?: string;
+  monthlyPriceCents: number;
+  provider: string;
+  demoPaid?: boolean;
+  label?: string;
+};
+
+export const DEMO_NUMBERS_ASSIGNED: DemoDid[] = [
+  {
+    id: "did_demo_paid_test",
+    e164: "+33184990042",
+    country: "FR",
+    kind: "geographic",
+    regionLabel: "Île-de-France",
+    status: "assigned",
+    organizationId: "org_demo",
+    monthlyPriceCents: 0,
+    provider: "mock",
+    demoPaid: true,
+    label: "Demo paid test number",
+  },
+];
+
+export const DEMO_NUMBERS_CATALOG: DemoDid[] = [
+  ...DEMO_NUMBERS_ASSIGNED,
+  {
+    id: "did_demo_avail_1",
+    e164: "+33184990051",
+    country: "FR",
+    kind: "geographic",
+    regionLabel: "Paris",
+    status: "available",
+    monthlyPriceCents: 900,
+    provider: "mock",
+  },
+  {
+    id: "did_demo_avail_2",
+    e164: "+33184990052",
+    country: "FR",
+    kind: "geographic",
+    regionLabel: "Lyon",
+    status: "available",
+    monthlyPriceCents: 900,
+    provider: "mock",
+  },
+];
+
+export const DEMO_NUMBERS_PROVIDERS = [
+  {
+    id: "mock",
+    name: "Mock (demo)",
+    enabled: true,
+    status: "ready",
+    adapterImplemented: true,
+    active: true,
+    detail: "Demo catalog — connect Twilio/Telnyx for live numbers",
+  },
+];
+
 export const DEMO_USERS: DemoUser[] = [
   {
     id: "u_1",

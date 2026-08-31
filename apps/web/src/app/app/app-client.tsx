@@ -1,10 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import shared from "@/components/module-page.module.css";
 import styles from "./app.module.css";
 import local from "./app-client.module.css";
 import { useDictionary } from "@/i18n/client-dict";
+import type { AuthMode } from "@/auth/session-config";
+import { proxyJson, type ReportsSummary } from "@/lib/live-api";
+import { DEMO_AGENTS, DEMO_CAMPAIGNS } from "@/demo/seed";
 
 const HOURS = ["08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18"];
 const CALLS_DATA = [3, 12, 24, 31, 18, 8, 28, 35, 22, 15, 6];
@@ -12,10 +16,27 @@ const TALK_DATA = [5, 18, 32, 45, 22, 10, 38, 48, 30, 20, 8];
 const maxCalls = Math.max(...CALLS_DATA);
 const maxTalk = Math.max(...TALK_DATA);
 
-export function AppClient() {
+type Props = { authMode: AuthMode };
+
+export function AppClient({ authMode }: Props) {
   const dict = useDictionary();
   const d = dict.dashboard;
   const nav = dict.nav;
+  const isLive = authMode === "real";
+  const [summary, setSummary] = useState<ReportsSummary | null>(null);
+  const [loading, setLoading] = useState(isLive);
+
+  useEffect(() => {
+    if (!isLive) return;
+    const to = new Date().toISOString().slice(0, 10);
+    const from = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+    void (async () => {
+      setLoading(true);
+      const res = await proxyJson<ReportsSummary>(`reports/summary?from=${from}&to=${to}`);
+      if (res.ok && res.data) setSummary(res.data);
+      setLoading(false);
+    })();
+  }, [isLive]);
 
   const quickLinks = [
     { href: "/app/autodialer", label: nav.autodialer, desc: d.moduleDescAutodialer },
@@ -28,18 +49,47 @@ export function AppClient() {
     { href: "/app/reports", label: nav.reports, desc: d.moduleDescReports },
   ];
 
-  const stats = [
-    { label: d.statAgentsOnline, value: "3 / 10", sub: d.statAgentsSub },
-    { label: d.statDids, value: "1 / 5", sub: d.statDidsSub },
-    { label: d.statMinutes, value: "2,847", sub: d.statMinutesSub },
-    { label: d.statCallsToday, value: "248", sub: d.statCallsSub },
-    { label: d.statConnected, value: "61", sub: d.statConnectedSub },
-    { label: d.statRevenue, value: "1,240 €", sub: d.statRevenueSub },
-  ];
+  const stats = isLive && summary
+    ? [
+        { label: d.statCallsToday, value: String(summary.overview.totalCalls), sub: d.statCallsSub },
+        { label: d.statConnected, value: String(summary.overview.answered), sub: d.statConnectedSub },
+        { label: d.statMinutes, value: String(summary.overview.totalTalkMinutes), sub: d.statMinutesSub },
+        { label: d.statDids, value: String(summary.overview.activeCampaigns), sub: d.statDidsSub },
+        { label: d.statAgentsOnline, value: String(summary.agentPerformance.length), sub: d.statAgentsSub },
+        { label: d.statRevenue, value: `${summary.overview.connectRate}%`, sub: d.statRevenueSub },
+      ]
+    : [
+        { label: d.statAgentsOnline, value: "3 / 10", sub: d.statAgentsSub },
+        { label: d.statDids, value: "1 / 5", sub: d.statDidsSub },
+        { label: d.statMinutes, value: "2,847", sub: d.statMinutesSub },
+        { label: d.statCallsToday, value: "248", sub: d.statCallsSub },
+        { label: d.statConnected, value: "61", sub: d.statConnectedSub },
+        { label: d.statRevenue, value: "1,240 €", sub: d.statRevenueSub },
+      ];
+
+  const agentRows = isLive && summary?.agentPerformance.length
+    ? summary.agentPerformance.slice(0, 5).map((a) => ({
+        name: a.agentName,
+        calls: a.calls,
+        rate: a.connectRate,
+      }))
+    : [
+        { name: "Marie Agent", calls: 47, rate: 30 },
+        { name: "Luc Agent", calls: 38, rate: 24 },
+        { name: "Sofia Agent", calls: 29, rate: 28 },
+      ];
+
+  const campaignRows = isLive && summary?.campaignPerformance.length
+    ? summary.campaignPerformance.filter((c) => c.state === "running" || c.state === "paused").slice(0, 4)
+    : DEMO_CAMPAIGNS.map((c) => ({
+        name: c.name,
+        state: c.state,
+        leads: c.leads,
+        connectRate: c.leads ? Math.round((c.answered / c.leads) * 100) : 0,
+      }));
 
   return (
     <div className={shared.page}>
-      {/* Page header + primary actions */}
       <header className={shared.hero}>
         <div>
           <p className={shared.eyebrow}>{nav.dashboard}</p>
@@ -59,15 +109,18 @@ export function AppClient() {
         </div>
       </header>
 
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
+
       <div className={local.liveStrip}>
         <span className={local.liveDot} aria-hidden="true" />
-        <span>{d.agentsActive}</span>
+        <span>{isLive && !loading ? d.agentsActive : `${DEMO_AGENTS.filter((a) => a.status !== "break").length} ${d.agentsActive}`}</span>
       </div>
 
       <div className={shared.compactStats}>
         {stats.map(({ label, value, sub }) => (
           <div key={label} className={shared.compactStat}>
-            <span className={shared.compactStatValue}>{value}</span>
+            <span className={shared.compactStatValue}>{loading && isLive ? "…" : value}</span>
             <span className={shared.compactStatLabel}>{label}</span>
             <span className={local.statSub}>{sub}</span>
           </div>
@@ -95,7 +148,7 @@ export function AppClient() {
         <div className={local.chartCard}>
           <div className={local.chartHeader}>
             <h3>{d.callsPerHour}</h3>
-            <span className={local.chartSubtitle}>{d.today}</span>
+            <span className={local.chartSubtitle}>{isLive ? d.today : `${d.today} (demo)`}</span>
           </div>
           <div className={styles.chartArea}>
             <div className={styles.chartBars}>
@@ -133,11 +186,7 @@ export function AppClient() {
           </div>
           <div className={shared.panelBody}>
             <div className={local.agentList}>
-              {[
-                { name: "Marie Agent", calls: 47, rate: 30 },
-                { name: "Luc Agent", calls: 38, rate: 24 },
-                { name: "Sofia Agent", calls: 29, rate: 28 },
-              ].map(({ name, calls, rate }) => (
+              {agentRows.map(({ name, calls, rate }) => (
                 <div key={name} className={local.agentRow}>
                   <div className={local.agentAvatar}>{name.charAt(0)}</div>
                   <div className={local.agentInfo}>
@@ -146,7 +195,7 @@ export function AppClient() {
                   </div>
                   <div className={local.agentProgress}>
                     <div className={local.progressBar}>
-                      <div className={local.progressFill} style={{ width: `${rate}%` }} />
+                      <div className={local.progressFill} style={{ width: `${Math.min(rate, 100)}%` }} />
                     </div>
                     <span className={local.progressLabel}>{rate}%</span>
                   </div>
@@ -163,21 +212,24 @@ export function AppClient() {
           </div>
           <div className={shared.panelBody}>
             <div className={local.campaignList}>
-              {[
-                { name: "FR B2B Sales — Paris", state: "running", leads: 150, rate: 25 },
-                { name: "FR SMB Outreach", state: "paused", leads: 89, rate: 24 },
-              ].map(({ name, state, leads, rate }) => (
-                <div key={name} className={local.campaignRow}>
-                  <div className={local.campaignInfo}>
-                    <div className={local.campaignName}>{name}</div>
-                    <div className={local.campaignMeta}>{leads} leads</div>
+              {campaignRows.map((row) => {
+                const name = "name" in row ? row.name : (row as { name: string }).name;
+                const state = row.state;
+                const leads = "leads" in row ? row.leads : 0;
+                const rate = "connectRate" in row ? row.connectRate : ("answered" in row ? Math.round(((row as { answered: number; leads: number }).answered / (row as { leads: number }).leads) * 100) : 0);
+                return (
+                  <div key={name} className={local.campaignRow}>
+                    <div className={local.campaignInfo}>
+                      <div className={local.campaignName}>{name}</div>
+                      <div className={local.campaignMeta}>{leads} leads</div>
+                    </div>
+                    <div className={local.campaignStats}>
+                      <span className={local.campaignRate}>{rate}%</span>
+                      <span className={state === "running" ? shared.badgeSuccess : shared.badgeWarn}>{state}</span>
+                    </div>
                   </div>
-                  <div className={local.campaignStats}>
-                    <span className={local.campaignRate}>{rate}%</span>
-                    <span className={state === "running" ? shared.badgeSuccess : shared.badgeWarn}>{state}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -188,12 +240,18 @@ export function AppClient() {
           <h2>{d.recentActivity}</h2>
         </div>
         <div className={styles.activityList}>
-          {[
-            { text: <><strong>Marie Agent</strong> connected with <strong>Camille Dupont</strong> · 2m 22s</>, time: "2 min ago" },
-            { text: <><strong>Callback</strong> scheduled: <strong>Jonas Berg</strong> tomorrow 10:00</>, time: "8 min ago" },
-            { text: <><strong>Sale</strong> created: <strong>3,200 €</strong></>, time: "12 min ago" },
-            { text: <><strong>Campaign FR B2B</strong> exceeded 100 connected calls</>, time: "34 min ago" },
-          ].map(({ text, time }, i) => (
+          {(isLive && summary
+            ? [
+                { text: <><strong>{summary.overview.totalCalls}</strong> calls in selected period</>, time: d.today },
+                { text: <><strong>{summary.overview.activeCampaigns}</strong> active campaigns</>, time: d.today },
+              ]
+            : [
+                { text: <><strong>Marie Agent</strong> connected with <strong>Camille Dupont</strong> · 2m 22s</>, time: "2 min ago" },
+                { text: <><strong>Callback</strong> scheduled: <strong>Jonas Berg</strong> tomorrow 10:00</>, time: "8 min ago" },
+                { text: <><strong>Sale</strong> created: <strong>3,200 €</strong></>, time: "12 min ago" },
+                { text: <><strong>Campaign FR B2B</strong> exceeded 100 connected calls</>, time: "34 min ago" },
+              ]
+          ).map(({ text, time }, i) => (
             <div key={i} className={styles.activityItem}>
               <div className={styles.activityContent}>
                 <p className={styles.activityText}>{text}</p>

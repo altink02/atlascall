@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { createReadStream, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Response } from 'express';
 import {
@@ -8,6 +8,11 @@ import {
   verifyRecordingSignature,
   silentWav,
 } from '../common/recording-sign.js';
+import {
+  assertRecordingId,
+  demoRecordingDir,
+  demoRecordingFileName,
+} from '../common/safe-recording-path.js';
 
 const prisma = new PrismaClient();
 
@@ -83,6 +88,7 @@ export class RecordingsService {
   }
 
   async streamPublic(id: string, expires: string, sig: string, res: Response) {
+    assertRecordingId(id);
     const expiresMs = Number(expires);
     if (!verifyRecordingSignature(id, expiresMs, sig)) {
       throw new BadRequestException({ code: 'INVALID_SIGNATURE', message: 'Link expired or invalid' });
@@ -92,13 +98,21 @@ export class RecordingsService {
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Recording not found' });
 
     const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
-    const filePath = join(root, row.storagePath);
+    const safeId = assertRecordingId(row.id);
+    const expectedStorage = `demo/${safeId}.wav`;
+    if (row.storagePath.replace(/\\/g, '/') !== expectedStorage) {
+      throw new BadRequestException({ code: 'INVALID_PATH', message: 'Recording storage path mismatch' });
+    }
+
+    const fileName = demoRecordingFileName(safeId);
+    const fileDir = demoRecordingDir(root);
+    const filePath = join(fileDir, fileName);
 
     res.setHeader('Content-Type', row.mimeType || 'audio/wav');
     res.setHeader('Cache-Control', 'private, max-age=3600');
 
     if (existsSync(filePath)) {
-      createReadStream(filePath).pipe(res);
+      res.sendFile(fileName, { root: fileDir });
       return;
     }
 

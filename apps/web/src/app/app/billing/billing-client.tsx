@@ -6,31 +6,43 @@ import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import { ModuleInfo } from "@/components/module-info";
 import { useToast } from "@/components/app-toast";
+import type { AuthMode } from "@/auth/session-config";
 import type { Dictionary } from "@/i18n/types";
 import { t } from "@/i18n/format";
 import { proxyJson } from "@/lib/live-api";
+import { DEMO_BILLING_STATUS } from "@/demo/seed";
 
-type Props = { dict: Dictionary };
+type Props = { dict: Dictionary; authMode: AuthMode };
 
-export function BillingClient({ dict }: Props) {
+export function BillingClient({ dict, authMode }: Props) {
   const bp = dict.billingPage;
   const mi = dict.moduleInfo;
   const { notify } = useToast();
+  const isLive = authMode === "real";
   const [status, setStatus] = useState<{
     plan: string | null;
     stripeConfigured?: boolean;
     telephonyConfigured?: boolean;
     telephonyProvider?: string;
-  } | null>(null);
+  } | null>(isLive ? null : DEMO_BILLING_STATUS);
 
   useEffect(() => {
+    if (!isLive) {
+      setStatus(DEMO_BILLING_STATUS);
+      return;
+    }
     void (async () => {
       const res = await proxyJson<typeof status>("billing/status");
       if (res.ok) setStatus(res.data);
+      else notify(res.error ?? "Failed to load billing status", "error");
     })();
-  }, []);
+  }, [isLive]);
 
   async function checkout(planCode: string) {
+    if (!isLive) {
+      notify(dict.common.demoBanner, "info");
+      return;
+    }
     const res = await proxyJson<{ url?: string }>("billing/checkout", {
       method: "POST",
       body: JSON.stringify({ planCode }),
@@ -68,6 +80,9 @@ export function BillingClient({ dict }: Props) {
         }
       />
 
+      {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+
       <div className={shared.cardGrid}>
         {DEFAULT_PLANS.filter((p) => p.code !== "enterprise").map((plan) => (
           <article key={plan.code} className={shared.card}>
@@ -82,8 +97,6 @@ export function BillingClient({ dict }: Props) {
           </article>
         ))}
       </div>
-
-      <p className={shared.heroLead}>{bp.stripeNote}</p>
     </div>
   );
 }

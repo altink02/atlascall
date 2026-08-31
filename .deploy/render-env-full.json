@@ -8,6 +8,11 @@
   {"key": "FEATURE_PREDICTIVE", "value": "false"},
   {"key": "FEATURE_AI", "value": "false"},
   {"key": "COMPLIANCE_FAIL_CLOSED", "value": "true"},
+  {"key": "SEED_ON_START", "value": "false"},
   {"key": "DATABASE_URL", "fromDatabase": {"id": "dpg-daa2pm8n74is739lkep0-a", "property": "connectionString"}},
-  {"key": "SESSION_SECRET", "generateValue": true}
+  {"key": "SESSION_SECRET", "generateValue": true},
+  {"key": "JWT_SECRET", "generateValue": true},
+  {"key": "INTEGRATION_SECRETS_PEPPER", "generateValue": true},
+  {"key": "HEALTH_INTERNAL_SECRET", "generateValue": true},
+  {"key": "TELEPHONY_WEBHOOK_SECRET", "generateValue": true}
 ]

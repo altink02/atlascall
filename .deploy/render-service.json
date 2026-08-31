@@ -13,7 +13,7 @@
       "buildCommand": "pnpm install && pnpm -r --filter './packages/*' run build && pnpm --filter @atlascall/api run build",
       "startCommand": "pnpm --filter @atlascall/api run start"
     },
-    "healthCheckPath": "/health"
+    "healthCheckPath": "/health/live"
   },
   "envVars": [
     { "key": "NODE_ENV", "value": "production" },

@@ -726,6 +726,13 @@
   gap: var(--space-3);
 }
 
+.priceMascot {
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0 auto var(--space-2);
+  display: block;
+}
+
 .showcaseFigure {
   margin: 0;
   border-radius: var(--radius-lg);
@@ -877,9 +884,8 @@
 .testimonialAvatar {
   width: 3rem;
   height: 3rem;
-  border-radius: 50%;
-  object-fit: cover;
   flex-shrink: 0;
+  border-radius: 50%;
 }
 
 .testimonialAuthor strong {
@@ -996,7 +1002,9 @@
   background: var(--surface-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  text-align: center;
+  align-items: center;
 }
 
 .priceCardFeatured {
@@ -1047,6 +1055,8 @@
   flex: 1;
   font-size: var(--text-sm);
   color: var(--fg-secondary);
+  width: 100%;
+  text-align: left;
 }
 
 .priceFeatures li {
@@ -1264,27 +1274,24 @@
     margin-inline: auto;
   }
 
-  .showcaseGallery {
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
+  .showcaseCopy .btnPrimary {
+    width: 100%;
+    max-width: 20rem;
   }
 
-  .showcaseFigure[data-index="1"] {
-    transform: none;
+  .priceCard .btnPrimary,
+  .priceCard .btnOutline {
+    width: 100%;
   }
 
-  .gallerySection,
+  .priceMascot {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
   .whySection,
   .testimonialsSection {
     padding: var(--space-6) var(--space-3);
-  }
-
-  .galleryGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .galleryItem[data-size="wide"] {
-    grid-column: span 1;
   }
 
   .whyGrid,
@@ -1412,6 +1419,20 @@
   }
 
   .priceCard {
+    padding: var(--space-4);
+  }
+
+  .priceBadge {
+    top: var(--space-3);
+    right: var(--space-3);
+  }
+
+  .priceMascot {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .testimonialCard {
     padding: var(--space-4);
   }
 

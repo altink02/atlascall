@@ -171,8 +171,16 @@ export class CallbacksService {
   }
 
   async update(id: string, userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
-    await this.get(id, userId, userOrgId, userRole);
+    const existing = await this.get(id, userId, userOrgId, userRole);
     const data = UpdateCallbackSchema.parse(dto);
+
+    if (data.agentId !== undefined) {
+      const agent = await prisma.user.findUnique({ where: { id: data.agentId } });
+      if (!agent || agent.organizationId !== existing.organizationId) {
+        throw new BadRequestException({ code: 'INVALID_AGENT', message: 'Agent must belong to the same organization' });
+      }
+    }
+
     const scheduledAt = data.scheduledAt ? new Date(data.scheduledAt) : undefined;
 
     const cb = await prisma.callback.update({

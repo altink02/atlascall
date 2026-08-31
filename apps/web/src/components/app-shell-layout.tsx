@@ -17,6 +17,7 @@ import type { AuthUser } from "@/auth/get-auth-context";
 import type { AuthMode } from "@/auth/session-config";
 import { ToastProvider } from "@/components/app-toast";
 import { NotificationCenter } from "@/components/notification-center";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import styles from "./app-shell.module.css";
 
 type Props = {
@@ -65,17 +66,19 @@ const GROUPS: Record<RoleCode, { labelKey: keyof Dictionary["nav"]; items: NavIt
     { labelKey: "groupAccount", items: ["support", "numbers", "billing", "compliance", "status"] },
   ],
   SUPERVISOR: [
-    { labelKey: "groupOperations", items: ["dashboard", "live"] },
+    { labelKey: "groupOperations", items: ["live"] },
     { labelKey: "groupCalling", items: ["agent", "callbacks"] },
     { labelKey: "groupData", items: ["leads", "campaigns"] },
     { labelKey: "groupManagement", items: ["scripts", "reports", "recordings", "support", "status"] },
   ],
   AGENT: [
     { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
-    { labelKey: "groupData", items: ["leads", "dashboard"] },
+    { labelKey: "groupData", items: ["leads"] },
     { labelKey: "groupAccount", items: ["support", "status"] },
   ],
 };
+
+const AGENT_BOTTOM_NAV: NavItemId[] = ["agent", "autodialer", "callbacks", "leads"];
 
 function labelFor(dict: Dictionary, id: NavItemId): string {
   const map: Record<NavItemId, string> = {
@@ -138,7 +141,8 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
   }, [navOpen]);
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell}${role === "AGENT" ? ` ${styles.agentShell}` : ""}${pathname.startsWith("/platform") ? ` ${styles.platformShell}` : ""}`}>
+      <a href="#main-content" className={styles.skipLink}>{dict.common.skipToContent ?? "Skip to main content"}</a>
       {navOpen ? (
         <button
           type="button"
@@ -187,7 +191,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
         </div>
       </aside>
 
-      <main className={styles.main}>
+      <main className={styles.main} id="main-content" tabIndex={-1}>
         <header className={styles.pageHead}>
           <button
             type="button"
@@ -199,9 +203,9 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
             <span className={styles.menuIcon} aria-hidden="true" />
             <span>{navOpen ? dict.common.closeMenu : dict.nav.application}</span>
           </button>
-          <p className={styles.crumb}>
-            {dict.brand} · {isDemo ? dict.common.demoBanner : user?.name ?? dict.roles[role]}
-          </p>
+          <div className={styles.breadcrumbSlot}>
+            <Breadcrumbs dict={dict} />
+          </div>
           <NotificationCenter mode={mode} />
         </header>
         <div className={styles.content}>
@@ -212,6 +216,20 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
           </div>
         </div>
       </main>
+
+      {role === "AGENT" ? (
+        <nav className={styles.agentBottomNav} aria-label={dict.nav.application}>
+          {AGENT_BOTTOM_NAV.filter((id) => allowed.has(id)).map((id) => (
+            <Link
+              key={id}
+              href={HREF[id]}
+              className={pathname === HREF[id] || pathname.startsWith(`${HREF[id]}/`) ? `${styles.bottomNavItem} ${styles.bottomNavActive}` : styles.bottomNavItem}
+            >
+              {labelFor(dict, id)}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
     </div>
   );
 }

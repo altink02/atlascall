@@ -44,10 +44,10 @@ export class CampaignsController {
 
   @Get(':id/validate')
   @RequirePermissions('tenant.campaigns.manage')
-  async validate(@Param('id') id: string) {
+  async validate(@Param('id') id: string, @CurrentUser() user: any) {
     return {
       success: true,
-      data: await this.campaigns.validateForStart(id),
+      data: await this.campaigns.validateForStart(id, user.orgId, user.role),
       error: null,
     };
   }

@@ -1,23 +1,40 @@
-import { Controller, Get, Inject } from "@nestjs/common";
+import { Controller, Get, Inject, Headers, UnauthorizedException } from "@nestjs/common";
 import type { SystemHealthResponse } from "@atlascall/types";
 import { HealthService } from "./health.service.js";
+import { Public } from "../auth/public.decorator.js";
+
+function requireHealthToken(token: string | undefined): void {
+  const expected = process.env.HEALTH_INTERNAL_SECRET?.trim();
+  if (!expected) {
+    if (process.env.NODE_ENV === "production") {
+      throw new UnauthorizedException({ code: "UNAUTHORIZED", message: "Health detail requires HEALTH_INTERNAL_SECRET" });
+    }
+    return;
+  }
+  if (!token || token !== expected) {
+    throw new UnauthorizedException({ code: "UNAUTHORIZED", message: "Invalid health token" });
+  }
+}
 
 @Controller("health")
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}
 
   @Get()
-  async getHealth(): Promise<SystemHealthResponse> {
+  async getHealth(@Headers("x-health-token") token?: string): Promise<SystemHealthResponse> {
+    requireHealthToken(token);
     return this.health.check();
   }
 
+  @Public()
   @Get("live")
   live(): { status: "ok" } {
     return { status: "ok" };
   }
 
   @Get("ready")
-  async ready(): Promise<{ status: "ok" | "not_ready"; reason?: string }> {
+  async ready(@Headers("x-health-token") token?: string): Promise<{ status: "ok" | "not_ready"; reason?: string }> {
+    requireHealthToken(token);
     const report = await this.health.check();
     if (report.status === "unhealthy") {
       return { status: "not_ready", reason: "core components unhealthy" };

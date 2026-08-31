@@ -3,10 +3,10 @@ import { AppShell } from "@/components/app-shell";
 import { NumbersClient } from "./numbers-client";
 
 export default async function NumbersPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { dict, authMode } = await getAppContext();
   return (
     <AppShell active="/app/numbers">
-      <NumbersClient dict={dict} />
+      <NumbersClient dict={dict} authMode={authMode} />
     </AppShell>
   );
 }

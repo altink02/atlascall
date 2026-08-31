@@ -6,7 +6,7 @@ import type { AuthMode } from "@/auth/session-config";
 import type { Dictionary } from "@/i18n/types";
 import styles from "./platform.module.css";
 
-type Tab = "approvals" | "clients" | "users" | "profile";
+type Tab = "approvals" | "clients" | "users" | "support" | "audit" | "profile";
 
 type PendingRegistration = {
   id: string;
@@ -58,6 +58,25 @@ type Profile = {
   createdAt: string;
 };
 
+type AuditEntry = {
+  id: string;
+  userEmail: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  createdAt: string;
+};
+
+type SupportTicket = {
+  id: string;
+  subject: string;
+  organizationName: string;
+  contactEmail: string;
+  status: string;
+  unreadByAdmin?: boolean;
+  updatedAt: string;
+};
+
 type Props = {
   dict: Dictionary;
   authMode: AuthMode;
@@ -76,6 +95,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [users, setUsers] = useState<PlatformUser[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
 
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -137,6 +158,28 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setUsers(json.data ?? []);
   }, [isReal]);
 
+  const loadAudit = useCallback(async () => {
+    if (!isReal) {
+      setAuditLogs([]);
+      return;
+    }
+    const res = await fetch(`${API}/audit/logs?limit=100`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load audit");
+    const json = await res.json();
+    setAuditLogs(json.data ?? []);
+  }, [isReal]);
+
+  const loadSupport = useCallback(async () => {
+    if (!isReal) {
+      setSupportTickets([]);
+      return;
+    }
+    const res = await fetch(`${API}/support/tickets`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load support");
+    const json = await res.json();
+    setSupportTickets(json.data ?? []);
+  }, [isReal]);
+
   const loadProfile = useCallback(async () => {
     if (!isReal) {
       setProfile({ id: "demo", email: "admin@demo.local", name: "Platform Admin", role: "PLATFORM_SUPER_ADMIN", createdAt: new Date().toISOString() });
@@ -159,12 +202,14 @@ export function PlatformConsole({ dict, authMode }: Props) {
     try {
       await Promise.all([loadPending(), loadOrgs(), loadUsers()]);
       if (tab === "profile") await loadProfile();
+      if (tab === "audit") await loadAudit();
+      if (tab === "support") await loadSupport();
     } catch {
       setError(p.loadError);
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -172,7 +217,9 @@ export function PlatformConsole({ dict, authMode }: Props) {
 
   useEffect(() => {
     if (tab === "profile") void loadProfile();
-  }, [tab, loadProfile]);
+    if (tab === "audit") void loadAudit();
+    if (tab === "support") void loadSupport();
+  }, [tab, loadProfile, loadAudit, loadSupport]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -335,12 +382,15 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "approvals", label: p.tabApprovals, badge: pending.length },
     { id: "clients", label: p.tabClients, badge: orgs.length },
     { id: "users", label: p.tabUsers, badge: users.length },
+    { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
+    { id: "audit", label: p.tabAudit, badge: auditLogs.length },
     { id: "profile", label: p.tabProfile },
   ];
 
   return (
     <>
       {!isReal ? <p className={styles.demoBanner}>{p.demoModeBanner}</p> : null}
+      <p className={styles.policyBanner}>{p.policyBanner}</p>
       <p className={styles.passwordNote}>{p.passwordHashNote}</p>
 
       {error ? <p className={styles.error}>{error}</p> : null}
@@ -522,6 +572,70 @@ export function PlatformConsole({ dict, authMode }: Props) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {tab === "support" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}><span className={shared.panelHeadTitle}>{p.tabSupport}</span></div>
+          <div className={shared.panelBody}>
+            {supportTickets.length === 0 ? (
+              <p className={styles.muted}>{isReal ? "No tenant support tickets yet." : p.demoModeBanner}</p>
+            ) : (
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>{p.fieldCompany}</th>
+                    <th>Subject</th>
+                    <th>{p.colEmail}</th>
+                    <th>{p.colStatus}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {supportTickets.map((t) => (
+                    <tr key={t.id}>
+                      <td>{t.organizationName}</td>
+                      <td>{t.subject}</td>
+                      <td>{t.contactEmail}</td>
+                      <td>{t.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "audit" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}><span className={shared.panelHeadTitle}>{p.tabAudit}</span></div>
+          <div className={shared.panelBody}>
+            {auditLogs.length === 0 ? (
+              <p className={styles.muted}>{isReal ? "No audit entries yet." : p.demoModeBanner}</p>
+            ) : (
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>{p.registeredAt}</th>
+                    <th>{p.colEmail}</th>
+                    <th>Action</th>
+                    <th>Entity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td>{new Date(log.createdAt).toLocaleString()}</td>
+                      <td>{log.userEmail}</td>
+                      <td>{log.action}</td>
+                      <td>{log.entityType} · {log.entityId.slice(0, 8)}…</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
 

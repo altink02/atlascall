@@ -14,7 +14,10 @@ export class LeadsService {
     const skip = (dto.page - 1) * dto.limit;
     const where: Prisma.LeadWhereInput = { deletedAt: null };
     if (userRole !== 'PLATFORM_SUPER_ADMIN') {
-      if (userOrgId) where.organizationId = userOrgId;
+      if (!userOrgId) {
+        throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+      }
+      where.organizationId = userOrgId;
     }
     if (dto.status) where.status = dto.status as Prisma.EnumLeadStatusFilter;
     if (dto.priority) where.priority = dto.priority as Prisma.EnumLeadPriorityFilter;
@@ -206,7 +209,7 @@ export class LeadsService {
   }
 
   async getImportStatus(jobId: string, userId: string, userOrgId: string | null, userRole: string) {
-    const job = this.csvImport.getJobStatus(jobId, userOrgId, userRole);
+    const job = await this.csvImport.getJobStatus(jobId, userOrgId, userRole);
     if (!job) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Import job not found' });
     return job;
   }

@@ -37,6 +37,32 @@ const DISPOSITION_VALUES = [
   "do_not_call",
 ] as const;
 
+const HOTKEY_DISPOSITIONS = [
+  { hotkey: "1", value: "interested", variant: "success" },
+  { hotkey: "2", value: "callback", variant: "info" },
+  { hotkey: "3", value: "no_answer", variant: "neutral" },
+  { hotkey: "4", value: "not_interested", variant: "warning" },
+  { hotkey: "5", value: "do_not_call", variant: "danger" },
+] as const;
+
+type AgentPhase = "ready" | "on_call" | "wrapup";
+
+const PAUSE_REASONS = [
+  { code: "break", label: "Break" },
+  { code: "lunch", label: "Lunch" },
+  { code: "training", label: "Training" },
+  { code: "admin", label: "Admin" },
+  { code: "meeting", label: "Meeting" },
+] as const;
+
+function getAgentPhase(callState: CallState, showDisposition: boolean): AgentPhase {
+  if (showDisposition) return "wrapup";
+  if (callState === "connected" || callState === "ringing" || callState === "dialing" || callState === "on_hold" || callState === "ending") {
+    return "on_call";
+  }
+  return "ready";
+}
+
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60).toString().padStart(2, "0");
   const s = (seconds % 60).toString().padStart(2, "0");
@@ -172,10 +198,12 @@ function DispositionPanel({
   dict,
   onSave,
   onCancel,
+  locked = false,
 }: {
   dict: Dictionary;
   onSave: (disposition: string, callbackDate?: string, notes?: string, callbackIn?: string) => void;
   onCancel: () => void;
+  locked?: boolean;
 }) {
   const ui = dict.agentUi;
   const [disposition, setDisposition] = useState("");
@@ -184,26 +212,73 @@ function DispositionPanel({
   const [callbackIn, setCallbackIn] = useState<string>("");
   const [notes, setNotes] = useState("");
 
+  useEffect(() => {
+    if (locked) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      const match = HOTKEY_DISPOSITIONS.find((d) => d.hotkey === e.key);
+      if (match) {
+        e.preventDefault();
+        setDisposition(match.value);
+      }
+      if (e.key === "Enter" && disposition) {
+        e.preventDefault();
+        onSave(
+          disposition,
+          callbackDate ? `${callbackDate}T${callbackTime || "09:00"}` : undefined,
+          notes,
+          callbackIn || (callbackDate ? "custom" : undefined),
+        );
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [locked, disposition, callbackDate, callbackTime, notes, callbackIn, onSave]);
+
+  const variantClass = (value: string, variant: string) => {
+    const selected = disposition === value;
+    const base = `${styles.dispoBtn}${selected ? ` ${styles.dispoBtnSelected}` : ""}`;
+    if (variant === "success") return `${base} ${styles.dispoBtnSuccess}`;
+    if (variant === "danger") return `${base} ${styles.dispoBtnDanger}`;
+    return base;
+  };
+
   return (
-    <div className={styles.dispositionPanel}>
+    <div className={`${styles.dispositionPanel}${locked ? ` ${styles.dispoPanelLocked}` : ""}`}>
       <div className={styles.cardBody}>
         <h3 className={styles.dispositionTitle}>{ui.saveDisposition}</h3>
-        <div className={styles.dispositionForm}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.fieldLabel}>{ui.resultLabel} *</label>
-            <select
-              className={styles.fieldSelect}
-              value={disposition}
-              onChange={(e) => setDisposition(e.target.value)}
+        <p className={styles.dispoHint}>{ui.dispoHint ?? "Press 1–5 or click an outcome"}</p>
+        <div className={styles.dispoGrid} role="group" aria-label={ui.resultLabel}>
+          {HOTKEY_DISPOSITIONS.map(({ hotkey, value, variant }) => (
+            <button
+              key={value}
+              type="button"
+              className={variantClass(value, variant)}
+              disabled={locked}
+              onClick={() => setDisposition(value)}
+              aria-pressed={disposition === value}
             >
-              <option value="">{ui.selectResult}</option>
-              {DISPOSITION_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {dispositionLabel(dict, value)}
-                </option>
-              ))}
-            </select>
-          </div>
+              <span>{dispositionLabel(dict, value)}</span>
+              <kbd className={styles.dispoKbd}>{hotkey}</kbd>
+            </button>
+          ))}
+        </div>
+        <div className={styles.fieldGroup}>
+          <label className={styles.fieldLabel}>{ui.moreResults ?? "More results"}</label>
+          <select
+            className={styles.fieldSelect}
+            value={disposition}
+            onChange={(e) => setDisposition(e.target.value)}
+            disabled={locked}
+          >
+            <option value="">{ui.selectResult}</option>
+            {DISPOSITION_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {dispositionLabel(dict, value)}
+              </option>
+            ))}
+          </select>
+        </div>
           {disposition === "callback" && (
             <div className={styles.callbackFields}>
               <div className={styles.fieldGroup}>
@@ -275,15 +350,14 @@ function DispositionPanel({
                 callbackIn || (callbackDate ? "custom" : undefined),
               )
             }
-            disabled={!disposition}
+            disabled={!disposition || locked}
             type="button"
           >
-            {ui.saveDisposition}
+            {ui.saveAndNext ?? ui.saveDisposition}
           </button>
-          <button className={styles.saveButtonSecondary} onClick={onCancel} type="button">
+          <button className={styles.saveButtonSecondary} onClick={onCancel} type="button" disabled={locked}>
             {dict.common.cancel}
           </button>
-        </div>
       </div>
     </div>
   );
@@ -350,7 +424,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [showNotif, setShowNotif] = useState(false);
   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null);
+  const [agentPaused, setAgentPaused] = useState(false);
+  const [pauseReason, setPauseReason] = useState<string>("");
+  const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -442,13 +520,59 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     };
   }, [callState]);
 
+  useEffect(() => {
+    if (showDisposition) {
+      setWrapUpSeconds(0);
+      wrapUpTimerRef.current = setInterval(() => setWrapUpSeconds((s) => s + 1), 1000);
+    } else {
+      if (wrapUpTimerRef.current) clearInterval(wrapUpTimerRef.current);
+      setWrapUpSeconds(0);
+    }
+    return () => {
+      if (wrapUpTimerRef.current) clearInterval(wrapUpTimerRef.current);
+    };
+  }, [showDisposition]);
+
+  const setPresence = async (status: "ready" | "paused" | "offline", reason?: string) => {
+    if (authMode !== "real") {
+      setAgentPaused(status === "paused");
+      setPauseReason(reason ?? "");
+      return;
+    }
+    await fetch("/api/proxy/dialer/presence", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        status,
+        pauseReason: reason,
+        campaignId: activeCampaignId ?? undefined,
+      }),
+    });
+    setAgentPaused(status === "paused");
+    setPauseReason(reason ?? "");
+  };
+
+  const handlePause = async (reason: string) => {
+    await setPresence("paused", reason);
+    notify(`${ui.onHold ?? "Paused"}: ${reason}`, "info");
+  };
+
+  const handleResume = async () => {
+    await setPresence("ready");
+    notify(ui.ready ?? "Ready", "success");
+  };
+
   const handleDial = async () => {
     if (phoneStatus !== "connected") return;
     if (role === "SUPERVISOR" && authMode === "demo") {
       notify(ui.supervisorBanner, "info");
     }
 
-    if (authMode === "real" && activeCampaignId) {
+    if (authMode === "real") {
+      if (!activeCampaignId) {
+        notify(ui.phoneError ?? "No running campaign — assign a campaign before dialing.", "error");
+        return;
+      }
       setCallState("dialing");
       setPhoneStatus("connecting");
       const res = await fetch("/api/proxy/dialer/dial", {
@@ -510,7 +634,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     callbackIn?: string,
   ) => {
     if (authMode === "real" && currentCallId) {
-      await fetch("/api/proxy/dialer/wrap-up", {
+      const res = await fetch("/api/proxy/dialer/wrap-up", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -521,6 +645,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
           callbackIn: callbackIn ?? undefined,
         }),
       });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        notify(json?.error?.message ?? ui.phoneError, "error");
+        return;
+      }
       setCurrentCallId(null);
     }
     setShowDisposition(false);
@@ -542,6 +671,24 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     setPhoneStatus("connecting");
     window.setTimeout(() => setPhoneStatus("connected"), 2000);
   };
+
+  const agentPhase = getAgentPhase(callState, showDisposition);
+  const isAgentRole = role === "AGENT";
+
+  useEffect(() => {
+    if (!isAgentRole) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      if (e.key === "n" && callState === "idle" && !showDisposition) {
+        e.preventDefault();
+        void handleDial();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isAgentRole, callState, showDisposition]);
+
+  const leadDisplayName = `${lead.firstName} ${lead.lastName}`.trim();
 
   return (
     <div className={shared.page}>
@@ -568,6 +715,82 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       {roleBanner ? <p className={styles.roleBanner}>{roleBanner}</p> : null}
 
       <div className={styles.workspace}>
+        {isAgentRole ? (
+          <>
+            <div className={styles.presenceBar} role="status" aria-live="polite">
+              {(["ready", "on_call", "wrapup"] as const).map((phase, i) => {
+                const labels = { ready: ui.phaseReady ?? ui.ready, on_call: ui.phaseOnCall ?? ui.connected, wrapup: ui.phaseWrapup ?? ui.ending };
+                const active = agentPhase === phase;
+                const done = (["ready", "on_call", "wrapup"].indexOf(agentPhase) > i);
+                return (
+                  <div key={phase} className={`${styles.presenceStep}${active ? ` ${styles.presenceStepActive}` : ""}${done ? ` ${styles.presenceStepDone}` : ""}`}>
+                    <span className={styles.presenceDot} />
+                    {labels[phase]}
+                  </div>
+                );
+              })}
+              <div className={styles.presenceActions}>
+                <span className={styles.campaignName}>{campaignName}</span>
+                {agentPhase === "ready" ? (
+                  agentPaused ? (
+                    <button type="button" className={styles.pauseBtn} onClick={() => void handleResume()}>
+                      {ui.resume ?? "Resume"}
+                    </button>
+                  ) : (
+                    <select
+                      className={styles.pauseSelect}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) void handlePause(e.target.value);
+                        e.target.value = "";
+                      }}
+                      aria-label={ui.onHold ?? "Pause"}
+                    >
+                      <option value="">{ui.onHold ?? "Pause"}</option>
+                      {PAUSE_REASONS.map((r) => (
+                        <option key={r.code} value={r.code}>{r.label}</option>
+                      ))}
+                    </select>
+                  )
+                ) : null}
+                {agentPaused && pauseReason ? (
+                  <span className={styles.pauseBadge}>{pauseReason}</span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className={`${styles.stickyCallBar}${agentPhase === "on_call" ? ` ${styles.stickyCallBarLive}` : ""}`}>
+              {agentPhase === "ready" ? (
+                <>
+                  <span className={`${styles.callStatus} ${styles.idle}`}>{ui.ready}</span>
+                  <span className={styles.stickyCallMeta}>{ui.nextInQueue}: {leadDisplayName}</span>
+                  <button type="button" className={styles.callButtonPrimary + " " + styles.dial} onClick={() => void handleDial()} disabled={phoneStatus !== "connected" || agentPaused}>
+                    {ui.dialNext ?? ui.startCall}
+                  </button>
+                </>
+              ) : agentPhase === "on_call" ? (
+                <>
+                  <span className={`${styles.callStatus} ${styles.connected}`}>{ui.connected}</span>
+                  <span className={styles.stickyCallMeta}>{leadDisplayName} · {lead.company ?? ""}</span>
+                  <span className={styles.callTimer}>{formatDuration(callSeconds)}</span>
+                  <div className={styles.callButtonRow}>
+                    <button type="button" className={styles.callButtonSecondary} onClick={() => setMuted(!muted)} disabled={callState !== "connected" && callState !== "on_hold"}>{muted ? ui.unmute : ui.mute}</button>
+                    <button type="button" className={styles.callButtonSecondary} onClick={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")} disabled={callState !== "connected" && callState !== "on_hold"}>{callState === "on_hold" ? ui.resume : ui.hold}</button>
+                    <button type="button" className={`${styles.callButtonPrimary} ${styles.hangup}`} onClick={handleHangup}>{ui.endCall}</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className={`${styles.callStatus} ${styles.on_hold}`}>{ui.phaseWrapup ?? "Wrap-up"}</span>
+                  <span className={styles.callTimer}>{formatDuration(wrapUpSeconds)}</span>
+                  <span className={styles.wrapupHint}>{ui.wrapupHint ?? "Select disposition and save to continue"}</span>
+                </>
+              )}
+            </div>
+          </>
+        ) : null}
+
+        {!isAgentRole ? (
         <header className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.avatar}>{persona.initials}</div>
@@ -630,9 +853,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
             </div>
           </div>
         </header>
+        ) : null}
 
-        <div className={styles.grid}>
-          <div className={styles.leftCol}>
+        <div className={isAgentRole ? styles.grid3 : styles.grid}>
+          <div className={isAgentRole ? styles.grid3Main : styles.leftCol}>
+            {!isAgentRole ? (
             <CallControls
               callState={callState}
               callSeconds={callSeconds}
@@ -645,10 +870,13 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               onDtmf={() => notify(ui.dtmfSoon, "info")}
               dict={dict}
             />
+            ) : null}
 
+            {!isAgentRole ? (
             <SoftphonePanel
               phoneNumber={lead.phone}
               leadName={`${lead.firstName} ${lead.lastName}`.trim()}
+              authMode={authMode}
               disabled={phoneStatus !== "connected" && authMode === "demo"}
               labels={{
                 ready: ui.ready,
@@ -664,8 +892,10 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 hold: ui.hold,
                 sipReady: ui.sipLive ?? "SIP ready",
                 sipSimulated: ui.sipSimulated ?? "Simulated (add SIP_* env)",
+                sipRequired: "SIP not configured",
               }}
             />
+            ) : null}
 
             <div className={styles.leadCard}>
               <div className={styles.cardHeader}>
@@ -711,11 +941,17 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>{ui.callHistory}</h2>
+                <h2 className={styles.cardTitle}>{isAgentRole ? (ui.leadTimeline ?? ui.callHistory) : ui.callHistory}</h2>
               </div>
               <div className={styles.cardBody}>
-                <div className={styles.callHistoryList}>
+                <div className={isAgentRole ? styles.timelineList : styles.callHistoryList}>
                   {callHistory.map((call) => (
+                    isAgentRole ? (
+                      <div key={call.id} className={styles.timelineItem}>
+                        <div className={styles.timelineLabel}>{dispositionLabel(dict, call.disposition)}</div>
+                        <div className={styles.timelineMeta}>{formatDate(call.date, locale)} · {formatDuration(call.durationSec)}{call.notes ? ` · ${call.notes}` : ""}</div>
+                      </div>
+                    ) : (
                     <div key={call.id} className={styles.callRecord}>
                       <div className={styles.callRecordIcon}>☎</div>
                       <div className={styles.callRecordMeta}>
@@ -729,17 +965,20 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                         <p className={styles.callNotes}>{call.notes}</p>
                       </div>
                     </div>
+                    )
                   ))}
                 </div>
               </div>
             </div>
 
+            {!isAgentRole ? (
             <div className={styles.card}>
               <div className={styles.cardBody} style={{ padding: 0 }}>
                 <ScriptaPanel
                   authMode={authMode}
                   canEdit={canEditScript}
                   usePersonalCopy={usePersonalCopy}
+                  campaignId={activeCampaignId}
                   lead={{
                     firstName: lead.firstName,
                     lastName: lead.lastName,
@@ -757,7 +996,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 />
               </div>
             </div>
+            ) : null}
 
+            {!isAgentRole ? (
             <div className={styles.card}>
               <div className={styles.cardHeader}>
                 <h2 className={styles.cardTitle}>{ui.nextInQueue}</h2>
@@ -775,12 +1016,65 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 </div>
               </div>
             </div>
+            ) : null}
           </div>
 
-          <div className={styles.rightCol}>
-            {showDisposition && (
+          {isAgentRole ? (
+            <div className={styles.grid3Center}>
+              <div className={styles.card}>
+                <div className={styles.cardBody} style={{ padding: 0 }}>
+                  <ScriptaPanel
+                    authMode={authMode}
+                    canEdit={canEditScript}
+                    usePersonalCopy={usePersonalCopy}
+                    campaignId={activeCampaignId}
+                    lead={{
+                      firstName: lead.firstName,
+                      lastName: lead.lastName,
+                      company: lead.company,
+                    }}
+                    agentName={persona.name.split(" ")[0] ?? "Agent"}
+                    labels={{
+                      empty: dict.scriptsPage?.emptyState ?? "No Scripta published.",
+                      adminNotes: dict.scriptsPage?.notesLabel ?? "Admin notes",
+                      files: dict.scriptsPage?.filesLabel ?? "Files",
+                      save: dict.common.save,
+                      saved: dict.scriptsPage?.saved ?? "Saved",
+                      objectionHandlers: ui.objectionHandlers,
+                    }}
+                  />
+                </div>
+              </div>
+              <SoftphonePanel
+                phoneNumber={lead.phone}
+                leadName={leadDisplayName}
+                authMode={authMode}
+                disabled={phoneStatus !== "connected" && authMode === "demo"}
+                labels={{
+                  ready: ui.ready,
+                  connecting: ui.connecting,
+                  ringing: ui.ringing,
+                  connected: ui.connected,
+                  onHold: ui.onHold,
+                  muted: ui.unmute,
+                  ended: ui.ending,
+                  dial: ui.startCall,
+                  hangup: ui.endCall,
+                  mute: ui.mute,
+                  hold: ui.hold,
+                  sipReady: ui.sipLive ?? "SIP ready",
+                  sipSimulated: ui.sipSimulated ?? "Simulated (add SIP_* env)",
+                  sipRequired: "SIP not configured",
+                }}
+              />
+            </div>
+          ) : null}
+
+          <div className={isAgentRole ? styles.grid3Side : styles.rightCol}>
+            {(showDisposition || isAgentRole) && (
               <DispositionPanel
                 dict={dict}
+                locked={isAgentRole && !showDisposition}
                 onSave={handleSaveDisposition}
                 onCancel={() => {
                   setShowDisposition(false);
@@ -788,6 +1082,16 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 }}
               />
             )}
+            {isAgentRole ? (
+              <div className={`${styles.card} ${styles.cardBody} ${styles.shortcutsCard}`}>
+                <strong>{ui.shortcutsTitle ?? "Keyboard shortcuts"}</strong>
+                <ul className={styles.shortcutsList}>
+                  <li><kbd>1</kbd>–<kbd>5</kbd> {ui.shortcutDispo ?? "Select disposition"}</li>
+                  <li><kbd>Enter</kbd> {ui.shortcutSave ?? "Save and next lead"}</li>
+                  <li><kbd>N</kbd> {ui.shortcutDial ?? "Dial next lead"}</li>
+                </ul>
+              </div>
+            ) : null}
             <div className={styles.card}>
               <div className={styles.cardHeader}>
                 <h2 className={styles.cardTitle}>{ui.myStatsToday}</h2>

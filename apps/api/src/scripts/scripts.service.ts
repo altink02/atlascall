@@ -166,6 +166,9 @@ export class ScriptsService {
 
     const master = await prisma.script.findUnique({ where: { id: scriptId } });
     if (!master) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Script not found' });
+    if (master.organizationId !== orgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cross-tenant script access denied' });
+    }
 
     let copy = await prisma.scriptAgentCopy.findFirst({
       where: {
@@ -228,6 +231,9 @@ export class ScriptsService {
     if (!canManage(role)) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Insufficient permissions' });
     const copy = await prisma.scriptAgentCopy.findUnique({ where: { id: copyId } });
     if (!copy) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Copy not found' });
+    if (role !== 'PLATFORM_SUPER_ADMIN' && copy.organizationId !== orgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
     const master = await prisma.script.findUnique({ where: { id: copy.scriptId } });
     if (!master) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Master script not found' });
 

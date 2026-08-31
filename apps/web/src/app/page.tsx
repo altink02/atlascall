@@ -1,46 +1,18 @@
 import Link from "next/link";
-import Image from "next/image";
 import { DEFAULT_PLANS } from "@atlascall/billing";
 import { MarketingNav } from "@/components/marketing-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { HeroVisual } from "@/components/marketing/hero-visual";
 import { FEATURE_ICONS, TUTORIAL_ICONS } from "@/components/marketing/feature-icons";
+import { PlanMascot } from "@/components/marketing/plan-mascot";
+import { ShowcaseIllustration } from "@/components/marketing/showcase-illustration";
+import { TestimonialAvatar } from "@/components/marketing/testimonial-avatar";
 import { formatMoney, formatNumber, getDictionary, getLocale, t } from "@/i18n/get-dictionary";
 import styles from "./page.module.css";
 
 export const revalidate = 3600;
 
 const visiblePlans = DEFAULT_PLANS.filter((p) => p.code !== "enterprise");
-
-const SHOWCASE_IMAGES = [
-  {
-    src: "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?w=900&q=80&auto=format&fit=crop",
-    alt: "Sales team collaborating in a modern office",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1553877522-43269d4ea984?w=900&q=80&auto=format&fit=crop",
-    alt: "Call center agent with headset",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=900&q=80&auto=format&fit=crop",
-    alt: "Business professionals in a meeting",
-  },
-] as const;
-
-const GALLERY_IMAGES = [
-  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1573164713714-d95e436ab8d6?w=800&q=80&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=800&q=80&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1556761175-b413da4baf72?w=800&q=80&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1553877522-43269d4ea984?w=800&q=80&auto=format&fit=crop",
-] as const;
-
-const TESTIMONIAL_PHOTOS = [
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80&auto=format&fit=crop&facepad=2",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80&auto=format&fit=crop&facepad=2",
-  "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&q=80&auto=format&fit=crop&facepad=2",
-] as const;
 
 export default async function HomePage() {
   const locale = await getLocale();
@@ -123,6 +95,35 @@ export default async function HomePage() {
         </ul>
       </section>
 
+      <section id="pricing" className={styles.sectionAlt}>
+        <div className={styles.sectionHeader}>
+          <span className={styles.sectionBadge}>{dict.nav.pricing}</span>
+          <h2>{dict.home.pricingTitle}</h2>
+          <p>{dict.home.pricingLead}</p>
+        </div>
+        <div className={styles.pricingGrid}>
+          {visiblePlans.map((plan) => (
+            <article key={plan.code} className={plan.code === "growth" ? `${styles.priceCard} ${styles.priceCardFeatured}` : styles.priceCard}>
+              <PlanMascot plan={plan.code} className={styles.priceMascot} />
+              {plan.code === "growth" && <span className={styles.priceBadge}>{dict.home.popularPlan}</span>}
+              <h3>{plan.name}</h3>
+              <div className={styles.priceTag}>
+                <span className={styles.priceValue}>{formatMoney(plan.priceCents, locale)}</span>
+                <span className={styles.pricePer}>{dict.common.perMonth}</span>
+              </div>
+              <ul className={styles.priceFeatures}>
+                <li>{plan.includedSeats} {dict.common.agents}</li>
+                <li>{plan.includedDids} {dict.common.numbers}</li>
+                <li>{formatNumber(plan.includedMinutes, locale)} {dict.common.minutes}</li>
+              </ul>
+              <Link href={`/signup?plan=${plan.code}`} className={plan.code === "growth" ? styles.btnPrimary : styles.btnOutline}>
+                {t(dict, "home.choosePlan", { plan: plan.name })}
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section id="tutorial" className={styles.section}>
         <div className={styles.sectionHeader}>
           <span className={styles.sectionBadge}>{dict.home.tutorialTitle}</span>
@@ -148,58 +149,6 @@ export default async function HomePage() {
         </ol>
       </section>
 
-      <section className={styles.showcase}>
-        <div className={styles.showcaseInner}>
-          <div className={styles.showcaseCopy}>
-            <span className={styles.sectionBadge}>{dict.home.showcaseBadge}</span>
-            <h2>{dict.home.showcaseTitle}</h2>
-            <p>{dict.home.showcaseLead}</p>
-            <Link href="/api/demo/enter" className={styles.btnPrimary}>
-              {dict.home.ctaDemo}
-            </Link>
-          </div>
-          <div className={styles.showcaseGallery}>
-            {SHOWCASE_IMAGES.map((img, i) => (
-              <figure key={img.src} className={styles.showcaseFigure} data-index={i}>
-                <Image
-                  src={img.src}
-                  alt={img.alt}
-                  width={420}
-                  height={280}
-                  className={styles.showcaseImage}
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                />
-              </figure>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.gallerySection}>
-        <div className={styles.galleryInner}>
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionBadge}>{dict.home.galleryBadge}</span>
-            <h2>{dict.home.galleryTitle}</h2>
-            <p>{dict.home.galleryLead}</p>
-          </div>
-          <div className={styles.galleryGrid}>
-            {GALLERY_IMAGES.map((src, i) => (
-              <figure key={src} className={styles.galleryItem} data-size={i % 3 === 0 ? "wide" : "normal"}>
-                <Image
-                  src={src}
-                  alt={dict.home.galleryCaptions[i] ?? "AtlasCall platform"}
-                  width={640}
-                  height={420}
-                  className={styles.galleryImage}
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                />
-                <figcaption>{dict.home.galleryCaptions[i]}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section id="features" className={styles.sectionAlt}>
         <div className={styles.sectionHeader}>
           <span className={styles.sectionBadge}>{dict.nav.features}</span>
@@ -219,6 +168,20 @@ export default async function HomePage() {
               </article>
             );
           })}
+        </div>
+      </section>
+
+      <section className={styles.showcase}>
+        <div className={styles.showcaseInner}>
+          <div className={styles.showcaseCopy}>
+            <span className={styles.sectionBadge}>{dict.home.showcaseBadge}</span>
+            <h2>{dict.home.showcaseTitle}</h2>
+            <p>{dict.home.showcaseLead}</p>
+            <Link href="/api/demo/enter" className={styles.btnPrimary}>
+              {dict.home.ctaDemo}
+            </Link>
+          </div>
+          <ShowcaseIllustration />
         </div>
       </section>
 
@@ -247,20 +210,14 @@ export default async function HomePage() {
             <p>{dict.home.testimonialsLead}</p>
           </div>
           <div className={styles.testimonialsGrid}>
-            {dict.home.testimonials.map((t, i) => (
-              <blockquote key={t.name} className={styles.testimonialCard}>
-                <p className={styles.testimonialQuote}>&ldquo;{t.quote}&rdquo;</p>
+            {dict.home.testimonials.map((item, i) => (
+              <blockquote key={item.name} className={styles.testimonialCard}>
+                <p className={styles.testimonialQuote}>&ldquo;{item.quote}&rdquo;</p>
                 <footer className={styles.testimonialAuthor}>
-                  <Image
-                    src={TESTIMONIAL_PHOTOS[i] ?? TESTIMONIAL_PHOTOS[0]}
-                    alt=""
-                    width={48}
-                    height={48}
-                    className={styles.testimonialAvatar}
-                  />
+                  <TestimonialAvatar name={item.name} index={i} className={styles.testimonialAvatar} />
                   <div>
-                    <strong>{t.name}</strong>
-                    <span>{t.role} · {t.company}</span>
+                    <strong>{item.name}</strong>
+                    <span>{item.role} · {item.company}</span>
                   </div>
                 </footer>
               </blockquote>
@@ -278,34 +235,6 @@ export default async function HomePage() {
           <Link href="/api/demo/enter" className={styles.btnPrimary}>
             {dict.common.tryDemo} →
           </Link>
-        </div>
-      </section>
-
-      <section id="pricing" className={styles.sectionAlt}>
-        <div className={styles.sectionHeader}>
-          <span className={styles.sectionBadge}>{dict.nav.pricing}</span>
-          <h2>{dict.home.pricingTitle}</h2>
-          <p>{dict.home.pricingLead}</p>
-        </div>
-        <div className={styles.pricingGrid}>
-          {visiblePlans.map((plan) => (
-            <article key={plan.code} className={plan.code === "growth" ? `${styles.priceCard} ${styles.priceCardFeatured}` : styles.priceCard}>
-              {plan.code === "growth" && <span className={styles.priceBadge}>{dict.home.popularPlan}</span>}
-              <h3>{plan.name}</h3>
-              <div className={styles.priceTag}>
-                <span className={styles.priceValue}>{formatMoney(plan.priceCents, locale)}</span>
-                <span className={styles.pricePer}>{dict.common.perMonth}</span>
-              </div>
-              <ul className={styles.priceFeatures}>
-                <li>{plan.includedSeats} {dict.common.agents}</li>
-                <li>{plan.includedDids} {dict.common.numbers}</li>
-                <li>{formatNumber(plan.includedMinutes, locale)} {dict.common.minutes}</li>
-              </ul>
-              <Link href={`/signup?plan=${plan.code}`} className={plan.code === "growth" ? styles.btnPrimary : styles.btnOutline}>
-                {t(dict, "home.choosePlan", { plan: plan.name })}
-              </Link>
-            </article>
-          ))}
         </div>
       </section>
 

@@ -1,0 +1,29 @@
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.breadcrumb {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.breadcrumb:hover {
+  color: var(--fg);
+}
+
+.current {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.sep {
+  opacity: 0.45;
+  margin: 0 0.15rem;
+}

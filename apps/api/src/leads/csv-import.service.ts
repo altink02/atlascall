@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, LeadImportStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 const prisma = new PrismaClient();
 
-interface ImportJob {
+export type ImportJobView = {
   id: string;
   organizationId: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
@@ -13,51 +14,53 @@ interface ImportJob {
   errors: string[];
   createdAt: string;
   completedAt?: string;
-}
+};
 
 @Injectable()
 export class CsvImportService {
-  private jobs = new Map<string, ImportJob>();
+  constructor(private readonly notifications: NotificationsService) {}
 
   async processImport(organizationId: string, userId: string, csvContent: string, columnMapping: Record<string, string>) {
-    const jobId = 'job_' + Date.now() + '_' + Math.random().toString(36).substring(2);
-    const job: ImportJob = {
-      id: jobId,
-      organizationId,
-      status: 'processing',
-      total: 0,
-      imported: 0,
-      duplicates: 0,
-      errors: [],
-      createdAt: new Date().toISOString(),
-    };
-    this.jobs.set(jobId, job);
+    const job = await prisma.leadImportJob.create({
+      data: {
+        organizationId,
+        userId,
+        status: LeadImportStatus.processing,
+      },
+    });
 
-    // Process async
-    this.runImport(jobId, organizationId, userId, csvContent, columnMapping);
+    void this.runImport(job.id, organizationId, userId, csvContent, columnMapping);
 
-    return { jobId, status: 'processing' };
+    return { jobId: job.id, status: 'processing' as const };
   }
 
-  private async runImport(jobId: string, organizationId: string, userId: string, csvContent: string, columnMapping: Record<string, string>) {
+  private async runImport(
+    jobId: string,
+    organizationId: string,
+    userId: string,
+    csvContent: string,
+    columnMapping: Record<string, string>,
+  ) {
     try {
       const lines = csvContent.trim().split('\n');
       if (lines.length < 2) {
-        this.updateJob(jobId, { status: 'failed', errors: ['CSV must have at least a header and one data row'] });
+        await this.failJob(jobId, ['CSV must have at least a header and one data row'], userId, organizationId);
         return;
       }
 
       const headerLine = lines[0];
       if (!headerLine) {
-        this.updateJob(jobId, { status: 'failed', errors: ['CSV header row is missing'] });
+        await this.failJob(jobId, ['CSV header row is missing'], userId, organizationId);
         return;
       }
 
-      const headers = headerLine.split(',').map(h => h.trim().replace(/"/g, ''));
+      const headers = headerLine.split(',').map((h) => h.trim().replace(/"/g, ''));
       const rows = lines.slice(1);
 
-      const job = this.jobs.get(jobId)!;
-      job.total = rows.length;
+      await prisma.leadImportJob.update({
+        where: { id: jobId },
+        data: { totalRows: rows.length },
+      });
 
       const phoneField = Object.entries(columnMapping).find(([, v]) => v === 'phone')?.[0] ?? 'phone';
       const firstNameField = Object.entries(columnMapping).find(([, v]) => v === 'firstName')?.[0] ?? 'firstName';
@@ -74,7 +77,9 @@ export class CsvImportService {
         if (!line) continue;
         const values = this.parseCsvRow(line);
         const row: Record<string, string> = {};
-        headers.forEach((h, idx) => { row[h] = values[idx] || ''; });
+        headers.forEach((h, idx) => {
+          row[h] = values[idx] || '';
+        });
 
         const phone = row[phoneField] || '';
         const firstName = row[firstNameField] || '';
@@ -89,7 +94,6 @@ export class CsvImportService {
         const email = row[emailField] || '';
         const emailNormalized = email ? email.toLowerCase() : null;
 
-        // Check duplicates
         const existing = await prisma.lead.findFirst({
           where: { organizationId, phoneNormalized, deletedAt: null },
         });
@@ -118,37 +122,106 @@ export class CsvImportService {
           errors.push(`Row ${i + 2}: ${(err as Error).message}`);
         }
 
-        // Update job progress every 10 rows
         if (i % 10 === 0) {
-          this.updateJob(jobId, { imported, duplicates, errors: errors.slice(-10) });
+          await prisma.leadImportJob.update({
+            where: { id: jobId },
+            data: {
+              imported,
+              skipped: duplicates,
+              errors: errors.length,
+              errorDetails: errors.slice(-10),
+            },
+          });
         }
       }
 
-      this.updateJob(jobId, {
-        status: 'completed',
-        imported,
-        duplicates,
-        errors: errors.slice(0, 50),
-        completedAt: new Date().toISOString(),
+      await prisma.leadImportJob.update({
+        where: { id: jobId },
+        data: {
+          status: LeadImportStatus.completed,
+          imported,
+          skipped: duplicates,
+          errors: errors.length,
+          errorDetails: errors.slice(0, 50),
+          completedAt: new Date(),
+        },
       });
 
+      await this.notifications.create({
+        userId,
+        organizationId,
+        type: 'import_complete',
+        title: 'Lead import completed',
+        body: `${imported} imported, ${duplicates} duplicates skipped`,
+        href: '/app/leads',
+        metadata: { jobId, imported, duplicates },
+      });
     } catch (err) {
-      this.updateJob(jobId, { status: 'failed', errors: [(err as Error).message] });
+      await this.failJob(jobId, [(err as Error).message], userId, organizationId);
     }
   }
 
-  getJobStatus(jobId: string, organizationId: string | null, userRole: string): ImportJob | null {
-    const job = this.jobs.get(jobId);
+  async getJobStatus(jobId: string, organizationId: string | null, userRole: string): Promise<ImportJobView | null> {
+    const job = await prisma.leadImportJob.findUnique({ where: { id: jobId } });
     if (!job) return null;
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && job.organizationId !== organizationId) {
       return null;
     }
-    return job;
+    return this.toView(job);
   }
 
-  private updateJob(jobId: string, updates: Partial<ImportJob>) {
-    const job = this.jobs.get(jobId);
-    if (job) Object.assign(job, updates);
+  private toView(job: {
+    id: string;
+    organizationId: string;
+    status: LeadImportStatus;
+    totalRows: number;
+    imported: number;
+    skipped: number;
+    errors: number;
+    errorDetails: unknown;
+    createdAt: Date;
+    completedAt: Date | null;
+  }): ImportJobView {
+    const errorList = Array.isArray(job.errorDetails)
+      ? (job.errorDetails as string[])
+      : typeof job.errorDetails === 'object' && job.errorDetails !== null
+        ? Object.values(job.errorDetails as Record<string, string>)
+        : [];
+    return {
+      id: job.id,
+      organizationId: job.organizationId,
+      status: job.status,
+      total: job.totalRows,
+      imported: job.imported,
+      duplicates: job.skipped,
+      errors: errorList.length ? errorList : job.errors > 0 ? [`${job.errors} row error(s)`] : [],
+      createdAt: job.createdAt.toISOString(),
+      ...(job.completedAt ? { completedAt: job.completedAt.toISOString() } : {}),
+    };
+  }
+
+  private async failJob(jobId: string, errors: string[], userId?: string, organizationId?: string) {
+    await prisma.leadImportJob.update({
+      where: { id: jobId },
+      data: {
+        status: LeadImportStatus.failed,
+        errors: errors.length,
+        errorDetails: errors,
+        completedAt: new Date(),
+      },
+    });
+
+    if (userId && organizationId) {
+      await this.notifications.create({
+        userId,
+        organizationId,
+        type: 'import_failed',
+        title: 'Lead import failed',
+        body: errors[0] ?? 'Import failed',
+        href: '/app/leads',
+        metadata: { jobId },
+      });
+    }
   }
 
   private parseCsvRow(row: string): string[] {
@@ -156,8 +229,15 @@ export class CsvImportService {
     let current = '';
     let inQuotes = false;
     for (const char of row) {
-      if (char === '"') { inQuotes = !inQuotes; continue; }
-      if (char === ',' && !inQuotes) { values.push(current.trim()); current = ''; continue; }
+      if (char === '"') {
+        inQuotes = !inQuotes;
+        continue;
+      }
+      if (char === ',' && !inQuotes) {
+        values.push(current.trim());
+        current = '';
+        continue;
+      }
       current += char;
     }
     values.push(current.trim());

@@ -142,6 +142,16 @@
   margin-bottom: 0.75rem;
 }
 
+.policyBanner {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--line));
+  font-size: var(--text-sm);
+  margin-bottom: 0.75rem;
+  color: var(--fg-secondary);
+}
+
 .passwordNote {
   font-size: var(--text-sm);
   color: var(--muted);

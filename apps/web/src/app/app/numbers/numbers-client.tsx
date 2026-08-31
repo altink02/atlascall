@@ -7,6 +7,12 @@ import { ModulePageHeader } from "@/components/module-page-header";
 import { ModuleInfo } from "@/components/module-info";
 import styles from "./numbers.module.css";
 import type { Dictionary } from "@/i18n/types";
+import type { AuthMode } from "@/auth/session-config";
+import {
+  DEMO_NUMBERS_ASSIGNED,
+  DEMO_NUMBERS_CATALOG,
+  DEMO_NUMBERS_PROVIDERS,
+} from "@/demo/seed";
 
 const API = "/api/proxy";
 
@@ -34,9 +40,10 @@ type ProviderReadiness = {
   detail: string;
 };
 
-type Props = { dict: Dictionary };
+type Props = { dict: Dictionary; authMode: AuthMode };
 
-export function NumbersClient({ dict }: Props) {
+export function NumbersClient({ dict, authMode }: Props) {
+  const isLive = authMode === "real";
   const np = dict.numbersPage;
   const mi = dict.moduleInfo;
   const [catalog, setCatalog] = useState<DidNumber[]>([]);
@@ -55,6 +62,13 @@ export function NumbersClient({ dict }: Props) {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    if (!isLive) {
+      setCatalog(DEMO_NUMBERS_CATALOG);
+      setAssigned(DEMO_NUMBERS_ASSIGNED);
+      setProviders(DEMO_NUMBERS_PROVIDERS);
+      setLoading(false);
+      return;
+    }
     try {
       const [catRes, asnRes, provRes] = await Promise.all([
         fetch(`${API}/numbers/catalog?country=FR`, { cache: "no-store" }),
@@ -73,7 +87,7 @@ export function NumbersClient({ dict }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [np.apiDown]);
+  }, [np.apiDown, isLive]);
 
   useEffect(() => {
     void load();
@@ -104,6 +118,18 @@ export function NumbersClient({ dict }: Props) {
   async function purchase(id: string) {
     setBusy(true);
     setMessage("");
+    if (!isLive) {
+      const num = catalog.find((n) => n.id === id);
+      if (num) {
+        setAssigned((prev) => [...prev, { ...num, status: "assigned" }]);
+        setCatalog((prev) => prev.map((n) => (n.id === id ? { ...n, status: "assigned" } : n)));
+        setMessageOk(true);
+        setMessage(np.purchased);
+        setTab("mine");
+      }
+      setBusy(false);
+      return;
+    }
     try {
       const res = await fetch(`${API}/numbers/purchase`, {
         method: "POST",
@@ -130,6 +156,20 @@ export function NumbersClient({ dict }: Props) {
     if (!confirm(np.releaseConfirm)) return;
     setBusy(true);
     setMessage("");
+    if (!isLive) {
+      setAssigned((prev) => prev.filter((n) => n.id !== id));
+      setCatalog((prev) =>
+        prev.map((n) => {
+          if (n.id !== id) return n;
+          const { organizationId: _removed, ...rest } = n;
+          return { ...rest, status: "available" };
+        }),
+      );
+      setMessageOk(true);
+      setMessage(np.released);
+      setBusy(false);
+      return;
+    }
     try {
       const res = await fetch(`${API}/numbers/${id}/release`, { method: "POST" });
       if (!res.ok) throw new Error("Release failed");
@@ -177,6 +217,9 @@ export function NumbersClient({ dict }: Props) {
           </>
         }
       />
+
+      {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
+      {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
 
       <div className={shared.statsRow}>
         <article className={shared.statCard}>

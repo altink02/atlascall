@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { getJwtSecret } from '../auth/jwt-config.js';
 
 function secret(): string {
-  return process.env.JWT_SECRET ?? process.env.SESSION_SECRET ?? 'dev-recording-sign';
+  return getJwtSecret();
 }
 
 export function signRecording(id: string, expiresMs: number): string {
