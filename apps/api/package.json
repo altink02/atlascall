@@ -10,9 +10,9 @@
     "db:seed": "tsx prisma/seed.ts",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "lint": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "prisma generate && vitest run",
+    "lint": "prisma generate && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@atlascall/billing": "workspace:*",
