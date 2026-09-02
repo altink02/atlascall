@@ -397,11 +397,13 @@ export function PlatformConsole({ dict, authMode }: Props) {
       {message ? <p className={styles.success}>{message}</p> : null}
 
       <div className={shared.toolbar}>
-        <div className={shared.toolbarLeft}>
+        <div className={shared.toolbarLeftScroll} role="tablist" aria-label={p.title}>
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={tab === t.id}
               className={tab === t.id ? shared.chipActive : shared.chip}
               onClick={() => setTab(t.id)}
             >
@@ -582,26 +584,28 @@ export function PlatformConsole({ dict, authMode }: Props) {
             {supportTickets.length === 0 ? (
               <p className={styles.muted}>{isReal ? "No tenant support tickets yet." : p.demoModeBanner}</p>
             ) : (
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>{p.fieldCompany}</th>
-                    <th>Subject</th>
-                    <th>{p.colEmail}</th>
-                    <th>{p.colStatus}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {supportTickets.map((t) => (
-                    <tr key={t.id}>
-                      <td>{t.organizationName}</td>
-                      <td>{t.subject}</td>
-                      <td>{t.contactEmail}</td>
-                      <td>{t.status}</td>
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>{p.fieldCompany}</th>
+                      <th>Subject</th>
+                      <th>{p.colEmail}</th>
+                      <th>{p.colStatus}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {supportTickets.map((t) => (
+                      <tr key={t.id}>
+                        <td>{t.organizationName}</td>
+                        <td>{t.subject}</td>
+                        <td>{t.contactEmail}</td>
+                        <td>{t.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>
@@ -614,26 +618,28 @@ export function PlatformConsole({ dict, authMode }: Props) {
             {auditLogs.length === 0 ? (
               <p className={styles.muted}>{isReal ? "No audit entries yet." : p.demoModeBanner}</p>
             ) : (
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>{p.registeredAt}</th>
-                    <th>{p.colEmail}</th>
-                    <th>Action</th>
-                    <th>Entity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td>{new Date(log.createdAt).toLocaleString()}</td>
-                      <td>{log.userEmail}</td>
-                      <td>{log.action}</td>
-                      <td>{log.entityType} · {log.entityId.slice(0, 8)}…</td>
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>{p.registeredAt}</th>
+                      <th>{p.colEmail}</th>
+                      <th>Action</th>
+                      <th>Entity</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td>{new Date(log.createdAt).toLocaleString()}</td>
+                        <td>{log.userEmail}</td>
+                        <td>{log.action}</td>
+                        <td>{log.entityType} · {log.entityId.slice(0, 8)}…</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>

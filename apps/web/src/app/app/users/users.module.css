@@ -358,8 +358,10 @@
 }
 
 .iconBtn {
-  width: 32px;
-  height: 32px;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   border-radius: 0.4rem;
   border: 1px solid var(--line);
   background: transparent;

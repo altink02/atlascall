@@ -395,6 +395,13 @@
   color: var(--accent);
 }
 
+@media (max-width: 960px) {
+  .platformShell .content {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+}
+
 @media (max-width: 768px) {
   .agentBottomNav {
     display: grid;

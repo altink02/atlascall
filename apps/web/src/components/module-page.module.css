@@ -243,6 +243,27 @@
   flex-wrap: wrap;
 }
 
+.toolbarLeftScroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.toolbarLeftScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.toolbarLeftScroll .chip,
+.toolbarLeftScroll .chipActive {
+  flex-shrink: 0;
+}
+
 .searchField {
   display: flex;
   align-items: center;
@@ -417,6 +438,24 @@
   .heroActions .btnDanger,
   .heroActions .btnGhost {
     flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .toolbarLeftScroll {
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0 var(--space-2) 2px;
+  }
+
+  .toolbar > .btnSecondary,
+  .toolbar > .btnPrimary,
+  .toolbar > button:last-child {
     width: 100%;
   }
 }

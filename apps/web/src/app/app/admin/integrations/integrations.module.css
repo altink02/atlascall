@@ -611,7 +611,17 @@
     align-items: stretch;
   }
 
-  .actionBtn {
+  .detailActions > button {
     width: 100%;
+  }
+
+  .item,
+  .activeItem {
+    min-height: 2.75rem;
+    padding: 0.75rem;
+  }
+
+  .search {
+    min-height: 2.75rem;
   }
 }
