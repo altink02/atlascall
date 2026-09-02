@@ -130,7 +130,7 @@
 }
 
 .primaryBtn {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0 1.25rem;
   border-radius: 0.5rem;
   border: none;
@@ -173,9 +173,21 @@
 .filterTabs {
   display: flex;
   gap: 0.25rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  padding-bottom: 2px;
+}
+
+.filterTabs::-webkit-scrollbar {
+  display: none;
 }
 
 .filterTab {
+  flex-shrink: 0;
+  min-height: 2.75rem;
   padding: 0.35rem 0.65rem;
   border-radius: 0.35rem;
   border: 1px solid transparent;
@@ -386,6 +398,37 @@
   background: color-mix(in srgb, #ef4444 10%, transparent);
 }
 
+.formActions {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal {
+  width: min(100%, 28rem);
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.modal h2 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 
 @media (max-width: 960px) {
@@ -404,6 +447,10 @@
     grid-template-columns: 1fr;
   }
 
+  .inviteForm .primaryBtn {
+    width: 100%;
+  }
+
   .cardHeader {
     flex-direction: column;
     align-items: flex-start;
@@ -420,6 +467,30 @@
   }
 
   .filterTabs {
-    flex-wrap: wrap;
+    width: 100%;
+    margin: 0 -0.25rem;
+    padding: 0 0.25rem 2px;
+  }
+
+  .formActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .formActions > button {
+    width: 100%;
+  }
+
+  .modalOverlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-bottom: none;
   }
 }

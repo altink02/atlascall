@@ -150,26 +150,31 @@ export function UsersClient({ dict, authMode }: Props) {
         title={dict.usersPage.title ?? dict.nav.users}
         lead={u.subtitle ?? dict.usersPage.lead}
         actions={
-          <>
-            <ModuleInfo
-              buttonLabel={mi.button}
-              closeLabel={mi.close}
-              whoLabel={mi.whoUses}
-              workflowLabel={mi.workflow}
-              rulesLabel={mi.rules}
-              content={mi.users}
-            />
-            <div className={shared.statCard} style={{ minWidth: "5.5rem", padding: "0.65rem 0.85rem" }}>
-              <span className={shared.statValue}>{users.filter((x) => x.status === "active").length}</span>
-              <span className={shared.statLabel}>{u.active}</span>
-            </div>
-            <div className={shared.statCard} style={{ minWidth: "5.5rem", padding: "0.65rem 0.85rem" }}>
-              <span className={shared.statValue}>{users.filter((x) => x.status === "invited").length}</span>
-              <span className={shared.statLabel}>{u.invited}</span>
-            </div>
-          </>
+          <ModuleInfo
+            buttonLabel={mi.button}
+            closeLabel={mi.close}
+            whoLabel={mi.whoUses}
+            workflowLabel={mi.workflow}
+            rulesLabel={mi.rules}
+            content={mi.users}
+          />
         }
       />
+
+      <div className={shared.compactStats}>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{users.filter((x) => x.status === "active").length}</span>
+          <span className={shared.compactStatLabel}>{u.active}</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{users.filter((x) => x.status === "invited").length}</span>
+          <span className={shared.compactStatLabel}>{u.invited}</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{users.length}</span>
+          <span className={shared.compactStatLabel}>{u.teamMembers}</span>
+        </article>
+      </div>
 
       {error ? <p className={styles.errorMsg}>{error}</p> : null}
 
@@ -281,9 +286,9 @@ export function UsersClient({ dict, authMode }: Props) {
       </div>
 
       {editing ? (
-        <div className={styles.inviteCard}>
-          <h2>{u.editUser}</h2>
-          <div className={styles.inviteForm}>
+        <div className={styles.modalOverlay} onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
+          <div className={styles.modal} role="dialog" aria-labelledby="edit-user-title">
+            <h2 id="edit-user-title">{u.editUser}</h2>
             <div className={styles.formGroup}>
               <label className={styles.formLabel}>{u.colName}</label>
               <input className={styles.formInput} value={editName} onChange={(e) => setEditName(e.target.value)} />
@@ -298,7 +303,7 @@ export function UsersClient({ dict, authMode }: Props) {
             </div>
             <div className={styles.formActions}>
               <button type="button" className={styles.primaryBtn} onClick={() => void saveEdit()}>{c.save}</button>
-              <button type="button" className={shared.btnGhost} onClick={() => setEditing(null)}>{c.cancel}</button>
+              <button type="button" className={shared.btnSecondary} onClick={() => setEditing(null)}>{c.cancel}</button>
             </div>
           </div>
         </div>

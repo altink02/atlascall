@@ -86,6 +86,10 @@
   font-size: var(--text-sm);
 }
 
+.formSubmit {
+  align-self: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -215,6 +219,11 @@
 
   .formGrid {
     grid-template-columns: 1fr;
+  }
+
+  .formSubmit {
+    width: 100%;
+    align-self: stretch;
   }
 
   .profileGrid {

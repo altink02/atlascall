@@ -417,6 +417,25 @@ export function PlatformConsole({ dict, authMode }: Props) {
         </button>
       </div>
 
+      <div className={shared.compactStats}>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{pending.length}</span>
+          <span className={shared.compactStatLabel}>{p.tabApprovals}</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{orgs.length}</span>
+          <span className={shared.compactStatLabel}>{p.tabClients}</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{users.length}</span>
+          <span className={shared.compactStatLabel}>{p.tabUsers}</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{supportTickets.filter((t) => t.unreadByAdmin).length}</span>
+          <span className={shared.compactStatLabel}>{p.tabSupport}</span>
+        </article>
+      </div>
+
       {tab === "approvals" && (
         <>
           {pending.length === 0 ? (
@@ -495,7 +514,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
                 <label>{p.formAdminName}<input className={shared.input} value={tenantForm.adminName} onChange={(e) => setTenantForm({ ...tenantForm, adminName: e.target.value })} required /></label>
                 <label>{p.formAdminEmail}<input className={shared.input} type="email" value={tenantForm.adminEmail} onChange={(e) => setTenantForm({ ...tenantForm, adminEmail: e.target.value })} required /></label>
                 <label>{p.formAdminPassword}<input className={shared.input} type="text" value={tenantForm.adminPassword} onChange={(e) => setTenantForm({ ...tenantForm, adminPassword: e.target.value })} required minLength={8} /></label>
-                <button type="submit" className={shared.btnPrimary}>{dict.common.create}</button>
+                <button type="submit" className={`${shared.btnPrimary} ${styles.formSubmit}`}>{dict.common.create}</button>
               </form>
             </div>
           </section>

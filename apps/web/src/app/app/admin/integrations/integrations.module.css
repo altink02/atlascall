@@ -596,6 +596,11 @@
     flex-direction: column;
   }
 
+  .toggle {
+    align-self: flex-start;
+    min-height: 2.75rem;
+  }
+
   .fields {
     grid-template-columns: 1fr;
   }
