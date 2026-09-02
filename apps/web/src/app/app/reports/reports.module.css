@@ -11,6 +11,133 @@
   color: var(--fg-secondary);
 }
 
+.sectionTitle {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.cardIcon {
+  font-size: 1.5rem;
+}
+
+.cardTitle {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.cardDesc {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 36rem;
+}
+
+.tableWide {
+  min-width: 42rem;
+}
+
+.table th {
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.table td {
+  padding: 0.7rem 0.85rem;
+}
+
+.tdStrong {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.tdMuted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tdMono {
+  font-family: ui-monospace, monospace;
+  font-size: 0.88rem;
+}
+
+.tdRevenue {
+  font-family: ui-monospace, monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #22c55e;
+}
+
+.badgeActive,
+.badgeRunning,
+.badgePaused,
+.badgeReady {
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  text-transform: capitalize;
+}
+
+.badgeActive,
+.badgeRunning {
+  color: #22c55e;
+  background: #22c55e18;
+  border: 1px solid #22c55e;
+}
+
+.badgePaused {
+  color: #f59e0b;
+  border: 1px solid #f59e0b;
+}
+
+.badgeReady {
+  color: #8b5cf6;
+  border: 1px solid #8b5cf6;
+}
+
+.rowActions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.rateWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rateBar {
+  width: 60px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.rateFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.rateValue {
+  font-size: 0.85rem;
+  font-family: ui-monospace, monospace;
+}
+
 .reportHead {
   display: flex;
   align-items: center;
@@ -20,15 +147,47 @@
   margin-bottom: 1.25rem;
 }
 
-.reportHead h2 {
+.reportHead h2,
+.reportTitle {
   margin: 0;
   font-size: 1.05rem;
+}
+
+.reportTitle {
+  margin-bottom: 1.25rem;
 }
 
 .reportActions {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.statsSpaced {
+  margin-bottom: 1.5rem;
+}
+
+.emptyState {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.emptyIcon {
+  font-size: 3rem;
+  opacity: 0.3;
+  margin-bottom: 1rem;
+}
+
+.emptyTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+.emptyText {
+  font-size: 0.88rem;
+  margin: 0;
 }
 
 @media (max-width: 640px) {
@@ -50,5 +209,10 @@
 
   .reportActions > button {
     width: 100%;
+  }
+
+  .rowActions .btnIcon {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 }

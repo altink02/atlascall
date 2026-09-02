@@ -25,6 +25,12 @@ const AGENT_DATA = [
   { name: "Sofia Agent", calls: 29, connected: 8, rate: 28, talkMin: 95, avgTalk: "3:17" },
 ];
 
+function stateBadgeClass(state: string) {
+  if (state === "running") return styles.badgeRunning;
+  if (state === "paused") return styles.badgePaused;
+  return styles.badgeReady;
+}
+
 export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const dict = useDictionary();
   const rp = dict.reportsPage;
@@ -84,49 +90,53 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
 
-      {/* Report Cards */}
       {activeReport === null && (
         <>
           <div className={shared.cardGrid}>
             {REPORTS.map(({ id, name, icon, desc }) => (
               <button key={id} type="button" className={shared.card} onClick={() => setActiveReport(id)}>
-                <span style={{ fontSize: "1.5rem" }}>{icon}</span>
-                <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>{name}</span>
-                <span style={{ fontSize: "0.82rem", color: "var(--muted)", lineHeight: 1.4 }}>{desc}</span>
+                <span className={styles.cardIcon}>{icon}</span>
+                <span className={styles.cardTitle}>{name}</span>
+                <span className={styles.cardDesc}>{desc}</span>
               </button>
             ))}
           </div>
 
-          {/* Scheduled Reports */}
-          <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>{rp.scheduledReports}</h2>
+          <h2 className={styles.sectionTitle}>{rp.scheduledReports}</h2>
           <div className={shared.tableScroll}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "36rem" }}>
+            <table className={styles.table}>
               <thead>
                 <tr>
-                  {["Report", "Frequency", "Recipients", "Last Sent", "Next Due", "Status", "Actions"].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{h === "Report" ? rp.colReport : h === "Frequency" ? rp.colFrequency : h === "Recipients" ? rp.colRecipients : h === "Last Sent" ? rp.colLastSent : h === "Next Due" ? rp.colNextDue : h === "Status" ? rp.colStatus : rp.colActions}</th>
+                  {[
+                    { key: "Report", label: rp.colReport },
+                    { key: "Frequency", label: rp.colFrequency },
+                    { key: "Recipients", label: rp.colRecipients },
+                    { key: "Last Sent", label: rp.colLastSent },
+                    { key: "Next Due", label: rp.colNextDue },
+                    { key: "Status", label: rp.colStatus },
+                    { key: "Actions", label: rp.colActions },
+                  ].map(({ key, label }) => (
+                    <th key={key}>{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {[
-                  { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@atlascall.com", last: "2026-08-27 08:00", next: "2026-08-29 08:00", status: "active" },
-                  { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00", status: "active" },
-                  { name: "Compliance Report", freq: "Weekly (Mon)", recipients: "compliance@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00", status: "active" },
-                ].map((r, i) => (
-                  <tr key={i}>
-                    <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, fontSize: "0.9rem" }}>{r.name}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--muted)", fontSize: "0.85rem" }}>{r.freq}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--muted)", fontSize: "0.85rem" }}>{r.recipients}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--muted)", fontSize: "0.85rem" }}>{r.last}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--muted)", fontSize: "0.85rem" }}>{r.next}</td>
-                    <td style={{ padding: "0.7rem 0.85rem" }}>
-                      <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#22c55e", background: "#22c55e18", padding: "0.2rem 0.5rem", borderRadius: "999px" }}>Active</span>
-                    </td>
-                    <td style={{ padding: "0.7rem 0.85rem" }}>
-                      <div style={{ display: "flex", gap: "0.3rem" }}>
-                        <button className={shared.btnIcon} type="button" aria-label="Edit">✏️</button>
-                        <button className={shared.btnIcon} type="button" aria-label="Delete">🗑</button>
+                  { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@atlascall.com", last: "2026-08-27 08:00", next: "2026-08-29 08:00" },
+                  { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
+                  { name: "Compliance Report", freq: "Weekly (Mon)", recipients: "compliance@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
+                ].map((r) => (
+                  <tr key={r.name}>
+                    <td className={styles.tdStrong}>{r.name}</td>
+                    <td className={styles.tdMuted}>{r.freq}</td>
+                    <td className={styles.tdMuted}>{r.recipients}</td>
+                    <td className={styles.tdMuted}>{r.last}</td>
+                    <td className={styles.tdMuted}>{r.next}</td>
+                    <td><span className={styles.badgeActive}>Active</span></td>
+                    <td>
+                      <div className={styles.rowActions}>
+                        <button className={shared.btnIcon} type="button" aria-label="Edit scheduled report">✏️</button>
+                        <button className={shared.btnIcon} type="button" aria-label="Delete scheduled report">🗑</button>
                       </div>
                     </td>
                   </tr>
@@ -137,7 +147,6 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         </>
       )}
 
-      {/* Agent Performance Report */}
       {activeReport === "agent_perf" && (
         <>
           <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
@@ -151,7 +160,7 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
             </div>
           </div>
 
-          <div className={shared.statsRow} style={{ marginBottom: "1.5rem" }}>
+          <div className={`${shared.statsRow} ${styles.statsSpaced}`}>
             {[
               { label: "Total Calls", value: isLive && summary ? String(summary.overview.totalCalls) : "114" },
               { label: "Total Connected", value: isLive && summary ? String(summary.overview.answered) : "31" },
@@ -166,31 +175,31 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           </div>
 
           <div className={shared.tableScroll}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "36rem" }}>
+            <table className={styles.table}>
               <thead>
                 <tr>
                   {["Agent", "Calls Made", "Connected", "Conv. Rate", "Talk Time", "Avg Talk/Call", "Actions"].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {agentData.map((a, i) => (
-                  <tr key={a.name} style={{ borderBottom: i < agentData.length - 1 ? "1px solid var(--line)" : "none" }}>
-                    <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600 }}>{a.name}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.calls}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.connected}</td>
-                    <td style={{ padding: "0.7rem 0.85rem" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <div style={{ width: 60, height: 5, borderRadius: 999, background: "var(--line)" }}>
-                          <div style={{ height: "100%", borderRadius: 999, background: "var(--accent)", width: `${a.rate}%` }} />
+                {agentData.map((a) => (
+                  <tr key={a.name}>
+                    <td className={styles.tdStrong}>{a.name}</td>
+                    <td className={styles.tdMono}>{a.calls}</td>
+                    <td className={styles.tdMono}>{a.connected}</td>
+                    <td>
+                      <div className={styles.rateWrap}>
+                        <div className={styles.rateBar}>
+                          <div className={styles.rateFill} style={{ width: `${a.rate}%` }} />
                         </div>
-                        <span style={{ fontSize: "0.85rem", fontFamily: "monospace" }}>{a.rate}%</span>
+                        <span className={styles.rateValue}>{a.rate}%</span>
                       </div>
                     </td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.talkMin} min</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace" }}>{a.avgTalk}</td>
-                    <td style={{ padding: "0.7rem 0.85rem" }}>
+                    <td className={styles.tdMono}>{a.talkMin} min</td>
+                    <td className={styles.tdMono}>{a.avgTalk}</td>
+                    <td>
                       <button className={`${shared.btnSmall} ${shared.btnSecondary}`} type="button">View Details</button>
                     </td>
                   </tr>
@@ -201,19 +210,18 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         </>
       )}
 
-      {/* Campaign Performance */}
       {activeReport === "campaign" && (
         <>
-          <button onClick={() => setActiveReport(null)} style={{ marginBottom: "1rem", padding: "0.4rem 0.75rem", borderRadius: "0.4rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", font: "inherit", fontSize: "0.85rem" }} type="button">
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
             ← Back to Reports
           </button>
-          <h2 style={{ margin: "0 0 1.25rem" }}>📞 Campaign Performance Report</h2>
+          <h2 className={styles.reportTitle}>📞 Campaign Performance Report</h2>
           <div className={shared.tableScroll}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "42rem" }}>
+            <table className={`${styles.table} ${styles.tableWide}`}>
               <thead>
                 <tr>
                   {["Campaign", "State", "Leads", "Calls", "Connected", "Conv%", "Cost/Lead", "Revenue"].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "0.65rem 0.85rem", borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--panel) 80%, transparent)", fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -222,20 +230,16 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
                   { name: "FR B2B Sales — Paris", state: "running", leads: 150, connected: 38, connectRate: 25 },
                   { name: "FR SMB Outreach", state: "paused", leads: 89, connected: 21, connectRate: 24 },
                   { name: "Q3 Enterprise", state: "ready", leads: 0, connected: 0, connectRate: 0 },
-                ]).map((r, i, arr) => (
-                  <tr key={r.name} style={{ borderBottom: i < arr.length - 1 ? "1px solid var(--line)" : "none" }}>
-                    <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, fontSize: "0.9rem" }}>{r.name}</td>
-                    <td style={{ padding: "0.7rem 0.85rem" }}>
-                      <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.2rem 0.5rem", borderRadius: "999px", border: `1px solid ${r.state === "running" ? "#22c55e" : r.state === "paused" ? "#f59e0b" : "#8b5cf6"}`, color: r.state === "running" ? "#22c55e" : r.state === "paused" ? "#f59e0b" : "#8b5cf6", textTransform: "capitalize" }}>
-                        {r.state}
-                      </span>
-                    </td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.leads}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{isLive ? r.connected : (r as { calls?: number }).calls ?? 0}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.connected}</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem" }}>{r.connectRate ?? (r as { rate?: number }).rate ?? 0}%</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", color: "var(--muted)" }}>—</td>
-                    <td style={{ padding: "0.7rem 0.85rem", fontFamily: "monospace", fontSize: "0.88rem", fontWeight: 700, color: "#22c55e" }}>—</td>
+                ]).map((r) => (
+                  <tr key={r.name}>
+                    <td className={styles.tdStrong}>{r.name}</td>
+                    <td><span className={stateBadgeClass(r.state)}>{r.state}</span></td>
+                    <td className={styles.tdMono}>{r.leads}</td>
+                    <td className={styles.tdMono}>{isLive ? r.connected : (r as { calls?: number }).calls ?? 0}</td>
+                    <td className={styles.tdMono}>{r.connected}</td>
+                    <td className={styles.tdMono}>{r.connectRate ?? (r as { rate?: number }).rate ?? 0}%</td>
+                    <td className={styles.tdMono}>—</td>
+                    <td className={styles.tdRevenue}>—</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,18 +248,17 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         </>
       )}
 
-      {/* Generic for other reports */}
       {activeReport !== null && !["agent_perf", "campaign"].includes(activeReport) && (
         <>
-          <button onClick={() => setActiveReport(null)} style={{ marginBottom: "1rem", padding: "0.4rem 0.75rem", borderRadius: "0.4rem", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", font: "inherit", fontSize: "0.85rem" }} type="button">
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
             ← Back to Reports
           </button>
-          <div style={{ padding: "3rem", textAlign: "center", color: "var(--muted)" }}>
-            <div style={{ fontSize: "3rem", opacity: 0.3, marginBottom: "1rem" }}>📊</div>
-            <p style={{ fontSize: "1rem", fontWeight: 600, marginBottom: "0.5rem" }}>
+          <div className={styles.emptyState}>
+            <div className={styles.emptyIcon}>📊</div>
+            <p className={styles.emptyTitle}>
               {REPORTS.find((r) => r.id === activeReport)?.name || "Report"}
             </p>
-            <p style={{ fontSize: "0.88rem" }}>
+            <p className={styles.emptyText}>
               Full report with charts, filters, and export coming soon.
             </p>
           </div>

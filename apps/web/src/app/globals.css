@@ -86,6 +86,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
 html,
 body {
   margin: 0;

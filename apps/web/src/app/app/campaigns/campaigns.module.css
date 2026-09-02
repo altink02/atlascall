@@ -11,6 +11,7 @@
 .toolbarSearch {
   flex: 1;
   min-width: 200px;
+  min-height: 2.75rem;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -27,7 +28,7 @@
   color: var(--fg);
   font: inherit;
   font-size: 0.9rem;
-  min-height: 2.3rem;
+  min-height: 2.75rem;
   outline: none;
 }
 
@@ -38,11 +39,22 @@
 .stateFilters {
   display: flex;
   gap: 0.3rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding-bottom: 2px;
+}
+
+.stateFilters::-webkit-scrollbar {
+  display: none;
 }
 
 .stateFilter {
-  padding: 0.3rem 0.65rem;
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   font-size: 0.8rem;
@@ -760,6 +772,15 @@
     align-items: stretch;
   }
 
+  .toolbarSearch {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .stateFilters {
+    width: 100%;
+  }
+
   .toolbarActions {
     margin-left: 0;
   }
@@ -810,5 +831,19 @@
 
   .preflightList {
     font-size: 0.85rem;
+  }
+
+  .modalOverlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    margin: 0;
+    border-radius: 0.85rem 0.85rem 0 0;
+    border-bottom: none;
   }
 }
