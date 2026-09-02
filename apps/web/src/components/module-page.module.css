@@ -458,4 +458,20 @@
   .toolbar > button:last-child {
     width: 100%;
   }
+
+  .cardGrid .card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .cardGrid .card .btnPrimary,
+  .cardGrid .card .btnSecondary {
+    width: 100%;
+    margin-top: 0.25rem;
+  }
+
+  .compactStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

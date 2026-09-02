@@ -64,6 +64,14 @@
 }
 
 @media (max-width: 640px) {
+  .shell {
+    padding: 2rem 1rem 3rem;
+  }
+
+  .title {
+    font-size: 1.5rem;
+  }
+
   .item {
     grid-template-columns: 1fr;
   }

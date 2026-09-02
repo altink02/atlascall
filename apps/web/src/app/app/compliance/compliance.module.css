@@ -291,8 +291,13 @@
     min-width: 0;
   }
 
-  .addBtn {
+  .addForm .btnPrimary,
+  .importSubmit {
     width: 100%;
+  }
+
+  .importPanel {
+    align-items: stretch;
   }
 
   .ruleRow {

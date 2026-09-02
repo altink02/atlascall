@@ -176,27 +176,33 @@ export function ComplianceClient({ authMode = "demo" }: Props) {
       </div>
 
       <div className={shared.toolbar}>
-        {(["suppression", "rules", "consent"] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className={activeTab === tab ? shared.chipActive : shared.chip}
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab === "suppression" ? cp.tabSuppression : tab === "rules" ? cp.tabRules : cp.tabConsent}
-          </button>
-        ))}
+        <div className={shared.toolbarLeftScroll} role="tablist" aria-label={cp.tabSuppression}>
+          {(["suppression", "rules", "consent"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              className={activeTab === tab ? shared.chipActive : shared.chip}
+              onClick={() => setActiveTab(tab)}
+            >
+              {tab === "suppression" ? cp.tabSuppression : tab === "rules" ? cp.tabRules : cp.tabConsent}
+            </button>
+          ))}
+        </div>
       </div>
 
       {activeTab === "suppression" && (
         <>
           <div className={shared.toolbar}>
-            <button type="button" className={suppressionTab === "list" ? shared.chipActive : shared.chip} onClick={() => setSuppressionTab("list")}>
-              {cp.tabSuppression}
-            </button>
-            <button type="button" className={suppressionTab === "import" ? shared.chipActive : shared.chip} onClick={() => setSuppressionTab("import")}>
-              {cp.importCsv}
-            </button>
+            <div className={shared.toolbarLeftScroll}>
+              <button type="button" className={suppressionTab === "list" ? shared.chipActive : shared.chip} onClick={() => setSuppressionTab("list")}>
+                {cp.tabSuppression}
+              </button>
+              <button type="button" className={suppressionTab === "import" ? shared.chipActive : shared.chip} onClick={() => setSuppressionTab("import")}>
+                {cp.importCsv}
+              </button>
+            </div>
             <button type="button" className={shared.btnSecondary} onClick={handleExportDnc}>{cp.export}</button>
           </div>
 
@@ -249,7 +255,7 @@ export function ComplianceClient({ authMode = "demo" }: Props) {
                 value={bulkPhones}
                 onChange={(e) => setBulkPhones(e.target.value)}
               />
-              <button type="button" className={shared.btnPrimary} onClick={() => void handleBulkImport()}>{cp.importCsv}</button>
+              <button type="button" className={`${shared.btnPrimary} ${cStyles.importSubmit}`} onClick={() => void handleBulkImport()}>{cp.importCsv}</button>
             </div>
           )}
         </>
