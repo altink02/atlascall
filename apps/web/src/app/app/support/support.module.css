@@ -23,6 +23,7 @@
   align-items: flex-start;
   gap: var(--space-1);
   width: 100%;
+  min-height: 2.75rem;
   padding: var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -206,6 +207,32 @@
   }
 
   .list {
-    max-height: 12rem;
+    max-height: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .formActions,
+  .replyForm {
+    align-items: stretch;
+  }
+
+  .formActions {
+    flex-direction: column;
+  }
+
+  .formActions > button,
+  .replyForm > button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .msgClient,
+  .msgAdmin {
+    max-width: 100%;
+  }
+
+  .textarea {
+    min-height: 5rem;
   }
 }

@@ -637,5 +637,11 @@
 
   .editorActions button {
     flex: 1;
+    min-height: 2.75rem;
+  }
+
+  .editorFooter > button {
+    width: 100%;
+    min-height: 2.75rem;
   }
 }

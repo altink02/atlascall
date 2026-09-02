@@ -57,6 +57,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: 2.75rem;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
@@ -259,6 +260,10 @@
   .chartsRow,
   .bottomRow {
     grid-template-columns: 1fr;
+  }
+
+  .chartCard {
+    overflow-x: auto;
   }
 }
 

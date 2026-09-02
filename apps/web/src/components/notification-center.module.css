@@ -6,6 +6,11 @@
 
 .bell {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   background: transparent;
   border: none;
   font-size: 1.25rem;
@@ -38,8 +43,8 @@
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  width: min(360px, 90vw);
-  max-height: 420px;
+  width: min(360px, calc(100vw - 1.5rem));
+  max-height: min(420px, 70dvh);
   overflow: auto;
   background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -62,6 +67,8 @@
   color: #60a5fa;
   font-size: 0.8rem;
   cursor: pointer;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
 }
 
 .list {
