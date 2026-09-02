@@ -6,6 +6,7 @@ import { ModuleInfo } from "@/components/module-info";
 import { useDictionary } from "@/i18n/client-dict";
 import type { AuthMode } from "@/auth/session-config";
 import { proxyJson, type ReportsSummary } from "@/lib/live-api";
+import styles from "./reports.module.css";
 
 const REPORTS = [
   { id: "agent_perf", name: "Agent Performance", icon: "👤", desc: "Calls, talk time, conversions, and scores per agent" },
@@ -66,10 +67,10 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           <h1 className={shared.heroTitle}>{demo.pageReports}</h1>
           <p className={shared.heroLead}>{demo.pageReportsLead}</p>
         </div>
-        <div className={shared.heroActions}>
-          <input type="date" className={shared.input} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          <span className={shared.heroLead} style={{ margin: 0 }}>to</span>
-          <input type="date" className={shared.input} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        <div className={`${shared.heroActions} ${styles.dateRange}`}>
+          <input type="date" className={shared.input} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="From date" />
+          <span className={styles.dateSep}>to</span>
+          <input type="date" className={shared.input} value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="To date" />
           <ModuleInfo
             buttonLabel={mi.button}
             closeLabel={mi.close}
@@ -142,9 +143,9 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
             ← Back to Reports
           </button>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
-            <h2 style={{ margin: 0 }}>👤 Agent Performance Report</h2>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
+          <div className={styles.reportHead}>
+            <h2>👤 Agent Performance Report</h2>
+            <div className={styles.reportActions}>
               <button className={shared.btnSecondary} type="button">📥 Export CSV</button>
               <button className={shared.btnSecondary} type="button">📄 Export PDF</button>
             </div>

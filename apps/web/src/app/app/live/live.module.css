@@ -301,9 +301,27 @@
     font-size: 0.62rem;
   }
 
+  .wallGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .wallTileActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wallTileActions .rowBtn {
+    width: 100%;
+  }
+
   .rowBtn,
   .rowBtnSuccess {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.45rem 0.75rem;
+  }
+
+  .opsAlertStrip {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

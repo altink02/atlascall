@@ -1,0 +1,54 @@
+.dateRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dateSep {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-secondary);
+}
+
+.reportHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.reportHead h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.reportActions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .dateRange {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dateRange .input {
+    width: 100%;
+  }
+
+  .reportActions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reportActions > button {
+    width: 100%;
+  }
+}
