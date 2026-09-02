@@ -1411,3 +1411,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 480px) {
+  .callButtonRow button {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .presenceActions button,
+  .presenceActions select {
+    min-height: 2.75rem;
+  }
+}

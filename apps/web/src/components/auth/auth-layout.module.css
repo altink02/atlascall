@@ -188,7 +188,7 @@
 }
 
 .input {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0 var(--space-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
@@ -347,6 +347,7 @@
   .formPanel {
     padding: var(--space-6) var(--space-4);
     padding-top: max(var(--space-6), env(safe-area-inset-top));
+    padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
   }
 
   .mobileTop {

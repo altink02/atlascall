@@ -303,13 +303,13 @@
   }
 
   .board {
-    grid-template-columns: repeat(2, minmax(140px, 1fr));
+    grid-template-columns: repeat(8, minmax(140px, 1fr));
+    -webkit-overflow-scrolling: touch;
   }
 }
 
 @media (max-width: 400px) {
-  .board {
+  .summaryGrid {
     grid-template-columns: 1fr;
-    overflow-x: visible;
   }
 }

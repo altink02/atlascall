@@ -258,6 +258,10 @@
   .saveBtn,
   .editBtn {
     width: 100%;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
+  }
+
+  .objectionHead {
+    min-height: 2.75rem;
   }
 }

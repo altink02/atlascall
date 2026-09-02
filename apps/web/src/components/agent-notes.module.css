@@ -160,4 +160,14 @@
     width: 100%;
     justify-content: flex-start;
   }
+
+  .noteFieldHeader {
+    min-height: 2.75rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .notesFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
