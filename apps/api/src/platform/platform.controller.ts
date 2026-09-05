@@ -16,7 +16,10 @@ import { RequirePermissions } from '../auth/rbac.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import {
   CreateTenantSchema,
+  PlatformCreateUserSchema,
   PlatformUpdateUserSchema,
+  QuotaOverrideSchema,
+  GrantPackageSchema,
   RejectRegistrationSchema,
   ResetPasswordSchema,
   UpdateOrganizationSchema,
@@ -138,12 +141,77 @@ export class PlatformController {
     };
   }
 
+  @Post('users/:id/force-logout')
+  async forceLogout(@CurrentUser() user: any, @Param('id') id: string) {
+    return {
+      success: true,
+      data: await this.platform.forceLogout(user.role, user.sub, id),
+      error: null,
+    };
+  }
+
   @Post('tenants')
   async createTenant(@CurrentUser() user: any, @Body() body: unknown) {
     const dto = parseOrThrow(CreateTenantSchema, body);
     return {
       success: true,
       data: await this.platform.createTenant(user.role, user.sub, dto),
+      error: null,
+    };
+  }
+
+  @Post('users')
+  async createUser(@CurrentUser() user: any, @Body() body: unknown) {
+    const dto = parseOrThrow(PlatformCreateUserSchema, body);
+    return {
+      success: true,
+      data: await this.platform.createUser(user.role, user.sub, dto),
+      error: null,
+    };
+  }
+
+  @Get('organizations/:id/quotas')
+  async quotas(@CurrentUser() user: any, @Param('id') id: string) {
+    return {
+      success: true,
+      data: await this.platform.listQuotas(user.role, id),
+      error: null,
+    };
+  }
+
+  @Post('organizations/:id/quotas')
+  async setQuota(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parseOrThrow(QuotaOverrideSchema, body);
+    return {
+      success: true,
+      data: await this.platform.setQuotaOverride(user.role, user.sub, id, dto),
+      error: null,
+    };
+  }
+
+  @Get('overview')
+  async overview(@CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.platform.platformOverview(user.role),
+      error: null,
+    };
+  }
+
+  @Post('organizations/:id/packages')
+  async grantPackage(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parseOrThrow(GrantPackageSchema, body);
+    return {
+      success: true,
+      data: await this.platform.grantPackageMinutes(user.role, user.sub, id, dto),
       error: null,
     };
   }

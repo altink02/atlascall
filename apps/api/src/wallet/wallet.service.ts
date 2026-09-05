@@ -1,0 +1,484 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaClient, WalletTxnType } from "@prisma/client";
+import { can } from "@atlascall/rbac";
+
+const prisma = new PrismaClient();
+
+export type WalletMutationInput = {
+  organizationId: string;
+  amountCents: number;
+  type: WalletTxnType;
+  description: string;
+  createdById: string;
+  idempotencyKey: string;
+  referenceType?: string;
+  referenceId?: string;
+  metadata?: Record<string, unknown>;
+};
+
+@Injectable()
+export class WalletService {
+  private assertPlatformBilling(role: string) {
+    if (!can(role as any, "platform.billing.manage") && role !== "PLATFORM_SUPER_ADMIN") {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        message: "You do not have permission to manage wallets.",
+      });
+    }
+  }
+
+  async ensureWallet(organizationId: string, currency = "EUR") {
+    const existing = await prisma.wallet.findUnique({ where: { organizationId } });
+    if (existing) return existing;
+    return prisma.wallet.create({
+      data: { organizationId, currency, balanceCents: 0, reservedCents: 0 },
+    });
+  }
+
+  async getWallet(organizationId: string) {
+    const wallet = await this.ensureWallet(organizationId);
+    const org = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: {
+        id: true,
+        name: true,
+        currency: true,
+        minBalanceCents: true,
+        lowBalanceThresholdCents: true,
+        creditLimitCents: true,
+        billingMode: true,
+        status: true,
+        manualSuspend: true,
+      },
+    });
+    return {
+      ...wallet,
+      organization: org,
+      availableCents: wallet.balanceCents - wallet.reservedCents,
+      lowBalance: wallet.balanceCents <= (org?.lowBalanceThresholdCents ?? 0),
+    };
+  }
+
+  async listTransactions(organizationId: string, limit = 50) {
+    const wallet = await this.ensureWallet(organizationId);
+    return prisma.walletTransaction.findMany({
+      where: { walletId: wallet.id },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(200, Math.max(1, limit)),
+    });
+  }
+
+  /**
+   * Atomic credit/debit with append-only ledger. Positive amountCents credits.
+   */
+  async mutate(input: WalletMutationInput) {
+    if (!Number.isInteger(input.amountCents) || input.amountCents === 0) {
+      throw new BadRequestException({
+        code: "INVALID_AMOUNT",
+        message: "amountCents must be a non-zero integer (cents).",
+      });
+    }
+    if (!input.description?.trim()) {
+      throw new BadRequestException({
+        code: "REASON_REQUIRED",
+        message: "A reason/description is required for wallet mutations.",
+      });
+    }
+
+    const existing = await prisma.walletTransaction.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+    });
+    if (existing) return existing;
+
+    return prisma.$transaction(async (tx) => {
+      const wallet =
+        (await tx.wallet.findUnique({ where: { organizationId: input.organizationId } })) ??
+        (await tx.wallet.create({
+          data: {
+            organizationId: input.organizationId,
+            currency: "EUR",
+            balanceCents: 0,
+            reservedCents: 0,
+          },
+        }));
+
+      if (wallet.status !== "active") {
+        throw new BadRequestException({
+          code: "WALLET_FROZEN",
+          message: "Wallet is not active.",
+        });
+      }
+
+      const org = await tx.organization.findUnique({
+        where: { id: input.organizationId },
+        select: { creditLimitCents: true },
+      });
+
+      const before = wallet.balanceCents;
+      const after = before + input.amountCents;
+      const floor = -(org?.creditLimitCents ?? 0);
+      if (after < floor) {
+        throw new BadRequestException({
+          code: "INSUFFICIENT_BALANCE",
+          message: `Insufficient balance. Available ${before} cents; operation requires ending at or above ${floor} cents.`,
+        });
+      }
+
+      await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { balanceCents: after },
+      });
+
+      return tx.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          type: input.type,
+          amountCents: input.amountCents,
+          balanceBeforeCents: before,
+          balanceAfterCents: after,
+          currency: wallet.currency,
+          referenceType: input.referenceType ?? null,
+          referenceId: input.referenceId ?? null,
+          description: input.description.trim(),
+          metadata: (input.metadata ?? {}) as object,
+          createdById: input.createdById ?? null,
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+    });
+  }
+
+  async topUp(
+    role: string,
+    actorId: string,
+    organizationId: string,
+    amountCents: number,
+    reason: string,
+    idempotencyKey: string,
+  ) {
+    this.assertPlatformBilling(role);
+    if (amountCents <= 0) {
+      throw new BadRequestException({ code: "INVALID_AMOUNT", message: "Top-up amount must be positive." });
+    }
+    const txn = await this.mutate({
+      organizationId,
+      amountCents,
+      type: "TOPUP",
+      description: reason,
+      createdById: actorId,
+      idempotencyKey,
+    });
+    await this.audit(actorId, organizationId, "WALLET_TOPUP", txn.id, {
+      amountCents,
+      reason,
+    });
+    return txn;
+  }
+
+  async deduct(
+    role: string,
+    actorId: string,
+    organizationId: string,
+    amountCents: number,
+    reason: string,
+    idempotencyKey: string,
+  ) {
+    this.assertPlatformBilling(role);
+    if (amountCents <= 0) {
+      throw new BadRequestException({ code: "INVALID_AMOUNT", message: "Deduct amount must be positive." });
+    }
+    const txn = await this.mutate({
+      organizationId,
+      amountCents: -amountCents,
+      type: "MANUAL_DEBIT",
+      description: reason,
+      createdById: actorId,
+      idempotencyKey,
+    });
+    await this.audit(actorId, organizationId, "WALLET_DEBIT", txn.id, {
+      amountCents: -amountCents,
+      reason,
+    });
+    return txn;
+  }
+
+  async bonus(
+    role: string,
+    actorId: string,
+    organizationId: string,
+    amountCents: number,
+    reason: string,
+    idempotencyKey: string,
+  ) {
+    this.assertPlatformBilling(role);
+    if (amountCents <= 0) {
+      throw new BadRequestException({ code: "INVALID_AMOUNT", message: "Bonus amount must be positive." });
+    }
+    const txn = await this.mutate({
+      organizationId,
+      amountCents,
+      type: "BONUS",
+      description: reason,
+      createdById: actorId,
+      idempotencyKey,
+    });
+    await this.audit(actorId, organizationId, "WALLET_BONUS", txn.id, {
+      amountCents,
+      reason,
+    });
+    return txn;
+  }
+
+  async adjust(
+    role: string,
+    actorId: string,
+    organizationId: string,
+    amountCents: number,
+    reason: string,
+    idempotencyKey: string,
+  ) {
+    this.assertPlatformBilling(role);
+    const txn = await this.mutate({
+      organizationId,
+      amountCents,
+      type: "ADJUSTMENT",
+      description: reason,
+      createdById: actorId,
+      idempotencyKey,
+    });
+    await this.audit(actorId, organizationId, "WALLET_ADJUSTMENT", txn.id, {
+      amountCents,
+      reason,
+    });
+    return txn;
+  }
+
+  /**
+   * Reserve estimated minimum charge before outbound call.
+   * Returns reservation txn id (or null when no wallet billing required).
+   */
+  async reserveForCall(input: {
+    organizationId: string;
+    callId: string;
+    estimatedCents: number;
+    actorId?: string;
+  }): Promise<{ reservationTxnId: string | null; availableCents: number }> {
+    const org = await prisma.organization.findUnique({ where: { id: input.organizationId } });
+    if (!org) throw new NotFoundException({ code: "ORG_NOT_FOUND", message: "Organization not found" });
+
+    const wallet = await this.ensureWallet(input.organizationId);
+    const available = wallet.balanceCents - wallet.reservedCents;
+    const need = Math.max(input.estimatedCents, org.minBalanceCents);
+
+    if (org.manualSuspend || org.status === "suspended" || org.status === "archived") {
+      throw new BadRequestException({
+        code: "TENANT_SUSPENDED",
+        message: "Customer is suspended; outbound calling is blocked.",
+      });
+    }
+
+    if (wallet.status !== "active") {
+      throw new BadRequestException({
+        code: "WALLET_FROZEN",
+        message: "Wallet is frozen; outbound calling is blocked.",
+      });
+    }
+
+    // Pure subscription with included minutes and no pay-per-use: skip wallet reserve when balance unused
+    if (org.billingMode === "subscription" && need <= 0) {
+      return { reservationTxnId: null, availableCents: available };
+    }
+
+    if (available + org.creditLimitCents < need) {
+      throw new BadRequestException({
+        code: "INSUFFICIENT_BALANCE",
+        message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(available / 100).toFixed(2)}.`,
+      });
+    }
+
+    if (need <= 0) {
+      return { reservationTxnId: null, availableCents: available };
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      const avail = w.balanceCents - w.reservedCents;
+      if (avail + org.creditLimitCents < need) {
+        throw new BadRequestException({
+          code: "INSUFFICIENT_BALANCE",
+          message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(avail / 100).toFixed(2)}.`,
+        });
+      }
+      await tx.wallet.update({
+        where: { id: w.id },
+        data: { reservedCents: w.reservedCents + need },
+      });
+      const txn = await tx.walletTransaction.create({
+        data: {
+          walletId: w.id,
+          type: "RESERVATION",
+          amountCents: -need,
+          balanceBeforeCents: w.balanceCents,
+          balanceAfterCents: w.balanceCents,
+          currency: w.currency,
+          referenceType: "Call",
+          referenceId: input.callId,
+          description: `Reserve €${(need / 100).toFixed(2)} for outbound call`,
+          createdById: input.actorId ?? null,
+          idempotencyKey: `reserve:${input.callId}`,
+          metadata: { reservedCents: need },
+        },
+      });
+      return txn;
+    });
+
+    return { reservationTxnId: result.id, availableCents: available - need };
+  }
+
+  async finalizeCallCharge(input: {
+    organizationId: string;
+    callId: string;
+    chargeCents: number;
+    reservationTxnId?: string | null;
+    actorId?: string;
+  }) {
+    const wallet = await this.ensureWallet(input.organizationId);
+    const idempotencyKey = `charge:${input.callId}`;
+
+    const existing = await prisma.walletTransaction.findUnique({ where: { idempotencyKey } });
+    if (existing) return existing;
+
+    return prisma.$transaction(async (tx) => {
+      const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      let reservedRelease = 0;
+      if (input.reservationTxnId) {
+        const res = await tx.walletTransaction.findUnique({
+          where: { id: input.reservationTxnId },
+        });
+        if (res?.metadata && typeof res.metadata === "object" && "reservedCents" in res.metadata) {
+          reservedRelease = Number((res.metadata as { reservedCents?: number }).reservedCents ?? 0);
+        }
+      }
+
+      const before = w.balanceCents;
+      const after = before - input.chargeCents;
+      await tx.wallet.update({
+        where: { id: w.id },
+        data: {
+          balanceCents: after,
+          reservedCents: Math.max(0, w.reservedCents - reservedRelease),
+        },
+      });
+
+      if (reservedRelease > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: w.id,
+            type: "RELEASE",
+            amountCents: reservedRelease,
+            balanceBeforeCents: before,
+            balanceAfterCents: before,
+            currency: w.currency,
+            referenceType: "Call",
+            referenceId: input.callId,
+            description: "Release unused call reservation",
+            createdById: input.actorId ?? null,
+            idempotencyKey: `release:${input.callId}`,
+            metadata: { reservedCents: reservedRelease },
+          },
+        });
+      }
+
+      return tx.walletTransaction.create({
+        data: {
+          walletId: w.id,
+          type: "CALL_CHARGE",
+          amountCents: -input.chargeCents,
+          balanceBeforeCents: before,
+          balanceAfterCents: after,
+          currency: w.currency,
+          referenceType: "Call",
+          referenceId: input.callId,
+          description: `Call charge €${(input.chargeCents / 100).toFixed(4)}`,
+          createdById: input.actorId ?? null,
+          idempotencyKey,
+        },
+      });
+    });
+  }
+
+  async releaseReservation(input: {
+    organizationId: string;
+    callId: string;
+    reservationTxnId?: string | null;
+  }) {
+    if (!input.reservationTxnId) return null;
+    const idempotencyKey = `release:${input.callId}`;
+    const existing = await prisma.walletTransaction.findUnique({ where: { idempotencyKey } });
+    if (existing) return existing;
+
+    const wallet = await this.ensureWallet(input.organizationId);
+    const res = await prisma.walletTransaction.findUnique({
+      where: { id: input.reservationTxnId },
+    });
+    const reservedRelease =
+      res?.metadata && typeof res.metadata === "object" && "reservedCents" in res.metadata
+        ? Number((res.metadata as { reservedCents?: number }).reservedCents ?? 0)
+        : 0;
+    if (reservedRelease <= 0) return null;
+
+    return prisma.$transaction(async (tx) => {
+      const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      await tx.wallet.update({
+        where: { id: w.id },
+        data: { reservedCents: Math.max(0, w.reservedCents - reservedRelease) },
+      });
+      return tx.walletTransaction.create({
+        data: {
+          walletId: w.id,
+          type: "RELEASE",
+          amountCents: reservedRelease,
+          balanceBeforeCents: w.balanceCents,
+          balanceAfterCents: w.balanceCents,
+          currency: w.currency,
+          referenceType: "Call",
+          referenceId: input.callId,
+          description: "Release call reservation (no charge)",
+          idempotencyKey,
+          metadata: { reservedCents: reservedRelease },
+        },
+      });
+    });
+  }
+
+  private async audit(
+    userId: string,
+    organizationId: string,
+    action: string,
+    entityId: string,
+    details: Record<string, unknown>,
+  ) {
+    try {
+      const admin = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+      if (!admin) return;
+      await prisma.auditLog.create({
+        data: {
+          userId,
+          userEmail: admin.email,
+          organizationId,
+          action,
+          entityType: "WalletTransaction",
+          entityId,
+          details: details as object,
+        },
+      });
+    } catch {
+      /* non-critical */
+    }
+  }
+}

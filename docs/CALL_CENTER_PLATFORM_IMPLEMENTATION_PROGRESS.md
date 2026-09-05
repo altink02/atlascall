@@ -1,0 +1,65 @@
+# Call-Center Platform Implementation Progress
+
+**Spec:** [`CALL_CENTER_PLATFORM_MASTER_PROMPT.md`](./CALL_CENTER_PLATFORM_MASTER_PROMPT.md)  
+**Audit:** [`CALL_CENTER_PLATFORM_GAP_AUDIT.md`](./CALL_CENTER_PLATFORM_GAP_AUDIT.md)
+
+## Status legend
+
+- `[ ]` not started
+- `[~]` in progress / partial
+- `[x]` done end-to-end (API + auth + UI where applicable + tests for critical paths)
+
+## P0 — critical
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Architecture audit + docs | [x] | |
+| Org/customer fields + status | [x] | |
+| Global Admin customer CRUD | [x] | Create tenant + wallet + plan + admin account |
+| Create Admin / Agent / Supervisor | [x] | Platform + Users UI; server quotas |
+| Roles/permissions | [x] | |
+| Tenant isolation | [x] | |
+| Plan + quotas + overrides | [x] | UI on Platform Clients |
+| Wallet + ledger + top-up UI | [x] | |
+| Pay-per-use + CDR charge | [x] | Package minutes first, then wallet |
+| Call pre-authorization | [x] | |
+| Audit log | [x] | |
+| Seed accounts | [x] | Platform/tenant/supervisor/agent + wallet + FR package |
+
+## P1 — important
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Tenant billing page (wallet/quotas/txns/packages) | [x] | `/app/billing` |
+| Platform dashboard KPIs | [x] | `/platform` Overview tab |
+| Rates admin API + UI | [x] | `/rates` + Platform Rates tab |
+| Package minutes grant + consume | [x] | |
+| Quota override UI | [x] | Platform Clients |
+| Force logout | [x] | `POST /platform/users/:id/force-logout` |
+| Campaign polish / DNC / webhooks / API keys | [ ] | Next |
+
+## Seed accounts (created by `runSeed`)
+
+| Role | Email | Password env / default |
+|------|-------|-------------------------|
+| Platform admin | `admin@atlascall.io` | `SEED_PLATFORM_PASSWORD` / `AtlasAdmin2026!` |
+| Tenant admin | `tenant@demo-atlascall.io` | `SEED_TENANT_PASSWORD` / `TenantAdmin2026!` |
+| Supervisor | `supervisor@demo-atlascall.io` | `SEED_SUPERVISOR_PASSWORD` / `Supervisor2026!` |
+| Agent | `agent@demo-atlascall.io` | `SEED_AGENT_PASSWORD` / `AgentUser2026!` |
+
+Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + growth plan.
+
+## How to verify
+
+1. `pnpm --filter @atlascall/api exec prisma migrate deploy`
+2. Restart API / run seed
+3. Login platform → Dashboard / Clients / Users / Rates
+4. Create customer + admin → create agents → top up → grant package
+5. Tenant `/app/billing` shows wallet, quotas, transactions
+6. Outbound call blocks on insufficient balance with clear error
+
+## Decisions
+
+1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
+2. Money: cents wallet; milli-cents/min rates
+3. Migration: `20260905210000_platform_wallet_quotas`

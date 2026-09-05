@@ -68,9 +68,15 @@ export class BillingService {
     if (!organizationId) {
       return { plan: null, stripeConfigured: this.stripeConfigured(), telephonyConfigured: this.telephonyConfigured() };
     }
-    const [org, sub] = await Promise.all([
+    const [org, sub, wallet, packages, overrides] = await Promise.all([
       prisma.organization.findUnique({ where: { id: organizationId } }),
       prisma.subscription.findUnique({ where: { organizationId } }),
+      prisma.wallet.findUnique({ where: { organizationId } }),
+      prisma.packageMinuteBucket.findMany({
+        where: { organizationId },
+        orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.tenantQuotaOverride.findMany({ where: { organizationId } }),
     ]);
     const entitlements = sub
       ? this.entitlementsFor({
@@ -84,10 +90,51 @@ export class BillingService {
         })
       : null;
 
+    const { EntitlementService } = await import("./entitlement.service.js");
+    const quotas = await new EntitlementService().listQuotas(organizationId);
+
+    const roleCounts = await prisma.user.groupBy({
+      by: ["role"],
+      where: { organizationId, active: true },
+      _count: true,
+    });
+
     return {
+      organizationId,
+      organizationName: org?.name ?? null,
+      billingMode: org?.billingMode ?? "hybrid",
+      currency: org?.currency ?? "EUR",
       plan: sub?.planCode ?? null,
       status: sub?.status ?? null,
+      seatsUsed: sub?.seatsUsed ?? 0,
+      didsUsed: sub?.didsUsed ?? 0,
+      minutesUsed: sub?.minutesUsed ?? 0,
+      minutesIncluded: entitlements?.minutesIncluded ?? 0,
       entitlements,
+      quotas,
+      quotaOverrides: overrides,
+      roleCounts: Object.fromEntries(roleCounts.map((r) => [r.role, r._count])),
+      wallet: wallet
+        ? {
+            balanceCents: wallet.balanceCents,
+            reservedCents: wallet.reservedCents,
+            availableCents: wallet.balanceCents - wallet.reservedCents,
+            currency: wallet.currency,
+            status: wallet.status,
+            lowBalance: wallet.balanceCents <= (org?.lowBalanceThresholdCents ?? 0),
+            minBalanceCents: org?.minBalanceCents ?? 0,
+            lowBalanceThresholdCents: org?.lowBalanceThresholdCents ?? 0,
+          }
+        : null,
+      packages: packages.map((p) => ({
+        id: p.id,
+        label: p.label,
+        remainingMinutes: p.remainingMinutes,
+        originalMinutes: p.originalMinutes,
+        destinationScope: p.destinationScope,
+        priority: p.priority,
+        expiresAt: p.expiresAt,
+      })),
       stripeConfigured: this.stripeConfigured(),
       telephonyConfigured: this.telephonyConfigured(),
       telephonyProvider: process.env.TELEPHONY_PROVIDER ?? "mock",

@@ -170,6 +170,12 @@ export class CampaignsService {
       throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
     }
 
+    if (userOrgId) {
+      const { EntitlementService } = await import('../billing/entitlement.service.js');
+      const entitlements = new EntitlementService();
+      await entitlements.assertCanCreateCampaign(userOrgId);
+    }
+
     const campaign = await prisma.campaign.create({
       data: {
         organizationId: userOrgId as string,

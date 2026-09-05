@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional, BadRequestException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import {
@@ -13,7 +13,10 @@ import {
   type TelephonyDiagnostic,
   type TelephonyProvider,
 } from "@atlascall/telephony";
+import { quoteCallCharge } from "@atlascall/billing";
 import { IntegrationsService } from "../integrations/integrations.service.js";
+import { EntitlementService } from "../billing/entitlement.service.js";
+import { WalletService } from "../wallet/wallet.service.js";
 
 const prisma = new PrismaClient();
 
@@ -47,7 +50,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
   private readonly defaultSip: SipTrunkProvider | null;
   private readonly live = new Map<string, { provider: TelephonyProvider; sip?: SipTrunkProvider }>();
 
-  constructor(@Optional() @Inject(IntegrationsService) private readonly integrations?: IntegrationsService) {
+  constructor(
+    @Optional() @Inject(IntegrationsService) private readonly integrations?: IntegrationsService,
+    @Optional() @Inject(EntitlementService) private readonly entitlements?: EntitlementService,
+    @Optional() @Inject(WalletService) private readonly wallets?: WalletService,
+  ) {
     const kind = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "mock")
       .trim()
       .toLowerCase();
@@ -158,6 +165,14 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     let providerName = this.provider.name;
     let integrationId = input.integrationId ?? null;
 
+    if (input.idempotencyKey) {
+      const existing = await prisma.call.findFirst({
+        where: { requestId: input.idempotencyKey },
+        orderBy: { startedAt: "desc" },
+      });
+      if (existing) return this.fromCallRow(existing, requestId);
+    }
+
     if (input.organizationId && input.callerId) {
       const authorizedCallerId = await prisma.callerId.findFirst({
         where: {
@@ -205,6 +220,80 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    let estimatedCents = 0;
+    let rateId: string | null = null;
+    if (input.organizationId && this.entitlements && this.wallets) {
+      try {
+        const concurrent = await this.entitlements.getQuota(input.organizationId, "concurrent_calls");
+        if (!concurrent.unlimited && concurrent.used >= concurrent.limit) {
+          throw new BadRequestException({
+            code: "CONCURRENCY_LIMIT",
+            message: `Concurrent call limit reached (${concurrent.used}/${concurrent.limit}).`,
+          });
+        }
+        const estimate = await this.entitlements.estimateMinimumChargeCents(input.destination);
+        estimatedCents = estimate.estimatedCents;
+        rateId = estimate.rate.rateId;
+        // Soft pre-check — reserve after call row exists for referenceId
+        const wallet = await this.wallets.getWallet(input.organizationId);
+        const org = wallet.organization;
+        if (org?.manualSuspend || org?.status === "suspended" || org?.status === "archived") {
+          throw new BadRequestException({
+            code: "TENANT_SUSPENDED",
+            message: "Customer is suspended; outbound calling is blocked.",
+          });
+        }
+        const available = wallet.availableCents;
+        const need = Math.max(estimatedCents, org?.minBalanceCents ?? 0);
+        if (
+          (org?.billingMode === "pay_per_use" || org?.billingMode === "hybrid" || org?.billingMode === "prepaid") &&
+          available + (org?.creditLimitCents ?? 0) < need
+        ) {
+          throw new BadRequestException({
+            code: "INSUFFICIENT_BALANCE",
+            message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(available / 100).toFixed(2)}.`,
+          });
+        }
+      } catch (e) {
+        if (e instanceof BadRequestException) {
+          const body = e.getResponse() as { message?: string; code?: string };
+          const message =
+            typeof body === "object" && body?.message
+              ? body.message
+              : e.message;
+          const diagnostic = classifyTelephonyFailure(message);
+          diagnostic.requestId = requestId;
+          diagnostic.provider = providerName;
+          try {
+            await prisma.auditLog.create({
+              data: {
+                userId: input.agentId ?? "system",
+                userEmail: "system",
+                organizationId: input.organizationId,
+                action: "CALL_BLOCKED",
+                entityType: "Call",
+                entityId: requestId,
+                details: { reason: message, destination: input.destination },
+              },
+            });
+          } catch {
+            /* ignore */
+          }
+          return {
+            callId: requestId,
+            providerCallId: requestId,
+            status: "failed",
+            provider: providerName,
+            integrationId,
+            requestId,
+            detail: message,
+            diagnostic,
+          };
+        }
+        throw e;
+      }
+    }
+
     if (input.integrationId && this.integrations) {
       const store = this.integrations.getStore();
       const pub = store.getPublic(input.integrationId);
@@ -221,44 +310,6 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       provider = resolved.provider;
       sip = resolved.sip ?? null;
       providerName = resolved.name;
-      try {
-        await provider.connect();
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        const diagnostic = classifyTelephonyFailure(msg);
-        diagnostic.requestId = requestId;
-        diagnostic.integrationId = input.integrationId;
-        diagnostic.provider = providerName;
-        const call = await prisma.call.create({
-          data: {
-            toNumber: input.destination,
-            status: "failed",
-            provider: providerName,
-            integrationId: input.integrationId,
-            requestId,
-            diagnosticJson: diagnostic,
-            endedAt: new Date(),
-            ...(input.organizationId ? { organizationId: input.organizationId } : {}),
-            ...(input.agentId ? { agentId: input.agentId } : {}),
-            ...(input.leadId ? { leadId: input.leadId } : {}),
-            ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-            ...(input.callerId ? { fromNumber: input.callerId } : {}),
-          },
-        });
-        await prisma.callEvent.create({
-          data: { callId: call.id, phase: "failed", detail: diagnostic.message },
-        });
-        return {
-          callId: call.id,
-          providerCallId: call.id,
-          status: "failed",
-          provider: providerName,
-          integrationId,
-          requestId,
-          detail: diagnostic.message,
-          diagnostic,
-        };
-      }
     }
 
     const callRow = await prisma.call.create({
@@ -267,6 +318,8 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         status: "initiated",
         provider: providerName,
         requestId,
+        chargeStatus: "none",
+        ...(rateId ? { rateId } : {}),
         ...(input.organizationId ? { organizationId: input.organizationId } : {}),
         ...(input.agentId ? { agentId: input.agentId } : {}),
         ...(input.leadId ? { leadId: input.leadId } : {}),
@@ -279,19 +332,153 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       data: { callId: callRow.id, phase: "initiating", detail: `requestId=${requestId}` },
     });
 
+    if (input.organizationId && this.wallets && estimatedCents > 0) {
+      const org = await prisma.organization.findUnique({
+        where: { id: input.organizationId },
+        select: { billingMode: true },
+      });
+      if (org && org.billingMode !== "subscription") {
+        try {
+          const reserved = await this.wallets.reserveForCall({
+            organizationId: input.organizationId,
+            callId: callRow.id,
+            estimatedCents,
+            ...(input.agentId ? { actorId: input.agentId } : {}),
+          });
+          if (reserved.reservationTxnId) {
+            await prisma.call.update({
+              where: { id: callRow.id },
+              data: {
+                chargeStatus: "reserved",
+                reservationTxnId: reserved.reservationTxnId,
+              },
+            });
+          }
+        } catch (e) {
+          const message =
+            e instanceof BadRequestException
+              ? String((e.getResponse() as { message?: string })?.message ?? e.message)
+              : e instanceof Error
+                ? e.message
+                : String(e);
+          await prisma.call.update({
+            where: { id: callRow.id },
+            data: {
+              status: "failed",
+              endedAt: new Date(),
+              chargeStatus: "failed",
+              diagnosticJson: classifyTelephonyFailure(message),
+            },
+          });
+          return {
+            callId: callRow.id,
+            providerCallId: callRow.id,
+            status: "failed",
+            provider: providerName,
+            integrationId,
+            requestId,
+            detail: message,
+            diagnostic: classifyTelephonyFailure(message),
+          };
+        }
+      }
+    }
+
+    const tracked = { provider, ...(sip ? { sip } : {}) };
+    this.live.set(callRow.id, tracked);
+
+    // SIP REGISTER/INVITE can take tens of seconds. Do not hold the HTTP
+    // response — proxies (Render/Vercel) drop it and the client sees an empty 5xx.
+    void this.completeOutbound({
+      callId: callRow.id,
+      destination: input.destination,
+      requestId,
+      integrationId,
+      providerName,
+      provider,
+      sip,
+      agentId: input.agentId ?? "system",
+      leadId: input.leadId ?? "manual",
+      campaignId: input.campaignId ?? "manual",
+      callerId: input.callerId ?? process.env.SIP_CALLER_ID ?? "+10000000000",
+    }).catch((e) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);
+    });
+
+    return {
+      callId: callRow.id,
+      providerCallId: callRow.id,
+      status: "initiating",
+      provider: providerName,
+      integrationId,
+      requestId,
+    };
+  }
+
+  private fromCallRow(
+    row: {
+      id: string;
+      status: string;
+      provider: string | null;
+      integrationId: string | null;
+      providerCallId: string | null;
+      requestId: string | null;
+      diagnosticJson: unknown;
+    },
+    requestId: string,
+  ): OutboundCallResult {
+    const diagnostic =
+      row.diagnosticJson && typeof row.diagnosticJson === "object"
+        ? (row.diagnosticJson as TelephonyDiagnostic)
+        : undefined;
+    const status = row.status === "initiated" ? "initiating" : row.status;
+    return {
+      callId: row.id,
+      providerCallId: row.providerCallId ?? row.id,
+      status,
+      provider: row.provider ?? this.provider.name,
+      integrationId: row.integrationId,
+      requestId: row.requestId ?? requestId,
+      ...(diagnostic ? { detail: diagnostic.message, diagnostic } : {}),
+    };
+  }
+
+  private async completeOutbound(args: {
+    callId: string;
+    destination: string;
+    requestId: string;
+    integrationId: string | null;
+    providerName: string;
+    provider: TelephonyProvider;
+    sip: SipTrunkProvider | null;
+    agentId: string;
+    leadId: string;
+    campaignId: string;
+    callerId: string;
+  }): Promise<void> {
+    const { callId, requestId, integrationId, providerName, provider, sip } = args;
     try {
+      try {
+        await provider.connect();
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        await this.failOutbound(callId, requestId, integrationId, providerName, msg);
+        return;
+      }
+
       let result: MakeCallResult;
       if (sip) {
-        result = await sip.makeCall(input.destination);
+        result = await sip.makeCall(args.destination);
       } else {
         const placed = await provider.placeCall({
           idempotencyKey: requestId,
-          callId: callRow.id,
-          leadId: input.leadId ?? "manual",
-          campaignId: input.campaignId ?? "manual",
-          agentId: input.agentId ?? "system",
-          toNumber: input.destination,
-          fromNumber: input.callerId ?? process.env.SIP_CALLER_ID ?? "+10000000000",
+          callId,
+          leadId: args.leadId,
+          campaignId: args.campaignId,
+          agentId: args.agentId,
+          toNumber: args.destination,
+          fromNumber: args.callerId,
         });
         result = {
           callId: placed.providerCallId,
@@ -305,7 +492,10 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         };
       }
 
-      this.live.set(result.callId, { provider, ...(sip ? { sip } : {}) });
+      const tracked = { provider, ...(sip ? { sip } : {}) };
+      this.live.set(result.callId, tracked);
+      this.live.set(callId, tracked);
+
       const failed = result.status === "failed";
       const diagnostic = failed
         ? classifyTelephonyFailure(result.detail ?? "call failed")
@@ -317,7 +507,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       }
 
       await prisma.call.update({
-        where: { id: callRow.id },
+        where: { id: callId },
         data: {
           providerCallId: result.callId,
           status: failed ? "failed" : result.status === "answered" ? "answered" : "ringing",
@@ -327,45 +517,47 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       });
       await prisma.callEvent.create({
         data: {
-          callId: callRow.id,
+          callId,
           phase: result.status,
           detail: result.detail ?? null,
         },
       });
-
-      return {
-        callId: callRow.id,
-        providerCallId: result.callId,
-        status: result.status,
-        provider: providerName,
-        integrationId,
-        requestId,
-        ...(result.detail ? { detail: result.detail } : {}),
-        ...(diagnostic ? { diagnostic } : {}),
-      };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      const diagnostic = classifyTelephonyFailure(msg);
-      diagnostic.requestId = requestId;
-      if (integrationId) diagnostic.integrationId = integrationId;
-      diagnostic.provider = providerName;
-      await prisma.call.update({
-        where: { id: callRow.id },
-        data: { status: "failed", endedAt: new Date(), diagnosticJson: diagnostic },
-      });
-      await prisma.callEvent.create({
-        data: { callId: callRow.id, phase: "failed", detail: diagnostic.message },
-      });
-      return {
-        callId: callRow.id,
-        providerCallId: callRow.id,
-        status: "failed",
-        provider: providerName,
-        integrationId,
-        requestId,
-        detail: diagnostic.message,
-        diagnostic,
-      };
+      await this.failOutbound(callId, requestId, integrationId, providerName, msg);
+    }
+  }
+
+  private async failOutbound(
+    callId: string,
+    requestId: string,
+    integrationId: string | null,
+    providerName: string,
+    raw: string,
+  ): Promise<void> {
+    const diagnostic = classifyTelephonyFailure(raw);
+    diagnostic.requestId = requestId;
+    if (integrationId) diagnostic.integrationId = integrationId;
+    diagnostic.provider = providerName;
+    const call = await prisma.call.findUnique({ where: { id: callId } });
+    await prisma.call.update({
+      where: { id: callId },
+      data: { status: "failed", endedAt: new Date(), diagnosticJson: diagnostic },
+    });
+    await prisma.callEvent.create({
+      data: { callId, phase: "failed", detail: diagnostic.message },
+    });
+    if (call?.organizationId && this.wallets) {
+      await this.wallets
+        .releaseReservation({
+          organizationId: call.organizationId,
+          callId,
+          reservationTxnId: call.reservationTxnId,
+        })
+        .catch(() => undefined);
+      await prisma.call
+        .update({ where: { id: callId }, data: { chargeStatus: "released" } })
+        .catch(() => undefined);
     }
   }
 
@@ -393,7 +585,8 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     const row = await prisma.call.findFirst({
       where: { OR: [{ id: callId }, { providerCallId: callId }] },
     });
-    return row?.status ?? "unknown";
+    if (!row?.status) return "unknown";
+    return row.status === "initiated" ? "initiating" : row.status;
   }
 
   async hangupTestCall(callId: string): Promise<void> {
@@ -407,17 +600,134 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     else if (this.defaultSip) await this.defaultSip.hangup(key).catch(() => undefined);
     else await this.provider.hangupCall(key).catch(() => undefined);
 
+    const endedAt = new Date();
+    const durationSec = row?.startedAt
+      ? Math.max(0, Math.round((endedAt.getTime() - row.startedAt.getTime()) / 1000))
+      : 0;
+
     await prisma.call.updateMany({
       where: { OR: [{ id: callId }, { providerCallId: callId }, { providerCallId: key }] },
-      data: { status: "completed", endedAt: new Date() },
+      data: {
+        status: "completed",
+        endedAt,
+        durationSec,
+        billableDurationSec: durationSec,
+      },
     });
     if (row) {
       await prisma.callEvent.create({
         data: { callId: row.id, phase: "hangup", detail: "Call ended by user" },
       });
+      await this.settleCallCharge(row.id);
     }
     this.live.delete(key);
     this.live.delete(callId);
+  }
+
+  private async settleCallCharge(callId: string): Promise<void> {
+    if (!this.wallets || !this.entitlements) return;
+    const call = await prisma.call.findUnique({ where: { id: callId } });
+    if (!call?.organizationId) return;
+    if (call.chargeStatus === "charged") return;
+
+    const answered =
+      call.status === "completed" ||
+      call.status === "answered" ||
+      Boolean(call.answeredAt);
+    const duration = call.durationSec || call.billableDurationSec || 0;
+
+    if (!answered || duration <= 0) {
+      await this.wallets.releaseReservation({
+        organizationId: call.organizationId,
+        callId: call.id,
+        reservationTxnId: call.reservationTxnId,
+      });
+      await prisma.call.update({
+        where: { id: call.id },
+        data: { chargeStatus: "released" },
+      });
+      return;
+    }
+
+    const rate = call.rateId
+      ? await prisma.destinationRate.findUnique({ where: { id: call.rateId } })
+      : null;
+    const rateQuote = rate
+      ? {
+          rateId: rate.id,
+          prefix: rate.prefix,
+          sellMilliCentsPerMinute: rate.sellMilliCentsPerMinute,
+          buyMilliCentsPerMinute: rate.buyMilliCentsPerMinute,
+          connectionFeeMilliCents: rate.connectionFeeMilliCents,
+          billingIncrementSec: rate.billingIncrementSec,
+          minChargeMilliCents: rate.minChargeMilliCents,
+        }
+      : await this.entitlements.resolveRate(call.toNumber ?? "");
+
+    const quote = quoteCallCharge({ durationSec: duration, rate: rateQuote });
+    const billableMinutes = Math.ceil(quote.billableSeconds / 60);
+
+    const packageResult = await this.entitlements.consumePackageMinutes({
+      organizationId: call.organizationId,
+      destination: call.toNumber ?? "",
+      billableMinutes,
+      callId: call.id,
+    });
+
+    // Charge wallet only for minutes not covered by package buckets.
+    const chargeRatio =
+      billableMinutes > 0 ? packageResult.walletMinutes / billableMinutes : 1;
+    const walletChargeCents = Math.ceil(quote.chargeCents * chargeRatio);
+
+    let txnId: string | null = null;
+    if (walletChargeCents > 0) {
+      const txn = await this.wallets.finalizeCallCharge({
+        organizationId: call.organizationId,
+        callId: call.id,
+        chargeCents: walletChargeCents,
+        reservationTxnId: call.reservationTxnId,
+        ...(call.agentId ? { actorId: call.agentId } : {}),
+      });
+      txnId = txn.id;
+    } else {
+      await this.wallets.releaseReservation({
+        organizationId: call.organizationId,
+        callId: call.id,
+        reservationTxnId: call.reservationTxnId,
+      });
+    }
+
+    await prisma.call.update({
+      where: { id: call.id },
+      data: {
+        customerChargeCents: walletChargeCents,
+        providerCostCents: quote.providerCostCents,
+        billableDurationSec: quote.billableSeconds,
+        chargeStatus: "charged",
+        ...(txnId ? { walletTxnId: txnId } : {}),
+        rateId: rateQuote.rateId,
+      },
+    });
+
+    await prisma.usageLedgerEntry
+      .create({
+        data: {
+          organizationId: call.organizationId,
+          kind: "CALL_CHARGE",
+          minutesDelta: billableMinutes,
+          amountCents: walletChargeCents,
+          reference: call.id,
+          idempotencyKey: `usage:call:${call.id}`,
+        },
+      })
+      .catch(() => undefined);
+
+    await prisma.subscription
+      .updateMany({
+        where: { organizationId: call.organizationId },
+        data: { minutesUsed: { increment: billableMinutes } },
+      })
+      .catch(() => undefined);
   }
 
   async testConnection(integrationId?: string): Promise<{

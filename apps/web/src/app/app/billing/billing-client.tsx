@@ -12,6 +12,53 @@ import { t } from "@/i18n/format";
 import { proxyJson } from "@/lib/live-api";
 import { DEMO_BILLING_STATUS } from "@/demo/seed";
 
+type Quota = {
+  resource: string;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  unlimited: boolean;
+  source: string;
+  softWarn: boolean;
+};
+
+type BillingStatus = {
+  plan: string | null;
+  status?: string | null;
+  billingMode?: string;
+  organizationName?: string | null;
+  minutesUsed?: number;
+  minutesIncluded?: number;
+  stripeConfigured?: boolean;
+  telephonyConfigured?: boolean;
+  telephonyProvider?: string;
+  wallet?: {
+    balanceCents: number;
+    availableCents: number;
+    reservedCents: number;
+    currency: string;
+    lowBalance: boolean;
+  } | null;
+  quotas?: Quota[];
+  packages?: Array<{
+    id: string;
+    label: string;
+    remainingMinutes: number;
+    originalMinutes: number;
+    destinationScope: string;
+  }>;
+  roleCounts?: Record<string, number>;
+};
+
+type Txn = {
+  id: string;
+  type: string;
+  amountCents: number;
+  balanceAfterCents: number;
+  description: string | null;
+  createdAt: string;
+};
+
 type Props = { dict: Dictionary; authMode: AuthMode };
 
 export function BillingClient({ dict, authMode }: Props) {
@@ -19,24 +66,30 @@ export function BillingClient({ dict, authMode }: Props) {
   const mi = dict.moduleInfo;
   const { notify } = useToast();
   const isLive = authMode === "real";
-  const [status, setStatus] = useState<{
-    plan: string | null;
-    stripeConfigured?: boolean;
-    telephonyConfigured?: boolean;
-    telephonyProvider?: string;
-  } | null>(isLive ? null : DEMO_BILLING_STATUS);
+  const [status, setStatus] = useState<BillingStatus | null>(isLive ? null : (DEMO_BILLING_STATUS as BillingStatus));
+  const [txns, setTxns] = useState<Txn[]>([]);
 
   useEffect(() => {
     if (!isLive) {
-      setStatus(DEMO_BILLING_STATUS);
+      setStatus(DEMO_BILLING_STATUS as BillingStatus);
       return;
     }
     void (async () => {
-      const res = await proxyJson<typeof status>("billing/status");
+      const res = await proxyJson<BillingStatus>("billing/status");
       if (res.ok) setStatus(res.data);
       else notify(res.error ?? "Failed to load billing status", "error");
+
+      const me = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+      const orgId = me?.data?.organizationId as string | undefined;
+      if (orgId) {
+        const tRes = await fetch(`/api/proxy/wallet/${orgId}/transactions?limit=20`, { cache: "no-store" });
+        if (tRes.ok) {
+          const json = await tRes.json();
+          setTxns(json.data ?? []);
+        }
+      }
     })();
-  }, [isLive]);
+  }, [isLive, notify]);
 
   async function checkout(planCode: string) {
     if (!isLive) {
@@ -62,6 +115,8 @@ export function BillingClient({ dict, authMode }: Props) {
     ? t(dict, "billingPage.telephonyReady", { provider: status.telephonyProvider ?? "mock" })
     : bp.telephonyPending;
 
+  const wallet = status?.wallet;
+
   return (
     <div className={shared.page}>
       <ModulePageHeader
@@ -82,6 +137,154 @@ export function BillingClient({ dict, authMode }: Props) {
 
       {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {wallet?.lowBalance ? (
+        <p className={shared.bannerLive} style={{ borderColor: "var(--danger, #c44)" }}>
+          Low balance warning — available €{((wallet.availableCents ?? 0) / 100).toFixed(2)}. Contact your platform admin to top up.
+        </p>
+      ) : null}
+
+      <div className={shared.compactStats}>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>
+            {wallet ? `€${(wallet.balanceCents / 100).toFixed(2)}` : "—"}
+          </span>
+          <span className={shared.compactStatLabel}>Wallet balance</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{status?.plan ?? "—"}</span>
+          <span className={shared.compactStatLabel}>Plan</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>{status?.billingMode ?? "—"}</span>
+          <span className={shared.compactStatLabel}>Billing mode</span>
+        </article>
+        <article className={shared.compactStat}>
+          <span className={shared.compactStatValue}>
+            {status?.minutesUsed ?? 0}/{status?.minutesIncluded ?? 0}
+          </span>
+          <span className={shared.compactStatLabel}>Minutes used</span>
+        </article>
+      </div>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Quotas (agents / admins / campaigns)</span>
+        </div>
+        <div className={shared.panelBody}>
+          {!status?.quotas?.length ? (
+            <p style={{ color: "var(--muted)" }}>No quota data yet.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={shared.table}>
+                <thead>
+                  <tr>
+                    <th>Resource</th>
+                    <th>Used</th>
+                    <th>Limit</th>
+                    <th>Remaining</th>
+                    <th>Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {status.quotas.map((q) => (
+                    <tr key={q.resource}>
+                      <td>{q.resource}</td>
+                      <td>{q.used}</td>
+                      <td>{q.unlimited ? "Unlimited" : q.limit}</td>
+                      <td>{q.unlimited ? "—" : q.remaining}</td>
+                      <td>
+                        {q.source}
+                        {q.softWarn ? " · warning" : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p style={{ marginTop: 8, fontSize: "0.85rem", color: "var(--muted)" }}>
+            Creating an agent past the limit is blocked by the server even if the UI is bypassed.
+            Role counts:{" "}
+            {status?.roleCounts
+              ? Object.entries(status.roleCounts)
+                  .map(([k, v]) => `${k}=${v}`)
+                  .join(", ")
+              : "—"}
+          </p>
+        </div>
+      </section>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Package minutes</span>
+        </div>
+        <div className={shared.panelBody}>
+          {!status?.packages?.length ? (
+            <p style={{ color: "var(--muted)" }}>
+              No package minute buckets. Calls bill the wallet (pay-per-use / hybrid). Ask Global Admin to grant packages.
+            </p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={shared.table}>
+                <thead>
+                  <tr>
+                    <th>Label</th>
+                    <th>Remaining</th>
+                    <th>Original</th>
+                    <th>Scope</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {status.packages.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.label}</td>
+                      <td>{p.remainingMinutes}</td>
+                      <td>{p.originalMinutes}</td>
+                      <td>{p.destinationScope || "any"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Wallet transactions</span>
+        </div>
+        <div className={shared.panelBody}>
+          {!txns.length ? (
+            <p style={{ color: "var(--muted)" }}>No wallet transactions yet.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={shared.table}>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Balance after</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {txns.map((txn) => (
+                    <tr key={txn.id}>
+                      <td>{new Date(txn.createdAt).toLocaleString()}</td>
+                      <td>{txn.type}</td>
+                      <td>€{(txn.amountCents / 100).toFixed(2)}</td>
+                      <td>€{(txn.balanceAfterCents / 100).toFixed(2)}</td>
+                      <td>{txn.description ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       <div className={shared.cardGrid}>
         {DEFAULT_PLANS.filter((p) => p.code !== "enterprise").map((plan) => (
@@ -89,7 +292,8 @@ export function BillingClient({ dict, authMode }: Props) {
             <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>{plan.name}</span>
             <span className={shared.statValue}>{(plan.priceCents / 100).toFixed(0)}€</span>
             <span style={{ fontSize: "0.82rem", color: "var(--muted)", lineHeight: 1.4 }}>
-              {plan.includedSeats} {dict.common.agents} · {plan.includedDids} DID · {plan.includedMinutes} {dict.common.minutes}
+              {plan.maxAgents < 0 ? "Unlimited" : plan.maxAgents} agents · {plan.maxCampaigns < 0 ? "∞" : plan.maxCampaigns} campaigns ·{" "}
+              {plan.includedMinutes} min
             </span>
             <button type="button" className={shared.btnPrimary} onClick={() => void checkout(plan.code)}>
               {status?.stripeConfigured ? bp.subscribe : bp.previewCheckout}

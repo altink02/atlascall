@@ -121,6 +121,7 @@ export class PlatformService {
       orderBy: { createdAt: 'desc' },
       include: {
         subscription: { select: { planCode: true, status: true } },
+        wallet: { select: { balanceCents: true, reservedCents: true, currency: true } },
         _count: { select: { users: true, leads: true } },
       },
     });
@@ -128,16 +129,27 @@ export class PlatformService {
     return orgs.map((o) => ({
       id: o.id,
       name: o.name,
+      legalName: o.legalName,
       slug: o.slug,
       country: o.country,
+      currency: o.currency,
+      contactEmail: o.contactEmail,
+      contactPhone: o.contactPhone,
+      billingMode: o.billingMode,
       manualSuspend: o.manualSuspend,
+      suspensionReason: o.suspensionReason,
+      notes: o.notes,
+      minBalanceCents: o.minBalanceCents,
+      lowBalanceThresholdCents: o.lowBalanceThresholdCents,
+      creditLimitCents: o.creditLimitCents,
       businessProfile: o.businessProfile,
       createdAt: o.createdAt,
       planCode: o.subscription?.planCode ?? (o.businessProfile as any)?.planCode ?? null,
       subscriptionStatus: o.subscription?.status ?? null,
       userCount: o._count.users,
       leadCount: o._count.leads,
-      status: o.manualSuspend ? 'suspended' : 'active',
+      walletBalanceCents: o.wallet?.balanceCents ?? 0,
+      status: o.manualSuspend || o.status === 'suspended' ? 'suspended' : o.status,
     }));
   }
 
@@ -146,13 +158,46 @@ export class PlatformService {
     const org = await prisma.organization.findUnique({ where: { id: orgId } });
     if (!org) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Organization not found' });
 
+    const status =
+      dto.status ??
+      (dto.manualSuspend === true
+        ? 'suspended'
+        : dto.manualSuspend === false
+          ? 'active'
+          : undefined);
+
     const updated = await prisma.organization.update({
       where: { id: orgId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.legalName !== undefined ? { legalName: dto.legalName } : {}),
         ...(dto.manualSuspend !== undefined ? { manualSuspend: dto.manualSuspend } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(dto.billingMode !== undefined ? { billingMode: dto.billingMode } : {}),
+        ...(dto.contactEmail !== undefined ? { contactEmail: dto.contactEmail } : {}),
+        ...(dto.contactPhone !== undefined ? { contactPhone: dto.contactPhone } : {}),
+        ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+        ...(dto.suspensionReason !== undefined ? { suspensionReason: dto.suspensionReason } : {}),
+        ...(dto.minBalanceCents !== undefined ? { minBalanceCents: dto.minBalanceCents } : {}),
+        ...(dto.lowBalanceThresholdCents !== undefined
+          ? { lowBalanceThresholdCents: dto.lowBalanceThresholdCents }
+          : {}),
+        ...(dto.creditLimitCents !== undefined ? { creditLimitCents: dto.creditLimitCents } : {}),
       },
     });
+
+    if (dto.planCode) {
+      await prisma.subscription.upsert({
+        where: { organizationId: orgId },
+        create: {
+          organizationId: orgId,
+          planCode: dto.planCode,
+          status: 'active',
+        },
+        update: { planCode: dto.planCode },
+      });
+    }
 
     await this.logAudit(adminId, 'ORG_UPDATED', 'Organization', orgId, dto as Record<string, unknown>);
     return updated;
@@ -227,11 +272,23 @@ export class PlatformService {
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await prisma.user.update({
       where: { id: userId },
-      data: { passwordHash, failedLogins: 0, lockedUntil: null },
+      data: { passwordHash, failedLogins: 0, lockedUntil: null, refreshTokenHash: null },
     });
 
     await this.logAudit(adminId, 'PASSWORD_RESET', 'User', userId, { email: user.email });
     return { success: true, userId, email: user.email };
+  }
+
+  async forceLogout(role: string, adminId: string, userId: string) {
+    this.assertPlatform(role);
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException({ code: 'NOT_FOUND', message: 'User not found' });
+    await prisma.user.update({
+      where: { id: userId },
+      data: { refreshTokenHash: null },
+    });
+    await this.logAudit(adminId, 'FORCE_LOGOUT', 'User', userId, { email: user.email });
+    return { success: true, userId };
   }
 
   async createTenant(role: string, adminId: string, dto: CreateTenantDto) {
@@ -254,6 +311,8 @@ export class PlatformService {
         name: dto.name,
         slug: dto.slug,
         country: dto.country,
+        billingMode: dto.billingMode,
+        status: 'active',
         businessProfile: {
           planCode: dto.planCode,
           provisionedBy: adminId,
@@ -261,6 +320,39 @@ export class PlatformService {
         },
       },
     });
+
+    await prisma.subscription.create({
+      data: {
+        organizationId: org.id,
+        planCode: dto.planCode,
+        status: 'active',
+        seatsUsed: 1,
+      },
+    });
+
+    await prisma.wallet.create({
+      data: {
+        organizationId: org.id,
+        currency: 'EUR',
+        balanceCents: dto.initialBalanceCents ?? 0,
+      },
+    });
+
+    if ((dto.initialBalanceCents ?? 0) > 0) {
+      const wallet = await prisma.wallet.findUniqueOrThrow({ where: { organizationId: org.id } });
+      await prisma.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          type: 'TOPUP',
+          amountCents: dto.initialBalanceCents,
+          balanceBeforeCents: 0,
+          balanceAfterCents: dto.initialBalanceCents,
+          description: 'Initial balance on tenant create',
+          createdById: adminId,
+          idempotencyKey: `tenant-create-topup:${org.id}`,
+        },
+      });
+    }
 
     const user = await prisma.user.create({
       data: {
@@ -286,9 +378,153 @@ export class PlatformService {
     await this.logAudit(adminId, 'TENANT_CREATED', 'Organization', org.id, {
       slug: dto.slug,
       adminEmail: dto.adminEmail,
+      planCode: dto.planCode,
+      billingMode: dto.billingMode,
     });
 
     return { organization: org, admin: user };
+  }
+
+  async createUser(role: string, adminId: string, dto: import('./dto/platform.dto.js').PlatformCreateUserDto) {
+    this.assertPlatform(role);
+    const { UsersService } = await import('../users/users.service.js');
+    const { EntitlementService } = await import('../billing/entitlement.service.js');
+    const entitlements = new EntitlementService();
+    const users = new UsersService(entitlements);
+    const created = await users.create('PLATFORM_SUPER_ADMIN', null, dto);
+    await this.logAudit(adminId, 'USER_CREATED', 'User', created.id, {
+      email: created.email,
+      role: created.role,
+      organizationId: created.organizationId,
+    });
+    return created;
+  }
+
+  async listQuotas(role: string, orgId: string) {
+    this.assertPlatform(role);
+    const { EntitlementService } = await import('../billing/entitlement.service.js');
+    return new EntitlementService().listQuotas(orgId);
+  }
+
+  async setQuotaOverride(
+    role: string,
+    adminId: string,
+    orgId: string,
+    dto: import('./dto/platform.dto.js').QuotaOverrideDto,
+  ) {
+    this.assertPlatform(role);
+    const { EntitlementService } = await import('../billing/entitlement.service.js');
+    const row = await new EntitlementService().setOverride(orgId, dto.resource, dto.limitValue);
+    await this.logAudit(adminId, 'QUOTA_OVERRIDE', 'Organization', orgId, dto as Record<string, unknown>);
+    return row;
+  }
+
+  async grantPackageMinutes(
+    role: string,
+    adminId: string,
+    orgId: string,
+    dto: import('./dto/platform.dto.js').GrantPackageDto,
+  ) {
+    this.assertPlatform(role);
+    const org = await prisma.organization.findUnique({ where: { id: orgId } });
+    if (!org) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Organization not found' });
+    const { EntitlementService } = await import('../billing/entitlement.service.js');
+    const row = await new EntitlementService().grantPackageMinutes({
+      organizationId: orgId,
+      label: dto.label,
+      minutes: dto.minutes,
+      ...(dto.destinationScope !== undefined ? { destinationScope: dto.destinationScope } : {}),
+      ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
+    });
+    await this.logAudit(adminId, 'PACKAGE_GRANTED', 'PackageMinuteBucket', row.id, {
+      organizationId: orgId,
+      ...dto,
+    });
+    return row;
+  }
+
+  async platformOverview(role: string) {
+    this.assertPlatform(role);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    const [
+      customerCount,
+      suspendedCount,
+      adminCount,
+      agentCount,
+      callsToday,
+      wallets,
+      lowBalance,
+      recentUsers,
+      recentTxns,
+    ] = await Promise.all([
+      prisma.organization.count(),
+      prisma.organization.count({
+        where: { OR: [{ manualSuspend: true }, { status: 'suspended' }] },
+      }),
+      prisma.user.count({ where: { role: 'TENANT_ADMIN', active: true } }),
+      prisma.user.count({ where: { role: 'AGENT', active: true } }),
+      prisma.call.count({ where: { startedAt: { gte: start } } }),
+      prisma.wallet.aggregate({ _sum: { balanceCents: true } }),
+      prisma.wallet.findMany({
+        where: { balanceCents: { lte: 500 } },
+        take: 10,
+        include: { organization: { select: { id: true, name: true, slug: true } } },
+      }),
+      prisma.user.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          createdAt: true,
+          organization: { select: { name: true } },
+        },
+      }),
+      prisma.walletTransaction.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+        include: { wallet: { include: { organization: { select: { name: true } } } } },
+      }),
+    ]);
+
+    const answeredToday = await prisma.call.count({
+      where: { startedAt: { gte: start }, status: { in: ['answered', 'completed'] } },
+    });
+    const failedToday = await prisma.call.count({
+      where: { startedAt: { gte: start }, status: 'failed' },
+    });
+    const revenueToday = await prisma.walletTransaction.aggregate({
+      where: { type: 'CALL_CHARGE', createdAt: { gte: start } },
+      _sum: { amountCents: true },
+    });
+
+    return {
+      customers: { total: customerCount, suspended: suspendedCount, active: customerCount - suspendedCount },
+      users: { admins: adminCount, agents: agentCount },
+      callsToday: { total: callsToday, answered: answeredToday, failed: failedToday },
+      wallet: {
+        totalBalanceCents: wallets._sum.balanceCents ?? 0,
+        lowBalance: lowBalance.map((w) => ({
+          organizationId: w.organizationId,
+          name: w.organization.name,
+          balanceCents: w.balanceCents,
+        })),
+      },
+      revenueTodayCents: Math.abs(revenueToday._sum.amountCents ?? 0),
+      recentUsers,
+      recentBilling: recentTxns.map((t) => ({
+        id: t.id,
+        type: t.type,
+        amountCents: t.amountCents,
+        organizationName: t.wallet.organization.name,
+        description: t.description,
+        createdAt: t.createdAt,
+      })),
+    };
   }
 
   private async logAudit(
@@ -305,6 +541,7 @@ export class PlatformService {
         data: {
           userId,
           userEmail: admin.email,
+          organizationId: (details.organizationId as string | undefined) ?? null,
           action,
           entityType,
           entityId,

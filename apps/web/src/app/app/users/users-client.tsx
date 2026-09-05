@@ -189,6 +189,24 @@ export function UsersClient({ dict, authMode }: Props) {
         <div className={styles.inviteHeader}>
           <h2>{authMode === "real" ? u.createUser : u.inviteMember}</h2>
         </div>
+        <div className={styles.filterTabs} style={{ marginBottom: 12, padding: "0 16px" }}>
+          {(
+            [
+              { role: "AGENT" as const, label: "+ Create Agent" },
+              { role: "SUPERVISOR" as const, label: "+ Create Supervisor" },
+              { role: "TENANT_ADMIN" as const, label: "+ Create Admin" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.role}
+              type="button"
+              className={`${styles.filterTab} ${role === item.role ? styles.active : ""}`}
+              onClick={() => setRole(item.role)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <form className={styles.inviteForm} onSubmit={invite}>
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>{u.colName}</label>
@@ -212,9 +230,18 @@ export function UsersClient({ dict, authMode }: Props) {
               <option value="AGENT">{roles.AGENT}</option>
             </select>
           </div>
-          <button type="submit" className={styles.primaryBtn} disabled={loading}>{c.create}</button>
+          <button type="submit" className={styles.primaryBtn} disabled={loading}>
+            {role === "AGENT" ? "Create Agent" : role === "SUPERVISOR" ? "Create Supervisor" : "Create Admin"}
+          </button>
         </form>
       </div>
+
+      {filteredUsers.length === 0 && !loading ? (
+        <div className={shared.emptyState} style={{ marginBottom: 16 }}>
+          <p>No agents yet</p>
+          <p className={styles.userEmail}>Use + Create Agent above. Quotas are enforced by the server.</p>
+        </div>
+      ) : null}
 
       <div className={styles.membersCard}>
         <div className={styles.cardHeader}>

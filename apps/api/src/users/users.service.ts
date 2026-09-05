@@ -1,13 +1,16 @@
-import { Injectable, ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { can } from '@atlascall/rbac';
 import type { CreateUserDto, UpdateUserDto } from './dto/users.dto.js';
+import { EntitlementService } from '../billing/entitlement.service.js';
 
 const prisma = new PrismaClient();
 
 @Injectable()
 export class UsersService {
+  constructor(@Inject(EntitlementService) private readonly entitlements: EntitlementService) {}
+
   private assertManage(userRole: string) {
     if (!can(userRole as any, 'tenant.users.manage') && userRole !== 'PLATFORM_SUPER_ADMIN') {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Insufficient permissions' });
@@ -58,13 +61,24 @@ export class UsersService {
     }
 
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && dto.role === 'TENANT_ADMIN') {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Only platform admins can create tenant admins' });
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'You do not have permission to create tenant admins in this tenant.',
+      });
     }
 
     const org = await prisma.organization.findUnique({ where: { id: targetOrgId } });
     if (!org) {
       throw new BadRequestException({ code: 'ORG_NOT_FOUND', message: 'Organization not found' });
     }
+    if (org.manualSuspend || org.status === 'suspended' || org.status === 'archived') {
+      throw new BadRequestException({
+        code: 'TENANT_SUSPENDED',
+        message: 'Cannot create users for a suspended/archived customer.',
+      });
+    }
+
+    await this.entitlements.assertCanCreateUser(targetOrgId, dto.role);
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await prisma.user.create({
@@ -87,6 +101,29 @@ export class UsersService {
       },
     });
 
+    try {
+      await prisma.auditLog.create({
+        data: {
+          userId: 'system',
+          userEmail: 'system',
+          organizationId: targetOrgId,
+          action: 'USER_CREATED',
+          entityType: 'User',
+          entityId: user.id,
+          details: { email: user.email, role: user.role },
+        },
+      });
+    } catch {
+      /* ignore */
+    }
+
+    await prisma.subscription
+      .updateMany({
+        where: { organizationId: targetOrgId },
+        data: { seatsUsed: { increment: 1 } },
+      })
+      .catch(() => undefined);
+
     return { ...user, status: 'invited' };
   }
 
@@ -104,6 +141,10 @@ export class UsersService {
       dto.role === 'TENANT_ADMIN'
     ) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot elevate user to tenant admin' });
+    }
+
+    if (dto.role && dto.role !== user.role && user.organizationId) {
+      await this.entitlements.assertCanCreateUser(user.organizationId, dto.role);
     }
 
     const updated = await prisma.user.update({

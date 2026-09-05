@@ -8,6 +8,7 @@ import {
 import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { getApiBaseUrl } from "@/lib/api-base";
+import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-start";
 
 /** SIP outbound via proxy can take a while; keep the function alive. */
 export const maxDuration = 60;
@@ -79,6 +80,18 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
     );
   }
   if (path.startsWith("billing/")) {
+    return (
+      can(role, "tenant.billing.view") ||
+      can(role, "platform.billing.manage")
+    );
+  }
+  if (path.startsWith("wallet")) {
+    return (
+      can(role, "tenant.billing.view") ||
+      can(role, "platform.billing.manage")
+    );
+  }
+  if (path.startsWith("rates")) {
     return (
       can(role, "tenant.billing.view") ||
       can(role, "platform.billing.manage")
@@ -220,6 +233,15 @@ async function proxy(request: NextRequest, path: string) {
       if (healthToken) headers.set("x-health-token", healthToken);
     }
 
+    const isTelephony = path.startsWith("telephony");
+    const isTestCallPost =
+      request.method === "POST" &&
+      (path === "telephony/test-call" || /(?:^|\/)test-call$/.test(path));
+
+    if (isTestCallPost) {
+      await wakeTelephonyApi(API_BASE);
+    }
+
     const init: RequestInit = {
       method: request.method,
       headers,
@@ -227,22 +249,37 @@ async function proxy(request: NextRequest, path: string) {
     };
 
     if (request.method !== "GET" && request.method !== "HEAD") {
-      init.body = await request.text();
+      let bodyText = await request.text();
+      if (isTestCallPost && bodyText.trim()) {
+        try {
+          const parsed = JSON.parse(bodyText) as Record<string, unknown>;
+          if (typeof parsed.idempotencyKey !== "string" || parsed.idempotencyKey.length < 8) {
+            parsed.idempotencyKey = crypto.randomUUID();
+            bodyText = JSON.stringify(parsed);
+          }
+          headers.set("Idempotency-Key", String(parsed.idempotencyKey));
+        } catch {
+          /* leave body as-is */
+        }
+      }
+      init.body = bodyText;
     }
 
-    const isTelephony = path.startsWith("telephony");
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(),
-      isTelephony ? UPSTREAM_TIMEOUT_MS : 25_000,
-    );
-    init.signal = controller.signal;
-
     let upstream: Response;
-    try {
-      upstream = await fetch(url, init);
-    } finally {
-      clearTimeout(timer);
+    if (isTestCallPost) {
+      upstream = await fetchTelephonyUpstream(url, init, { timeoutMs: UPSTREAM_TIMEOUT_MS });
+    } else {
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(),
+        isTelephony ? UPSTREAM_TIMEOUT_MS : 25_000,
+      );
+      init.signal = controller.signal;
+      try {
+        upstream = await fetch(url, init);
+      } finally {
+        clearTimeout(timer);
+      }
     }
     const body = await upstream.text();
 

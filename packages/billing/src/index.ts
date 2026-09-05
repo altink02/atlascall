@@ -1,4 +1,4 @@
-/** Subscription plans, entitlements, and usage metering (provider-agnostic). */
+/** Subscription plans, entitlements, quotas, and usage metering (provider-agnostic). */
 
 export type PlanCode = "starter" | "growth" | "scale" | "enterprise";
 
@@ -12,6 +12,20 @@ export type SubscriptionStatus =
   | "unpaid"
   | "incomplete";
 
+export type BillingMode = "subscription" | "prepaid" | "pay_per_use" | "hybrid";
+
+export type QuotaResource =
+  | "admins"
+  | "agents"
+  | "managers"
+  | "campaigns"
+  | "concurrent_calls"
+  | "dids"
+  | "seats"
+  | "calls_per_day"
+  | "calls_per_month";
+
+/** -1 means unlimited. */
 export type PlanDefinition = {
   code: PlanCode;
   name: string;
@@ -21,6 +35,15 @@ export type PlanDefinition = {
   includedSeats: number;
   includedDids: number;
   includedMinutes: number;
+  maxAdmins: number;
+  maxAgents: number;
+  maxManagers: number;
+  maxCampaigns: number;
+  maxConcurrentCalls: number;
+  maxCallsPerDay: number;
+  maxCallsPerMonth: number;
+  billingMode: BillingMode;
+  overageEnabled: boolean;
   features: {
     webrtc: boolean;
     predictive: boolean;
@@ -41,6 +64,16 @@ export type Entitlements = {
   reasonsBlocked: string[];
 };
 
+export type QuotaSnapshot = {
+  resource: QuotaResource;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  unlimited: boolean;
+  source: "plan" | "override";
+  softWarn: boolean;
+};
+
 export const DEFAULT_PLANS: readonly PlanDefinition[] = [
   {
     code: "starter",
@@ -50,6 +83,15 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     includedSeats: 3,
     includedDids: 1,
     includedMinutes: 500,
+    maxAdmins: 1,
+    maxAgents: 3,
+    maxManagers: 1,
+    maxCampaigns: 3,
+    maxConcurrentCalls: 2,
+    maxCallsPerDay: -1,
+    maxCallsPerMonth: -1,
+    billingMode: "hybrid",
+    overageEnabled: true,
     features: {
       webrtc: true,
       predictive: false,
@@ -65,6 +107,15 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     includedSeats: 10,
     includedDids: 5,
     includedMinutes: 5000,
+    maxAdmins: 3,
+    maxAgents: 10,
+    maxManagers: 3,
+    maxCampaigns: 10,
+    maxConcurrentCalls: 10,
+    maxCallsPerDay: -1,
+    maxCallsPerMonth: -1,
+    billingMode: "hybrid",
+    overageEnabled: true,
     features: {
       webrtc: true,
       predictive: false,
@@ -80,6 +131,15 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     includedSeats: 50,
     includedDids: 20,
     includedMinutes: 25000,
+    maxAdmins: 10,
+    maxAgents: 50,
+    maxManagers: 10,
+    maxCampaigns: 50,
+    maxConcurrentCalls: 50,
+    maxCallsPerDay: -1,
+    maxCallsPerMonth: -1,
+    billingMode: "hybrid",
+    overageEnabled: true,
     features: {
       webrtc: true,
       predictive: true,
@@ -95,6 +155,15 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     includedSeats: 0,
     includedDids: 0,
     includedMinutes: 0,
+    maxAdmins: -1,
+    maxAgents: -1,
+    maxManagers: -1,
+    maxCampaigns: -1,
+    maxConcurrentCalls: -1,
+    maxCallsPerDay: -1,
+    maxCallsPerMonth: -1,
+    billingMode: "hybrid",
+    overageEnabled: true,
     features: {
       webrtc: true,
       predictive: true,
@@ -110,6 +179,90 @@ export function getPlan(code: PlanCode): PlanDefinition {
     throw new Error(`Unknown plan: ${code}`);
   }
   return plan;
+}
+
+export function planLimitFor(plan: PlanDefinition, resource: QuotaResource): number {
+  switch (resource) {
+    case "admins":
+      return plan.maxAdmins;
+    case "agents":
+      return plan.maxAgents;
+    case "managers":
+      return plan.maxManagers;
+    case "campaigns":
+      return plan.maxCampaigns;
+    case "concurrent_calls":
+      return plan.maxConcurrentCalls;
+    case "dids":
+      return plan.includedDids || (plan.code === "enterprise" ? -1 : plan.includedDids);
+    case "seats":
+      return plan.includedSeats || (plan.code === "enterprise" ? -1 : plan.includedSeats);
+    case "calls_per_day":
+      return plan.maxCallsPerDay;
+    case "calls_per_month":
+      return plan.maxCallsPerMonth;
+    default:
+      return 0;
+  }
+}
+
+export function resolveQuotaLimit(input: {
+  plan: PlanDefinition;
+  resource: QuotaResource;
+  override?: number | null;
+}): { limit: number; unlimited: boolean; source: "plan" | "override" } {
+  if (input.override !== undefined && input.override !== null) {
+    return {
+      limit: input.override,
+      unlimited: input.override < 0,
+      source: "override",
+    };
+  }
+  const limit = planLimitFor(input.plan, input.resource);
+  // enterprise seats/dids of 0 in legacy catalog mean unlimited
+  if (input.plan.code === "enterprise" && (input.resource === "seats" || input.resource === "dids")) {
+    return { limit: -1, unlimited: true, source: "plan" };
+  }
+  return { limit, unlimited: limit < 0, source: "plan" };
+}
+
+export function buildQuotaSnapshot(input: {
+  resource: QuotaResource;
+  plan: PlanDefinition;
+  used: number;
+  override?: number | null;
+  softWarnPct?: number;
+}): QuotaSnapshot {
+  const resolved = resolveQuotaLimit({
+    plan: input.plan,
+    resource: input.resource,
+    ...(input.override !== undefined ? { override: input.override } : {}),
+  });
+  const remaining = resolved.unlimited ? null : Math.max(0, resolved.limit - input.used);
+  const softWarnPct = input.softWarnPct ?? 80;
+  const softWarn =
+    !resolved.unlimited &&
+    resolved.limit > 0 &&
+    input.used / resolved.limit >= softWarnPct / 100;
+  return {
+    resource: input.resource,
+    limit: resolved.limit,
+    used: input.used,
+    remaining,
+    unlimited: resolved.unlimited,
+    source: resolved.source,
+    softWarn,
+  };
+}
+
+export function assertQuotaAvailable(snapshot: QuotaSnapshot, label?: string): void {
+  if (snapshot.unlimited) return;
+  if (snapshot.used >= snapshot.limit) {
+    const name = label ?? snapshot.resource;
+    throw new Error(
+      `QUOTA_EXCEEDED: ${name} limit reached (${snapshot.used}/${snapshot.limit}). Increase the plan limit or set a tenant override.`,
+    );
+  }
 }
 
 /**
@@ -183,4 +336,93 @@ export type MinuteReservation = {
 export function estimateMinutesFromSeconds(seconds: number): number {
   if (seconds <= 0) return 0;
   return Math.ceil(seconds / 60);
+}
+
+export type RateQuote = {
+  rateId: string | null;
+  prefix: string;
+  sellMilliCentsPerMinute: number;
+  buyMilliCentsPerMinute: number;
+  connectionFeeMilliCents: number;
+  billingIncrementSec: number;
+  minChargeMilliCents: number;
+};
+
+export type ChargeQuote = {
+  billableSeconds: number;
+  billableMinutes: number;
+  chargeMilliCents: number;
+  chargeCents: number;
+  providerCostMilliCents: number;
+  providerCostCents: number;
+  rate: RateQuote;
+};
+
+/** Round duration up to billing increment. */
+export function billableSeconds(durationSec: number, incrementSec: number): number {
+  if (durationSec <= 0) return 0;
+  const inc = Math.max(1, incrementSec);
+  return Math.ceil(durationSec / inc) * inc;
+}
+
+export function quoteCallCharge(input: {
+  durationSec: number;
+  rate: RateQuote;
+}): ChargeQuote {
+  const billable = billableSeconds(input.durationSec, input.rate.billingIncrementSec);
+  const minutes = billable / 60;
+  let chargeMilli =
+    input.rate.connectionFeeMilliCents +
+    Math.ceil(minutes * input.rate.sellMilliCentsPerMinute);
+  if (chargeMilli < input.rate.minChargeMilliCents) {
+    chargeMilli = input.rate.minChargeMilliCents;
+  }
+  let costMilli =
+    input.rate.connectionFeeMilliCents +
+    Math.ceil(minutes * input.rate.buyMilliCentsPerMinute);
+  return {
+    billableSeconds: billable,
+    billableMinutes: minutes,
+    chargeMilliCents: chargeMilli,
+    chargeCents: Math.ceil(chargeMilli / 1000),
+    providerCostMilliCents: costMilli,
+    providerCostCents: Math.ceil(costMilli / 1000),
+    rate: input.rate,
+  };
+}
+
+/** Longest-prefix match against E.164 (digits only / with +). */
+export function matchDestinationRate<T extends { prefix: string }>(
+  destination: string,
+  rates: T[],
+): T | null {
+  const digits = destination.replace(/[^\d+]/g, "");
+  const normalized = digits.startsWith("+") ? digits.slice(1) : digits;
+  let best: T | null = null;
+  let bestLen = -1;
+  for (const rate of rates) {
+    const p = rate.prefix.replace(/[^\d+]/g, "");
+    const pref = p.startsWith("+") ? p.slice(1) : p;
+    if (pref === "" || pref === "+") {
+      if (bestLen < 0) {
+        best = rate;
+        bestLen = 0;
+      }
+      continue;
+    }
+    if (normalized.startsWith(pref) && pref.length > bestLen) {
+      best = rate;
+      bestLen = pref.length;
+    }
+  }
+  return best;
+}
+
+export function roleToQuotaResource(
+  role: "TENANT_ADMIN" | "SUPERVISOR" | "AGENT" | string,
+): QuotaResource | null {
+  if (role === "TENANT_ADMIN") return "admins";
+  if (role === "SUPERVISOR") return "managers";
+  if (role === "AGENT") return "agents";
+  return null;
 }

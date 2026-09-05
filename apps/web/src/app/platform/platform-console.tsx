@@ -7,14 +7,16 @@ import type { Dictionary } from "@/i18n/types";
 import styles from "./platform.module.css";
 
 type Tab =
-  | "approvals"
-  | "clients"
-  | "users"
-  | "providers"
-  | "health"
-  | "support"
-  | "audit"
-  | "profile";
+    | "overview"
+    | "approvals"
+    | "clients"
+    | "users"
+    | "rates"
+    | "providers"
+    | "health"
+    | "support"
+    | "audit"
+    | "profile";
 
 type PendingRegistration = {
   id: string;
@@ -42,6 +44,8 @@ type Organization = {
   userCount: number;
   leadCount: number;
   status: string;
+  billingMode?: string;
+  walletBalanceCents?: number;
   businessProfile?: Record<string, unknown> | null;
   createdAt: string;
 };
@@ -116,10 +120,48 @@ const API = "/api/proxy";
 
 export function PlatformConsole({ dict, authMode }: Props) {
   const p = dict.platform;
-  const [tab, setTab] = useState<Tab>("approvals");
+  const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [overview, setOverview] = useState<{
+    customers: { total: number; active: number; suspended: number };
+    users: { admins: number; agents: number };
+    callsToday: { total: number; answered: number; failed: number };
+    wallet: { totalBalanceCents: number; lowBalance: Array<{ name: string; balanceCents: number }> };
+    revenueTodayCents: number;
+    recentUsers: Array<{ name: string; email: string; role: string; organization?: { name: string } | null }>;
+    recentBilling: Array<{ type: string; amountCents: number; organizationName: string; description: string | null }>;
+  } | null>(null);
+  const [rates, setRates] = useState<
+    Array<{
+      id: string;
+      prefix: string;
+      country: string | null;
+      destinationType: string;
+      sellMilliCentsPerMinute: number;
+      buyMilliCentsPerMinute: number;
+      enabled: boolean;
+    }>
+  >([]);
+  const [rateForm, setRateForm] = useState({
+    prefix: "33",
+    country: "FR",
+    destinationType: "fixed",
+    sellMilliCentsPerMinute: "900",
+    buyMilliCentsPerMinute: "600",
+  });
+  const [packageForm, setPackageForm] = useState({
+    organizationId: "",
+    label: "France fixed minutes",
+    minutes: "1000",
+    destinationScope: "33",
+  });
+  const [quotaForm, setQuotaForm] = useState({
+    organizationId: "",
+    resource: "agents",
+    limitValue: "25",
+  });
 
   const [pending, setPending] = useState<PendingRegistration[]>([]);
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -149,10 +191,27 @@ export function PlatformConsole({ dict, authMode }: Props) {
     name: "",
     slug: "",
     planCode: "growth",
+    billingMode: "hybrid",
     adminEmail: "",
     adminName: "",
     adminPassword: "",
     country: "FR",
+    initialBalanceCents: 10000,
+  });
+
+  const [createUserForm, setCreateUserForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "AGENT",
+    organizationId: "",
+  });
+
+  const [walletForm, setWalletForm] = useState({
+    organizationId: "",
+    amountEuros: "10",
+    reason: "",
+    mode: "topup" as "topup" | "deduct" | "bonus",
   });
 
   const isReal = authMode === "real";
@@ -252,34 +311,60 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setProfileEmail(me.email);
   }, [isReal]);
 
+  const loadOverview = useCallback(async () => {
+    if (!isReal) {
+      setOverview(null);
+      return;
+    }
+    const res = await fetch(`${API}/platform/overview`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load overview");
+    const json = await res.json();
+    setOverview(json.data ?? null);
+  }, [isReal]);
+
+  const loadRates = useCallback(async () => {
+    if (!isReal) {
+      setRates([]);
+      return;
+    }
+    const res = await fetch(`${API}/rates`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load rates");
+    const json = await res.json();
+    setRates(json.data?.items ?? []);
+  }, [isReal]);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       await Promise.all([loadPending(), loadOrgs(), loadUsers()]);
+      if (tab === "overview") await loadOverview();
       if (tab === "profile") await loadProfile();
       if (tab === "audit") await loadAudit();
       if (tab === "support") await loadSupport();
       if (tab === "providers") await loadProviders();
       if (tab === "health") await loadHealth();
+      if (tab === "rates") await loadRates();
     } catch {
       setError(p.loadError);
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   useEffect(() => {
+    if (tab === "overview") void loadOverview();
     if (tab === "profile") void loadProfile();
     if (tab === "audit") void loadAudit();
     if (tab === "support") void loadSupport();
     if (tab === "providers") void loadProviders();
     if (tab === "health") void loadHealth();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth]);
+    if (tab === "rates") void loadRates();
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -420,8 +505,73 @@ export function PlatformConsole({ dict, authMode }: Props) {
       return;
     }
     setMessage(p.tenantCreated);
-    setTenantForm({ name: "", slug: "", planCode: "growth", adminEmail: "", adminName: "", adminPassword: "", country: "FR" });
+    setTenantForm({
+      name: "",
+      slug: "",
+      planCode: "growth",
+      billingMode: "hybrid",
+      adminEmail: "",
+      adminName: "",
+      adminPassword: "",
+      country: "FR",
+      initialBalanceCents: 10000,
+    });
     await refresh();
+  }
+
+  async function createPlatformUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isReal) {
+      setMessage(p.demoCreateNote);
+      return;
+    }
+    setError("");
+    const res = await fetch(`${API}/platform/users`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(createUserForm),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json?.error?.message ?? "Create user failed");
+      return;
+    }
+    setMessage(`Created ${createUserForm.role}: ${createUserForm.email}`);
+    setCreateUserForm({ name: "", email: "", password: "", role: "AGENT", organizationId: createUserForm.organizationId });
+    await loadUsers();
+  }
+
+  async function submitWallet(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isReal || !walletForm.organizationId) return;
+    const amountCents = Math.round(Number(walletForm.amountEuros) * 100);
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+      setError("Enter a positive amount in euros");
+      return;
+    }
+    if (walletForm.reason.trim().length < 3) {
+      setError("Reason is required for wallet changes");
+      return;
+    }
+    const path =
+      walletForm.mode === "deduct"
+        ? "deduct"
+        : walletForm.mode === "bonus"
+          ? "bonus"
+          : "topup";
+    const res = await fetch(`${API}/wallet/${walletForm.organizationId}/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ amountCents, reason: walletForm.reason.trim() }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json?.error?.message ?? "Wallet update failed");
+      return;
+    }
+    setMessage(`Wallet ${walletForm.mode} applied (€${(amountCents / 100).toFixed(2)})`);
+    setWalletForm({ ...walletForm, reason: "" });
+    await loadOrgs();
   }
 
   function profileFields(reg: PendingRegistration) {
@@ -439,9 +589,11 @@ export function PlatformConsole({ dict, authMode }: Props) {
   }
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: "overview", label: "Dashboard" },
     { id: "approvals", label: p.tabApprovals, badge: pending.length },
     { id: "clients", label: p.tabClients, badge: orgs.length },
     { id: "users", label: p.tabUsers, badge: users.length },
+    { id: "rates", label: "Rates", badge: rates.length },
     { id: "providers", label: "Providers", badge: providers.length },
     { id: "health", label: "System health" },
     { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
@@ -497,6 +649,80 @@ export function PlatformConsole({ dict, authMode }: Props) {
           <span className={shared.compactStatLabel}>{p.tabSupport}</span>
         </article>
       </div>
+
+      {tab === "overview" && (
+        <>
+          <div className={shared.compactStats}>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>{overview?.customers.active ?? "—"}</span>
+              <span className={shared.compactStatLabel}>Active customers</span>
+            </article>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>{overview?.users.agents ?? "—"}</span>
+              <span className={shared.compactStatLabel}>Agents</span>
+            </article>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>{overview?.callsToday.total ?? "—"}</span>
+              <span className={shared.compactStatLabel}>Calls today</span>
+            </article>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>
+                €{(((overview?.wallet.totalBalanceCents ?? 0) / 100)).toFixed(2)}
+              </span>
+              <span className={shared.compactStatLabel}>Total wallets</span>
+            </article>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>
+                €{(((overview?.revenueTodayCents ?? 0) / 100)).toFixed(2)}
+              </span>
+              <span className={shared.compactStatLabel}>Charged today</span>
+            </article>
+            <article className={shared.compactStat}>
+              <span className={shared.compactStatValue}>{overview?.customers.suspended ?? "—"}</span>
+              <span className={shared.compactStatLabel}>Suspended</span>
+            </article>
+          </div>
+          <div className={shared.cardGrid}>
+            <article className={shared.panel}>
+              <div className={shared.panelHead}><span className={shared.panelHeadTitle}>Low balance customers</span></div>
+              <div className={shared.panelBody}>
+                {!overview?.wallet.lowBalance?.length ? (
+                  <p className={styles.muted}>None below threshold.</p>
+                ) : (
+                  overview.wallet.lowBalance.map((c) => (
+                    <div key={c.name} className={styles.muted}>
+                      {c.name}: €{(c.balanceCents / 100).toFixed(2)}
+                    </div>
+                  ))
+                )}
+              </div>
+            </article>
+            <article className={shared.panel}>
+              <div className={shared.panelHead}><span className={shared.panelHeadTitle}>Recently created users</span></div>
+              <div className={shared.panelBody}>
+                {(overview?.recentUsers ?? []).map((u) => (
+                  <div key={u.email} className={styles.muted}>
+                    {u.name} · {u.role} · {u.organization?.name ?? "platform"}
+                  </div>
+                ))}
+              </div>
+            </article>
+            <article className={shared.panel}>
+              <div className={shared.panelHead}><span className={shared.panelHeadTitle}>Recent billing</span></div>
+              <div className={shared.panelBody}>
+                {(overview?.recentBilling ?? []).map((b, i) => (
+                  <div key={`${b.type}-${i}`} className={styles.muted}>
+                    {b.organizationName}: {b.type} €{(b.amountCents / 100).toFixed(2)}
+                  </div>
+                ))}
+              </div>
+            </article>
+          </div>
+          <p className={styles.muted}>
+            Create customers on Clients, create admins/agents on Users, manage rates on Rates, top up wallets on Clients.
+          </p>
+        </>
+      )}
 
       {tab === "approvals" && (
         <>
@@ -573,10 +799,198 @@ export function PlatformConsole({ dict, authMode }: Props) {
                     <option value="enterprise">Enterprise</option>
                   </select>
                 </label>
+                <label>Billing mode
+                  <select className={shared.input} value={tenantForm.billingMode} onChange={(e) => setTenantForm({ ...tenantForm, billingMode: e.target.value })}>
+                    <option value="hybrid">Hybrid</option>
+                    <option value="pay_per_use">Pay per use</option>
+                    <option value="prepaid">Prepaid</option>
+                    <option value="subscription">Subscription</option>
+                  </select>
+                </label>
+                <label>Initial balance (€)
+                  <input
+                    className={shared.input}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={tenantForm.initialBalanceCents / 100}
+                    onChange={(e) =>
+                      setTenantForm({
+                        ...tenantForm,
+                        initialBalanceCents: Math.round(Number(e.target.value || 0) * 100),
+                      })
+                    }
+                  />
+                </label>
                 <label>{p.formAdminName}<input className={shared.input} value={tenantForm.adminName} onChange={(e) => setTenantForm({ ...tenantForm, adminName: e.target.value })} required /></label>
                 <label>{p.formAdminEmail}<input className={shared.input} type="email" value={tenantForm.adminEmail} onChange={(e) => setTenantForm({ ...tenantForm, adminEmail: e.target.value })} required /></label>
                 <label>{p.formAdminPassword}<input className={shared.input} type="text" value={tenantForm.adminPassword} onChange={(e) => setTenantForm({ ...tenantForm, adminPassword: e.target.value })} required minLength={8} /></label>
                 <button type="submit" className={`${shared.btnPrimary} ${styles.formSubmit}`}>{dict.common.create}</button>
+              </form>
+            </div>
+          </section>
+
+          <section className={shared.panel}>
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>Wallet — Add / Deduct / Bonus</span>
+            </div>
+            <div className={shared.panelBody}>
+              <form className={styles.formGrid} onSubmit={(e) => void submitWallet(e)}>
+                <label>
+                  Customer
+                  <select
+                    className={shared.input}
+                    value={walletForm.organizationId}
+                    onChange={(e) => setWalletForm({ ...walletForm, organizationId: e.target.value })}
+                    required
+                  >
+                    <option value="">Select customer…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name} (€{((o.walletBalanceCents ?? 0) / 100).toFixed(2)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Action
+                  <select
+                    className={shared.input}
+                    value={walletForm.mode}
+                    onChange={(e) =>
+                      setWalletForm({
+                        ...walletForm,
+                        mode: e.target.value as "topup" | "deduct" | "bonus",
+                      })
+                    }
+                  >
+                    <option value="topup">+ Add balance</option>
+                    <option value="deduct">− Deduct balance</option>
+                    <option value="bonus">+ Bonus credit</option>
+                  </select>
+                </label>
+                <label>
+                  Amount (EUR)
+                  <input
+                    className={shared.input}
+                    type="number"
+                    min={0.01}
+                    step={0.01}
+                    value={walletForm.amountEuros}
+                    onChange={(e) => setWalletForm({ ...walletForm, amountEuros: e.target.value })}
+                    required
+                  />
+                </label>
+                <label>
+                  Reason (required)
+                  <input
+                    className={shared.input}
+                    value={walletForm.reason}
+                    onChange={(e) => setWalletForm({ ...walletForm, reason: e.target.value })}
+                    required
+                    minLength={3}
+                  />
+                </label>
+                <button type="submit" className={`${shared.btnPrimary} ${styles.formSubmit}`}>
+                  Confirm wallet change
+                </button>
+              </form>
+            </div>
+          </section>
+
+          <section className={shared.panel}>
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>Grant package minutes / override quota</span>
+            </div>
+            <div className={shared.panelBody}>
+              <form
+                className={styles.formGrid}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void (async () => {
+                    if (!packageForm.organizationId) return;
+                    const res = await fetch(`${API}/platform/organizations/${packageForm.organizationId}/packages`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        label: packageForm.label,
+                        minutes: Number(packageForm.minutes),
+                        destinationScope: packageForm.destinationScope,
+                      }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) setError(json?.error?.message ?? "Package grant failed");
+                    else setMessage(`Granted ${packageForm.minutes} package minutes`);
+                  })();
+                }}
+              >
+                <label>
+                  Customer
+                  <select
+                    className={shared.input}
+                    value={packageForm.organizationId}
+                    onChange={(e) => setPackageForm({ ...packageForm, organizationId: e.target.value })}
+                    required
+                  >
+                    <option value="">Select…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Label<input className={shared.input} value={packageForm.label} onChange={(e) => setPackageForm({ ...packageForm, label: e.target.value })} /></label>
+                <label>Minutes<input className={shared.input} type="number" value={packageForm.minutes} onChange={(e) => setPackageForm({ ...packageForm, minutes: e.target.value })} /></label>
+                <label>Prefix scope<input className={shared.input} value={packageForm.destinationScope} onChange={(e) => setPackageForm({ ...packageForm, destinationScope: e.target.value })} placeholder="33 or empty=any" /></label>
+                <button type="submit" className={shared.btnPrimary}>Grant package minutes</button>
+              </form>
+              <form
+                className={styles.formGrid}
+                style={{ marginTop: 16 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void (async () => {
+                    if (!quotaForm.organizationId) return;
+                    const res = await fetch(`${API}/platform/organizations/${quotaForm.organizationId}/quotas`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        resource: quotaForm.resource,
+                        limitValue: Number(quotaForm.limitValue),
+                      }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) setError(json?.error?.message ?? "Quota override failed");
+                    else setMessage(`Quota ${quotaForm.resource} set to ${quotaForm.limitValue}`);
+                  })();
+                }}
+              >
+                <label>
+                  Customer
+                  <select
+                    className={shared.input}
+                    value={quotaForm.organizationId}
+                    onChange={(e) => setQuotaForm({ ...quotaForm, organizationId: e.target.value })}
+                    required
+                  >
+                    <option value="">Select…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Resource
+                  <select className={shared.input} value={quotaForm.resource} onChange={(e) => setQuotaForm({ ...quotaForm, resource: e.target.value })}>
+                    <option value="agents">agents</option>
+                    <option value="admins">admins</option>
+                    <option value="managers">managers</option>
+                    <option value="campaigns">campaigns</option>
+                    <option value="concurrent_calls">concurrent_calls</option>
+                    <option value="seats">seats</option>
+                  </select>
+                </label>
+                <label>Limit (-1 = unlimited)<input className={shared.input} type="number" value={quotaForm.limitValue} onChange={(e) => setQuotaForm({ ...quotaForm, limitValue: e.target.value })} /></label>
+                <button type="submit" className={shared.btnPrimary}>Set quota override</button>
               </form>
             </div>
           </section>
@@ -587,6 +1001,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
                 <tr>
                   <th>{p.colOrg}</th>
                   <th>{p.colPlan}</th>
+                  <th>Billing</th>
+                  <th>Wallet</th>
                   <th>{p.colUsers}</th>
                   <th>{p.colLeads}</th>
                   <th>{p.colStatus}</th>
@@ -594,20 +1010,40 @@ export function PlatformConsole({ dict, authMode }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {orgs.map((o) => (
-                  <tr key={o.id}>
-                    <td><strong>{o.name}</strong><div className={styles.muted}>{o.slug}</div></td>
-                    <td>{o.planCode ?? "—"}</td>
-                    <td>{o.userCount}</td>
-                    <td>{o.leadCount}</td>
-                    <td><span className={o.manualSuspend ? styles.badgeWarn : styles.badgeOk}>{o.manualSuspend ? p.suspended : p.active}</span></td>
-                    <td>
-                      <button type="button" className={shared.btnSecondary} onClick={() => void toggleSuspend(o)}>
-                        {o.manualSuspend ? p.activate : p.suspend}
-                      </button>
+                {orgs.length === 0 ? (
+                  <tr>
+                    <td colSpan={8}>
+                      <div className={shared.emptyState}>
+                        <p>No customers yet</p>
+                        <p className={styles.muted}>Use Create Customer above to provision the first organization and admin.</p>
+                      </div>
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  orgs.map((o) => (
+                    <tr key={o.id}>
+                      <td><strong>{o.name}</strong><div className={styles.muted}>{o.slug}</div></td>
+                      <td>{o.planCode ?? "—"}</td>
+                      <td>{o.billingMode ?? "hybrid"}</td>
+                      <td>€{((o.walletBalanceCents ?? 0) / 100).toFixed(2)}</td>
+                      <td>{o.userCount}</td>
+                      <td>{o.leadCount}</td>
+                      <td><span className={o.manualSuspend ? styles.badgeWarn : styles.badgeOk}>{o.manualSuspend ? p.suspended : p.active}</span></td>
+                      <td>
+                        <button type="button" className={shared.btnSecondary} onClick={() => void toggleSuspend(o)}>
+                          {o.manualSuspend ? p.activate : p.suspend}
+                        </button>
+                        <button
+                          type="button"
+                          className={shared.btnSecondary}
+                          onClick={() => setWalletForm({ ...walletForm, organizationId: o.id })}
+                        >
+                          Top up
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -615,7 +1051,47 @@ export function PlatformConsole({ dict, authMode }: Props) {
       )}
 
       {tab === "users" && (
-        <div className={shared.tableScroll}>
+        <>
+          <section className={shared.panel}>
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>+ Create User / Admin / Agent / Supervisor</span>
+            </div>
+            <div className={shared.panelBody}>
+              <div className={shared.toolbar} style={{ marginBottom: 12 }}>
+                {(["TENANT_ADMIN", "SUPERVISOR", "AGENT"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={createUserForm.role === r ? shared.chipActive : shared.chip}
+                    onClick={() => setCreateUserForm({ ...createUserForm, role: r })}
+                  >
+                    {r === "TENANT_ADMIN" ? "+ Create Customer Admin" : r === "SUPERVISOR" ? "+ Create Supervisor" : "+ Create Agent"}
+                  </button>
+                ))}
+              </div>
+              <form className={styles.formGrid} onSubmit={(e) => void createPlatformUser(e)}>
+                <label>
+                  Customer
+                  <select
+                    className={shared.input}
+                    value={createUserForm.organizationId}
+                    onChange={(e) => setCreateUserForm({ ...createUserForm, organizationId: e.target.value })}
+                    required
+                  >
+                    <option value="">Select customer…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Name<input className={shared.input} value={createUserForm.name} onChange={(e) => setCreateUserForm({ ...createUserForm, name: e.target.value })} required /></label>
+                <label>Email<input className={shared.input} type="email" value={createUserForm.email} onChange={(e) => setCreateUserForm({ ...createUserForm, email: e.target.value })} required /></label>
+                <label>Password<input className={shared.input} type="text" value={createUserForm.password} onChange={(e) => setCreateUserForm({ ...createUserForm, password: e.target.value })} required minLength={8} /></label>
+                <button type="submit" className={`${shared.btnPrimary} ${styles.formSubmit}`}>Create {createUserForm.role}</button>
+              </form>
+            </div>
+          </section>
+          <div className={shared.tableScroll}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -628,7 +1104,16 @@ export function PlatformConsole({ dict, authMode }: Props) {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {users.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>
+                    <div className={shared.emptyState}>
+                      <p>No users yet</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+              users.map((u) => (
                 <tr key={u.id}>
                   <td>{u.name}</td>
                   <td>{u.email}</td>
@@ -650,12 +1135,147 @@ export function PlatformConsole({ dict, authMode }: Props) {
                     >
                       {p.manage}
                     </button>
+                    <button
+                      type="button"
+                      className={shared.btnSecondary}
+                      onClick={() =>
+                        void (async () => {
+                          const res = await fetch(`${API}/platform/users/${u.id}`, {
+                            method: "PATCH",
+                            headers: { "content-type": "application/json" },
+                            body: JSON.stringify({ active: !u.active }),
+                          });
+                          if (!res.ok) setError("Failed to update user status");
+                          else {
+                            setMessage(u.active ? "User suspended" : "User activated");
+                            await loadUsers();
+                          }
+                        })()
+                      }
+                    >
+                      {u.active ? "Suspend" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      className={shared.btnSecondary}
+                      onClick={() =>
+                        void (async () => {
+                          const res = await fetch(`${API}/platform/users/${u.id}/force-logout`, {
+                            method: "POST",
+                          });
+                          if (!res.ok) setError("Force logout failed");
+                          else setMessage(`Forced logout for ${u.email}`);
+                        })()
+                      }
+                    >
+                      Force logout
+                    </button>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
+      )}
+
+      {tab === "rates" && (
+        <>
+          <section className={shared.panel}>
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>+ Add destination rate</span>
+            </div>
+            <div className={shared.panelBody}>
+              <form
+                className={styles.formGrid}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void (async () => {
+                    const res = await fetch(`${API}/rates`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        prefix: rateForm.prefix,
+                        country: rateForm.country || null,
+                        destinationType: rateForm.destinationType,
+                        sellMilliCentsPerMinute: Number(rateForm.sellMilliCentsPerMinute),
+                        buyMilliCentsPerMinute: Number(rateForm.buyMilliCentsPerMinute),
+                      }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) setError(json?.error?.message ?? "Create rate failed");
+                    else {
+                      setMessage("Rate created");
+                      await loadRates();
+                    }
+                  })();
+                }}
+              >
+                <label>Prefix<input className={shared.input} value={rateForm.prefix} onChange={(e) => setRateForm({ ...rateForm, prefix: e.target.value })} required /></label>
+                <label>Country<input className={shared.input} value={rateForm.country} onChange={(e) => setRateForm({ ...rateForm, country: e.target.value })} /></label>
+                <label>
+                  Type
+                  <select className={shared.input} value={rateForm.destinationType} onChange={(e) => setRateForm({ ...rateForm, destinationType: e.target.value })}>
+                    <option value="fixed">fixed</option>
+                    <option value="mobile">mobile</option>
+                    <option value="other">other</option>
+                  </select>
+                </label>
+                <label>Sell milli-cents/min<input className={shared.input} value={rateForm.sellMilliCentsPerMinute} onChange={(e) => setRateForm({ ...rateForm, sellMilliCentsPerMinute: e.target.value })} /></label>
+                <label>Buy milli-cents/min<input className={shared.input} value={rateForm.buyMilliCentsPerMinute} onChange={(e) => setRateForm({ ...rateForm, buyMilliCentsPerMinute: e.target.value })} /></label>
+                <button type="submit" className={shared.btnPrimary}>Add rate</button>
+              </form>
+              <p className={styles.muted}>900 milli-cents/min = €0.009/min. Longest prefix wins.</p>
+            </div>
+          </section>
+          <div className={shared.tableScroll}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Prefix</th>
+                  <th>Country</th>
+                  <th>Type</th>
+                  <th>Sell €/min</th>
+                  <th>Buy €/min</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rates.length === 0 ? (
+                  <tr><td colSpan={7}><div className={shared.emptyState}><p>No rates configured</p></div></td></tr>
+                ) : (
+                  rates.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.prefix}</td>
+                      <td>{r.country ?? "—"}</td>
+                      <td>{r.destinationType}</td>
+                      <td>{(r.sellMilliCentsPerMinute / 100000).toFixed(4)}</td>
+                      <td>{(r.buyMilliCentsPerMinute / 100000).toFixed(4)}</td>
+                      <td>{r.enabled ? "on" : "off"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={shared.btnDanger}
+                          onClick={() =>
+                            void (async () => {
+                              const res = await fetch(`${API}/rates/${r.id}`, { method: "DELETE" });
+                              if (!res.ok) setError("Delete failed");
+                              else await loadRates();
+                            })()
+                          }
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {tab === "support" && (

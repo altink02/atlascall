@@ -111,32 +111,163 @@ Proposer une démo de 15 minutes. Confirmer email et créneau.`,
 
 async function ensurePlans() {
   const plans = [
-    { code: PlanCode.starter, name: 'Starter', priceCents: 4900, includedSeats: 3, includedDids: 1, includedMinutes: 500 },
-    { code: PlanCode.growth, name: 'Growth', priceCents: 9900, includedSeats: 10, includedDids: 3, includedMinutes: 2000 },
-    { code: PlanCode.scale, name: 'Scale', priceCents: 24900, includedSeats: 30, includedDids: 10, includedMinutes: 8000 },
-    { code: PlanCode.enterprise, name: 'Enterprise', priceCents: 0, includedSeats: 999, includedDids: 999, includedMinutes: 999999 },
+    {
+      code: PlanCode.starter,
+      name: 'Starter',
+      priceCents: 7900,
+      includedSeats: 3,
+      includedDids: 1,
+      includedMinutes: 500,
+      maxAdmins: 1,
+      maxAgents: 3,
+      maxManagers: 1,
+      maxCampaigns: 3,
+      maxConcurrentCalls: 2,
+    },
+    {
+      code: PlanCode.growth,
+      name: 'Growth',
+      priceCents: 19900,
+      includedSeats: 10,
+      includedDids: 5,
+      includedMinutes: 5000,
+      maxAdmins: 3,
+      maxAgents: 10,
+      maxManagers: 3,
+      maxCampaigns: 10,
+      maxConcurrentCalls: 10,
+    },
+    {
+      code: PlanCode.scale,
+      name: 'Scale',
+      priceCents: 49900,
+      includedSeats: 50,
+      includedDids: 20,
+      includedMinutes: 25000,
+      maxAdmins: 10,
+      maxAgents: 50,
+      maxManagers: 10,
+      maxCampaigns: 50,
+      maxConcurrentCalls: 50,
+    },
+    {
+      code: PlanCode.enterprise,
+      name: 'Enterprise',
+      priceCents: 0,
+      includedSeats: 0,
+      includedDids: 0,
+      includedMinutes: 0,
+      maxAdmins: -1,
+      maxAgents: -1,
+      maxManagers: -1,
+      maxCampaigns: -1,
+      maxConcurrentCalls: -1,
+    },
   ];
   for (const p of plans) {
     await prisma.plan.upsert({
       where: { code: p.code },
       create: p,
-      update: { name: p.name, active: true },
+      update: {
+        name: p.name,
+        priceCents: p.priceCents,
+        includedSeats: p.includedSeats,
+        includedDids: p.includedDids,
+        includedMinutes: p.includedMinutes,
+        maxAdmins: p.maxAdmins,
+        maxAgents: p.maxAgents,
+        maxManagers: p.maxManagers,
+        maxCampaigns: p.maxCampaigns,
+        maxConcurrentCalls: p.maxConcurrentCalls,
+        active: true,
+      },
     });
   }
 }
 
 async function ensureDemoOrg() {
-  return prisma.organization.upsert({
+  const org = await prisma.organization.upsert({
     where: { slug: 'demo-atlascall' },
     create: {
       name: 'Demo AtlasCall Org',
       slug: 'demo-atlascall',
       country: 'FR',
       locale: 'fr',
+      billingMode: 'hybrid',
+      status: 'active',
       businessProfile: { seeded: true, planCode: 'growth' },
     },
     update: { name: 'Demo AtlasCall Org' },
   });
+
+  await prisma.subscription.upsert({
+    where: { organizationId: org.id },
+    create: {
+      organizationId: org.id,
+      planCode: 'growth',
+      status: 'active',
+    },
+    update: {},
+  });
+
+  await prisma.wallet.upsert({
+    where: { organizationId: org.id },
+    create: {
+      organizationId: org.id,
+      currency: 'EUR',
+      balanceCents: 10000,
+    },
+    update: {},
+  });
+
+  const pkg = await prisma.packageMinuteBucket.findFirst({
+    where: { organizationId: org.id, label: 'Demo FR fixed' },
+  });
+  if (!pkg) {
+    await prisma.packageMinuteBucket.create({
+      data: {
+        organizationId: org.id,
+        label: 'Demo FR fixed',
+        destinationScope: '33',
+        originalMinutes: 1000,
+        remainingMinutes: 1000,
+        priority: 10,
+      },
+    });
+  }
+
+  return org;
+}
+
+async function ensureDefaultRates() {
+  const defaults = [
+    { id: 'rate_fr_fixed', prefix: '331', country: 'FR', destinationType: 'fixed', buy: 600, sell: 900 },
+    { id: 'rate_fr_fixed2', prefix: '332', country: 'FR', destinationType: 'fixed', buy: 600, sell: 900 },
+    { id: 'rate_fr_mobile', prefix: '336', country: 'FR', destinationType: 'mobile', buy: 3500, sell: 5000 },
+    { id: 'rate_fr_mobile7', prefix: '337', country: 'FR', destinationType: 'mobile', buy: 3500, sell: 5000 },
+    { id: 'rate_xk', prefix: '383', country: 'XK', destinationType: 'mobile', buy: 8000, sell: 12000 },
+    { id: 'rate_default', prefix: '+', country: null, destinationType: 'other', buy: 5000, sell: 10000 },
+  ];
+  for (const d of defaults) {
+    await prisma.destinationRate.upsert({
+      where: { id: d.id },
+      create: {
+        id: d.id,
+        prefix: d.prefix,
+        country: d.country,
+        destinationType: d.destinationType,
+        buyMilliCentsPerMinute: d.buy,
+        sellMilliCentsPerMinute: d.sell,
+        minChargeMilliCents: d.prefix === '+' ? 1000 : 0,
+        enabled: true,
+      },
+      update: {
+        sellMilliCentsPerMinute: d.sell,
+        buyMilliCentsPerMinute: d.buy,
+        enabled: true,
+      },
+    });
+  }
 }
 
 async function ensureUser(spec: AccountSpec, organizationId: string | null) {
@@ -297,6 +428,7 @@ async function ensureDemoData(orgId: string) {
 export async function runSeed() {
   console.log('Seeding AtlasCall accounts…');
   await ensurePlans();
+  await ensureDefaultRates();
   const demoOrg = await ensureDemoOrg();
 
   for (const spec of ACCOUNTS) {
@@ -307,15 +439,19 @@ export async function runSeed() {
   await ensureDefaultScripta(demoOrg.id);
   await ensureDemoData(demoOrg.id);
 
+  const seatCount = await prisma.user.count({
+    where: { organizationId: demoOrg.id, active: true },
+  });
+
   await prisma.subscription.upsert({
     where: { organizationId: demoOrg.id },
     create: {
       organizationId: demoOrg.id,
       planCode: PlanCode.growth,
-      status: 'trialing',
-      seatsUsed: 3,
+      status: 'active',
+      seatsUsed: seatCount,
     },
-    update: { planCode: PlanCode.growth, status: 'trialing' },
+    update: { planCode: PlanCode.growth, status: 'active', seatsUsed: seatCount },
   });
 
   console.log('\n✓ Seed complete. Test credentials:\n');
@@ -324,4 +460,5 @@ export async function runSeed() {
   console.log('  Supervisor: supervisor@demo-atlascall.io / Supervisor2026!');
   console.log('  Agent:      agent@demo-atlascall.io / AgentUser2026!\n');
   console.log('  (Also: *.local aliases with the same passwords)\n');
+  console.log('  Demo org wallet: €100.00 · package: 1000 FR fixed minutes\n');
 }

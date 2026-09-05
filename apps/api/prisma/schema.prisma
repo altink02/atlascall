@@ -26,6 +26,47 @@ enum SubscriptionStatus {
   incomplete
 }
 
+enum OrganizationStatus {
+  active
+  trial
+  suspended
+  overdue
+  archived
+}
+
+enum BillingMode {
+  subscription
+  prepaid
+  pay_per_use
+  hybrid
+}
+
+enum WalletStatus {
+  active
+  frozen
+  closed
+}
+
+enum WalletTxnType {
+  TOPUP
+  MANUAL_CREDIT
+  MANUAL_DEBIT
+  CALL_CHARGE
+  REFUND
+  ADJUSTMENT
+  BONUS
+  RESERVATION
+  RELEASE
+}
+
+enum CallChargeStatus {
+  none
+  reserved
+  charged
+  released
+  failed
+}
+
 enum DidKind {
   geographic
   mobile
@@ -43,35 +84,63 @@ enum DidStatus {
 }
 
 model Organization {
-  id               String   @id @default(cuid())
-  name             String
-  slug             String   @unique
-  country          String   @default("FR")
-  timezone         String   @default("Europe/Paris")
-  locale           String   @default("fr")
-  stripeCustomerId String?  @unique
-  manualSuspend    Boolean  @default(false)
-  businessProfile  Json?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                       String             @id @default(cuid())
+  name                     String
+  legalName                String?
+  slug                     String             @unique
+  country                  String             @default("FR")
+  timezone                 String             @default("Europe/Paris")
+  locale                   String             @default("fr")
+  currency                 String             @default("EUR")
+  contactEmail             String?
+  contactPhone             String?
+  status                   OrganizationStatus @default(active)
+  billingMode              BillingMode        @default(hybrid)
+  stripeCustomerId         String?            @unique
+  manualSuspend            Boolean            @default(false)
+  suspensionReason         String?
+  notes                    String?
+  /// Minimum wallet balance in cents required to place calls (hard block when below).
+  minBalanceCents          Int                @default(0)
+  /// Warn when wallet balance falls to or below this (cents).
+  lowBalanceThresholdCents Int                @default(500)
+  /// Allowed negative balance up to this many cents (0 = no credit).
+  creditLimitCents         Int                @default(0)
+  businessProfile          Json?
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
 
-  subscription Subscription?
-  dids         DidNumber[]
-  usageLedger  UsageLedgerEntry[]
-  users        User[]
-  recordings   CallRecording[]
-  leads        Lead[]
+  subscription   Subscription?
+  dids           DidNumber[]
+  usageLedger    UsageLedgerEntry[]
+  users          User[]
+  recordings     CallRecording[]
+  leads          Lead[]
+  wallet         Wallet?
+  quotaOverrides TenantQuotaOverride[]
+  packageBuckets PackageMinuteBucket[]
 }
 
 model Plan {
-  code             PlanCode @id
-  name             String
-  priceCents       Int
-  includedSeats    Int
-  includedDids     Int
-  includedMinutes  Int
-  stripePriceId    String?
-  active           Boolean  @default(true)
+  code                PlanCode    @id
+  name                String
+  description         String?
+  priceCents          Int
+  includedSeats       Int
+  includedDids        Int
+  includedMinutes     Int
+  /// -1 = unlimited
+  maxAdmins           Int         @default(1)
+  maxAgents           Int         @default(3)
+  maxManagers         Int         @default(1)
+  maxCampaigns        Int         @default(5)
+  maxConcurrentCalls  Int         @default(2)
+  maxCallsPerDay      Int         @default(-1)
+  maxCallsPerMonth    Int         @default(-1)
+  billingMode         BillingMode @default(hybrid)
+  overageEnabled      Boolean     @default(true)
+  stripePriceId       String?
+  active              Boolean     @default(true)
 }
 
 model Subscription {
@@ -122,6 +191,99 @@ model UsageLedgerEntry {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, createdAt])
+}
+
+/// Per-tenant override of a plan quota resource. limitValue -1 = unlimited.
+model TenantQuotaOverride {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// agents | admins | managers | campaigns | concurrent_calls | dids | seats | calls_per_day | calls_per_month
+  resource       String
+  limitValue     Int
+  softWarnPct    Int          @default(80)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, resource])
+  @@index([organizationId])
+}
+
+model Wallet {
+  id               String       @id @default(cuid())
+  organizationId   String       @unique
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  currency         String       @default("EUR")
+  /// Available balance in integer cents (EUR cents).
+  balanceCents     Int          @default(0)
+  /// Funds reserved for in-flight calls (cents).
+  reservedCents    Int          @default(0)
+  status           WalletStatus @default(active)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  transactions     WalletTransaction[]
+
+  @@index([status])
+}
+
+model WalletTransaction {
+  id                 String        @id @default(cuid())
+  walletId           String
+  wallet             Wallet        @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type               WalletTxnType
+  amountCents        Int
+  balanceBeforeCents Int
+  balanceAfterCents  Int
+  currency           String        @default("EUR")
+  referenceType      String?
+  referenceId        String?
+  description        String?
+  metadata           Json?
+  createdById        String?
+  idempotencyKey     String        @unique
+  createdAt          DateTime      @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([type, createdAt])
+}
+
+/// Destination sell rates — longest prefix match. Amounts in milli-cents (1/1000 cent).
+model DestinationRate {
+  id                         String   @id @default(cuid())
+  prefix                     String
+  country                    String?
+  destinationType            String   @default("other") // fixed | mobile | other
+  buyMilliCentsPerMinute     Int      @default(0)
+  sellMilliCentsPerMinute    Int
+  connectionFeeMilliCents    Int      @default(0)
+  billingIncrementSec        Int      @default(60)
+  minChargeMilliCents        Int      @default(0)
+  enabled                    Boolean  @default(true)
+  effectiveFrom              DateTime @default(now())
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@index([prefix, enabled])
+  @@index([country, enabled])
+}
+
+/// Prepaid / included minute buckets (package minutes before wallet).
+model PackageMinuteBucket {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  label            String
+  /// empty = any destination; otherwise comma-separated prefixes
+  destinationScope String       @default("")
+  originalMinutes  Int
+  remainingMinutes Int
+  priority         Int          @default(100)
+  expiresAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId, priority])
 }
 
 /// Supplier integrations (Telnyx/OVH/Stripe/SIP…). Secrets stored sealed — never returned via API.
@@ -212,19 +374,22 @@ enum RegistrationStatus {
 }
 
 model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String
-  userEmail  String
-  action     String
-  entityType String
-  entityId   String
-  details    Json?
-  ipAddress  String?
-  userAgent  String?
-  createdAt  DateTime @default(now())
+  id             String   @id @default(cuid())
+  userId         String
+  userEmail      String
+  organizationId String?
+  action         String
+  entityType     String
+  entityId       String
+  details        Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([organizationId, createdAt])
   @@index([entityType, entityId])
+  @@index([action, createdAt])
 }
 
 model User {
@@ -413,30 +578,38 @@ model Lead {
 }
 
 model Call {
-  id             String        @id @default(cuid())
-  leadId         String?
-  lead           Lead?         @relation(fields: [leadId], references: [id])
-  agentId        String?
-  campaignId     String?
-  direction      CallDirection @default(outbound)
-  fromNumber     String?
-  toNumber       String?
-  status         CallStatus    @default(initiated)
-  disposition    String?
-  durationSec    Int           @default(0)
-  recordingUrl   String?
-  notes          String?
-  scriptVersion  String?
-  provider       String?
-  integrationId  String?
-  providerCallId String?
-  requestId      String?
-  diagnosticJson Json?
-  startedAt      DateTime      @default(now())
-  answeredAt     DateTime?
-  endedAt        DateTime?
-  organizationId String?
-  events         CallEvent[]
+  id                   String           @id @default(cuid())
+  leadId               String?
+  lead                 Lead?            @relation(fields: [leadId], references: [id])
+  agentId              String?
+  campaignId           String?
+  direction            CallDirection    @default(outbound)
+  fromNumber           String?
+  toNumber             String?
+  status               CallStatus       @default(initiated)
+  disposition          String?
+  durationSec          Int              @default(0)
+  billableDurationSec  Int              @default(0)
+  recordingUrl         String?
+  notes                String?
+  scriptVersion        String?
+  provider             String?
+  integrationId        String?
+  providerCallId       String?
+  requestId            String?
+  diagnosticJson       Json?
+  startedAt            DateTime         @default(now())
+  answeredAt           DateTime?
+  endedAt              DateTime?
+  organizationId       String?
+  /// Rate rule used for this call (immutable snapshot id).
+  rateId               String?
+  customerChargeCents  Int              @default(0)
+  providerCostCents    Int              @default(0)
+  chargeStatus         CallChargeStatus @default(none)
+  walletTxnId          String?
+  reservationTxnId     String?
+  events               CallEvent[]
 
   @@index([leadId])
   @@index([agentId])
@@ -444,6 +617,7 @@ model Call {
   @@index([organizationId, startedAt])
   @@index([providerCallId])
   @@index([integrationId])
+  @@index([chargeStatus])
 }
 
 model Callback {
