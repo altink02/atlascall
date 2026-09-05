@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A · Ops Floor</title>
+  <style>
+    :root {
+      --bg: #07090c; --rail: #0b0f14; --panel: #11161d; --elev: #171d27;
+      --line: rgba(255,255,255,.07); --text: #e6eaef; --muted: #7f8a9a;
+      --accent: #3dd68c; --blue: #4f8cff; --warn: #f5a524; --danger: #ff5d5d;
+      --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.4 var(--font); background: var(--bg); color: var(--text); }
+    .app { display: grid; grid-template-columns: 72px 1fr; min-height: 100vh; }
+    .rail { background: var(--rail); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+    .logo { height: 36px; display: grid; place-items: center; font-weight: 700; color: var(--accent); letter-spacing: .06em; font-size: 11px; }
+    .navbtn { height: 44px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+    .navbtn.active { background: var(--elev); color: var(--text); border-color: var(--line); }
+    .main { display: grid; grid-template-rows: auto auto 1fr; gap: 10px; padding: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .kpi .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi .v { font: 700 22px/1.1 var(--mono); margin-top: 4px; }
+    .kpi.warn .v { color: var(--warn); }
+    .kpi.ok .v { color: var(--accent); }
+    .head { display: flex; justify-content: space-between; align-items: center; }
+    .head h1 { margin: 0; font-size: 16px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--muted); font-size: 12px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .floor { display: grid; grid-template-columns: 1.4fr .8fr; gap: 10px; min-height: 0; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .card h2 { margin: 0; padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .agents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; }
+    .agent { background: var(--elev); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+    .agent .n { font-weight: 600; }
+    .agent .s { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-top: 4px; }
+    .tag { display: inline-block; margin-top: 8px; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(61,214,140,.12); color: var(--accent); }
+    .tag.talk { background: rgba(79,140,255,.15); color: var(--blue); }
+    .tag.wrap { background: rgba(245,165,36,.15); color: var(--warn); }
+    .tag.off { background: rgba(255,93,93,.12); color: var(--danger); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
+    th { color: var(--muted); font-weight: 500; }
+    td.mono { font-family: var(--mono); }
+    .bar { height: 4px; background: #1c2430; border-radius: 4px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="logo">AC</div>
+      <button class="navbtn active" title="Live">◉</button>
+      <button class="navbtn" title="Campaigns">▣</button>
+      <button class="navbtn" title="Leads">☰</button>
+      <button class="navbtn" title="Reports">▤</button>
+      <button class="navbtn" title="Users">☺</button>
+    </aside>
+    <main class="main">
+      <div class="head">
+        <h1>Live operations floor</h1>
+        <span class="chip"><span class="dot"></span> Campaign FR-B2B · predictive</span>
+      </div>
+      <section class="kpis">
+        <div class="kpi ok"><div class="l">Agents ready</div><div class="v">14</div></div>
+        <div class="kpi"><div class="l">On call</div><div class="v">9</div></div>
+        <div class="kpi warn"><div class="l">Longest wait</div><div class="v">00:47</div></div>
+        <div class="kpi"><div class="l">Connect %</div><div class="v">28.4</div></div>
+        <div class="kpi"><div class="l">Abandon %</div><div class="v">2.1</div></div>
+        <div class="kpi"><div class="l">Hopper</div><div class="v">1,240</div></div>
+      </section>
+      <div class="floor">
+        <section class="card">
+          <h2>Agent grid</h2>
+          <div class="agents">
+            <div class="agent"><div class="n">Amira K.</div><div class="s">00:04:12</div><span class="tag talk">Talking</span></div>
+            <div class="agent"><div class="n">Luc M.</div><div class="s">00:00:38</div><span class="tag">Ready</span></div>
+            <div class="agent"><div class="n">Sara D.</div><div class="s">00:01:05</div><span class="tag wrap">Wrap</span></div>
+            <div class="agent"><div class="n">Noah P.</div><div class="s">00:12:02</div><span class="tag talk">Talking</span></div>
+            <div class="agent"><div class="n">Elena R.</div><div class="s">—</div><span class="tag off">Paused</span></div>
+            <div class="agent"><div class="n">Jules B.</div><div class="s">00:00:09</div><span class="tag">Ready</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Campaign health</h2>
+          <table>
+            <thead><tr><th>Campaign</th><th>Drop</th><th>Pace</th></tr></thead>
+            <tbody>
+              <tr><td>FR-B2B Growth</td><td class="mono">1.8%</td><td><div class="bar"><i style="width:72%"></i></div></td></tr>
+              <tr><td>Collections Q3</td><td class="mono">3.4%</td><td><div class="bar"><i style="width:48%"></i></div></td></tr>
+              <tr><td>Renewals EU</td><td class="mono">0.9%</td><td><div class="bar"><i style="width:61%"></i></div></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

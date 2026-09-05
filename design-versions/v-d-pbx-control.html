@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D · PBX Control</title>
+  <style>
+    :root {
+      --bg: #e9eef3; --side: #1f2a37; --panel: #ffffff; --line: #d5dde6;
+      --text: #1f2937; --muted: #6b7280; --sideText: #cbd5e1; --accent: #0ea5e9;
+      --ok: #10b981; --warn: #f59e0b; --danger: #ef4444;
+      --font: "Segoe UI", Tahoma, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.4 var(--font); background: var(--bg); color: var(--text); }
+    .app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+    .side { background: var(--side); color: var(--sideText); padding: 14px 10px; }
+    .brand { color: #fff; font-weight: 700; padding: 6px 10px 16px; }
+    .side a { display: block; color: inherit; text-decoration: none; padding: 9px 10px; border-radius: 6px; }
+    .side a:hover, .side a.active { background: rgba(255,255,255,.08); color: #fff; }
+    .sec { margin: 12px 10px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+    .main { padding: 16px; }
+    .banner { background: #082f49; color: #e0f2fe; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .banner strong { font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+    .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+    .tile h2 { margin: 0 0 6px; font-size: 14px; }
+    .tile p { margin: 0; color: var(--muted); font-size: 12px; }
+    .status { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+    .status i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .ok i { background: var(--ok); } .warn i { background: var(--warn); } .bad i { background: var(--danger); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .panel h3 { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    .btn { border: 1px solid #7dd3fc; background: #e0f2fe; color: #075985; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">AtlasCall Admin</div>
+      <div class="sec">Applications</div>
+      <a class="active" href="#">Dashboard</a>
+      <a href="#">Campaigns</a>
+      <a href="#">Queues</a>
+      <a href="#">Extensions</a>
+      <div class="sec">Connectivity</div>
+      <a href="#">Trunks / SIP</a>
+      <a href="#">Numbers</a>
+      <a href="#">Recordings</a>
+      <div class="sec">System</div>
+      <a href="#">Users & roles</a>
+      <a href="#">Integrations</a>
+      <a href="#">Health</a>
+    </aside>
+    <main class="main">
+      <div class="banner">
+        <div>
+          <strong>System control plane</strong>
+          <div style="opacity:.85;font-size:12px;margin-top:2px">FreePBX / Wazo inspired — settings & health first</div>
+        </div>
+        <button class="btn">Run diagnostics</button>
+      </div>
+      <div class="grid">
+        <div class="tile"><h2>API</h2><p>Nest service · oregon</p><div class="status ok"><i></i>Healthy</div></div>
+        <div class="tile"><h2>Postgres</h2><p>Primary · connections 18</p><div class="status ok"><i></i>Healthy</div></div>
+        <div class="tile"><h2>Telephony</h2><p>Provider mock · no SIP</p><div class="status warn"><i></i>Degraded</div></div>
+        <div class="tile"><h2>Redis</h2><p>Optional queue backend</p><div class="status bad"><i></i>Not configured</div></div>
+        <div class="tile"><h2>Webhooks</h2><p>Stripe · telephony secret</p><div class="status ok"><i></i>Armed</div></div>
+        <div class="tile"><h2>Seed</h2><p>SEED_ON_START=false</p><div class="status ok"><i></i>Locked</div></div>
+      </div>
+      <section class="panel">
+        <h3>Recent admin actions</h3>
+        <table>
+          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>
+          <tbody>
+            <tr><td>2m ago</td><td>platform@…</td><td>Approve tenant</td><td>demo-atlascall</td></tr>
+            <tr><td>18m ago</td><td>tenant@…</td><td>Import leads</td><td>job_8841</td></tr>
+            <tr><td>1h ago</td><td>tenant@…</td><td>Start campaign</td><td>FR-B2B Growth</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>E · Outbound Studio</title>
+  <style>
+    :root {
+      --rail: #0a0d12; --bg: #f7f8fa; --panel: #ffffff; --elev: #12161d;
+      --line: #e6e9ef; --railLine: rgba(255,255,255,.06);
+      --text: #111827; --muted: #6b7280; --railText: #c5cad3; --railMuted: #8b95a5;
+      --accent: #4f7cff; --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+      --font: "Inter", "Segoe UI", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.45 var(--font); background: var(--bg); color: var(--text); }
+    .app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+    .rail { background: var(--rail); color: var(--railText); border-right: 1px solid var(--railLine); padding: 14px 12px; display: flex; flex-direction: column; }
+    .brand { font-weight: 700; letter-spacing: -0.02em; padding: 4px 8px 14px; color: #fff; }
+    .role { margin: 0 8px 14px; font-size: 11px; color: var(--railMuted); }
+    .g { margin-bottom: 12px; }
+    .g h3 { margin: 0 8px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--railMuted); }
+    .rail a { display: block; text-decoration: none; color: inherit; padding: 8px 10px; border-radius: 8px; }
+    .rail a:hover { background: rgba(255,255,255,.04); }
+    .rail a.active { background: rgba(79,124,255,.16); color: #fff; }
+    .main { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+    .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    .crumbs { color: var(--muted); font-size: 12px; }
+    .crumbs b { color: var(--text); font-weight: 600; }
+    .content { padding: 18px; display: grid; gap: 14px; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+    .hero h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .hero p { margin: 4px 0 0; color: var(--muted); }
+    .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .stat .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    .stat .v { margin-top: 4px; font: 600 20px/1.1 var(--mono); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .panel .hd { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    .panel .hd h2 { margin: 0; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    th { color: var(--muted); font-weight: 500; background: #fafbfc; }
+    td.mono { font-family: var(--mono); font-size: 12px; }
+    .pill { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+    .pill.run { background: rgba(34,197,94,.12); color: #15803d; }
+    .pill.pause { background: rgba(245,158,11,.14); color: #b45309; }
+    .pill.draft { background: #f3f4f6; color: #4b5563; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">AtlasCall</div>
+      <div class="role">Call-center Admin</div>
+      <div class="g">
+        <h3>Home</h3>
+        <a class="active" href="#">Dashboard</a>
+      </div>
+      <div class="g">
+        <h3>Calling</h3>
+        <a href="#">Agent</a>
+        <a href="#">Autodialer</a>
+        <a href="#">Live</a>
+        <a href="#">Callbacks</a>
+      </div>
+      <div class="g">
+        <h3>Data</h3>
+        <a href="#">Leads</a>
+        <a href="#">Campaigns</a>
+      </div>
+      <div class="g">
+        <h3>Management</h3>
+        <a href="#">Users</a>
+        <a href="#">Scripts</a>
+        <a href="#">Reports</a>
+        <a href="#">Recordings</a>
+      </div>
+      <div class="g">
+        <h3>Account</h3>
+        <a href="#">Numbers</a>
+        <a href="#">Billing</a>
+        <a href="#">Compliance</a>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="top">
+        <div class="crumbs">App / <b>Dashboard</b></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn">EN</button>
+          <button class="btn">Notifications</button>
+        </div>
+      </header>
+      <div class="content">
+        <div class="hero">
+          <div>
+            <h1>Outbound studio</h1>
+            <p>Campaign-first home · compliance visible · calm ops chrome</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn">Import leads</button>
+            <button class="btn primary">Start campaign</button>
+          </div>
+        </div>
+        <section class="stats">
+          <div class="stat"><div class="l">Agents online</div><div class="v">18</div></div>
+          <div class="stat"><div class="l">Active DIDs</div><div class="v">3</div></div>
+          <div class="stat"><div class="l">Minutes (MTD)</div><div class="v">1,842</div></div>
+          <div class="stat"><div class="l">Callbacks due</div><div class="v">7</div></div>
+        </section>
+        <section class="panel">
+          <div class="hd">
+            <h2>Campaigns</h2>
+            <button class="btn">View all</button>
+          </div>
+          <table>
+            <thead><tr><th>Name</th><th>Mode</th><th>Hopper</th><th>Connect</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>FR-B2B Growth</td><td>Predictive</td><td class="mono">1,240</td><td class="mono">28.4%</td><td><span class="pill run">Running</span></td></tr>
+              <tr><td>Collections Q3</td><td>Progressive</td><td class="mono">640</td><td class="mono">19.1%</td><td><span class="pill pause">Paused</span></td></tr>
+              <tr><td>Renewals EU</td><td>Preview</td><td class="mono">210</td><td class="mono">—</td><td><span class="pill draft">Draft</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

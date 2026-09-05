@@ -13,9 +13,10 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top);
 }
 
 .navInner {
@@ -26,6 +27,7 @@
   align-items: center;
   gap: var(--space-4);
   position: relative;
+  min-height: 3.25rem;
 }
 
 .logo {
@@ -1182,40 +1184,55 @@
 @media (max-width: 900px) {
   .heroGrid {
     grid-template-columns: 1fr;
-    padding: var(--space-6) var(--space-4);
-    gap: var(--space-6);
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    gap: var(--space-5);
   }
 
   .heroCopy {
-    text-align: center;
+    text-align: left;
+    order: 0;
   }
 
   .heroEyebrow {
-    margin-inline: auto;
+    margin-inline: 0;
   }
 
   .heroTitle {
-    margin-inline: auto;
-    font-size: clamp(1.5rem, 6vw, 2rem);
+    margin-inline: 0;
+    font-size: clamp(1.55rem, 7vw, 2.1rem);
+    max-width: none;
   }
 
   .heroSubtitle {
-    margin-inline: auto;
+    margin-inline: 0;
+    max-width: none;
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-4);
   }
 
   .heroCtas {
-    justify-content: center;
+    justify-content: stretch;
+    flex-direction: column;
+    width: 100%;
+    gap: var(--space-2);
+  }
+
+  .heroCtas a {
+    width: 100%;
+    min-height: 2.85rem;
+    text-align: center;
   }
 
   .heroChecks {
-    align-items: center;
+    align-items: flex-start;
+    margin-top: var(--space-4);
   }
 
   .heroVisual {
-    order: -1;
-    min-height: 14rem;
-    max-width: 28rem;
-    margin-inline: auto;
+    order: 1;
+    min-height: 0;
+    max-width: none;
+    margin-inline: 0;
     width: 100%;
   }
 
@@ -1225,6 +1242,20 @@
 
   .heroMockupStats {
     display: none;
+  }
+
+  .heroMockupBody {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .heroMockupSidebar {
+    display: none;
+  }
+
+  .heroMockupMain {
+    padding: var(--space-3);
+    gap: var(--space-3);
   }
 
   .statsBar {
@@ -1267,16 +1298,16 @@
   }
 
   .showcaseCopy {
-    text-align: center;
+    text-align: left;
   }
 
   .showcaseCopy p {
-    margin-inline: auto;
+    margin-inline: 0;
   }
 
   .showcaseCopy .btnPrimary {
     width: 100%;
-    max-width: 20rem;
+    max-width: none;
   }
 
   .priceCard .btnPrimary,
@@ -1310,7 +1341,7 @@
   .demoPanel {
     flex-direction: column;
     align-items: stretch;
-    text-align: center;
+    text-align: left;
     padding: var(--space-5);
   }
 
@@ -1341,26 +1372,37 @@
   .navMenuBtn {
     display: inline-flex;
     margin-left: auto;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
   }
 
   .navDrawer {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1);
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
-    padding: var(--space-4);
+    padding: var(--space-3);
     background: var(--bg-elevated);
     border-bottom: 1px solid var(--border);
     box-shadow: var(--shadow);
+    z-index: 120;
+  }
+
+  .navDrawerClosed {
+    display: none;
   }
 
   .navDrawer a {
-    padding: var(--space-3);
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 var(--space-3);
     text-decoration: none;
     font-size: var(--text-sm);
+    font-weight: 500;
     color: var(--fg);
     border-radius: var(--radius-md);
   }
@@ -1372,15 +1414,26 @@
 
 @media (max-width: 640px) {
   .heroGrid {
-    padding: var(--space-5) var(--space-3);
+    padding: var(--space-4) var(--space-3) var(--space-5);
+    gap: var(--space-4);
   }
 
   .heroTitle {
-    font-size: 1.375rem;
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .heroSubtitle {
+    font-size: 0.9rem;
+    margin-bottom: var(--space-3);
+  }
+
+  .heroChecks {
+    display: none;
   }
 
   .heroVisual {
-    min-height: 12rem;
+    min-height: 0;
   }
 
   .heroMockupGrid {

@@ -39,7 +39,8 @@ async function main() {
   const upsert = (envKey, value) => byKey.set(envKey, { key: envKey, value });
 
   upsert('SEED_ON_START', 'false');
-  upsert('APP_URL', 'https://web-five-rho-47.vercel.app');
+  upsert('APP_NAME', 'ChezRelais AK');
+  upsert('APP_URL', 'https://chezrelaisak.online');
 
   const generated = ['SESSION_SECRET', 'INTEGRATION_SECRETS_PEPPER', 'HEALTH_INTERNAL_SECRET', 'TELEPHONY_WEBHOOK_SECRET'];
   for (const envKey of generated) {

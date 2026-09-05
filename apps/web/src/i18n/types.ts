@@ -9,6 +9,7 @@ export type ModuleInfoEntry = {
 export type Dictionary = {
   meta: { description: string };
   brand: string;
+  brandTagline: string;
   language: string;
   common: {
     back: string;
@@ -72,6 +73,8 @@ export type Dictionary = {
     showing: string;
     selectAll: string;
     orgOptionalPlaceholder: string;
+    modeDemo: string;
+    modeLive: string;
   };
   nav: {
     primary: string;
@@ -375,6 +378,22 @@ export type Dictionary = {
     pendingNote: string;
     pendingBackLogin: string;
   };
+  publicSupport: {
+    eyebrow: string;
+    title: string;
+    lead: string;
+    emailLabel: string;
+    email: string;
+    emailHint: string;
+    hoursTitle: string;
+    hours: string;
+    topicsTitle: string;
+    topics: string[];
+    loginCta: string;
+    demoCta: string;
+    homeCta: string;
+    statusCta: string;
+  };
   supportPage: {
     title: string;
     lead: string;
@@ -619,6 +638,7 @@ export type Dictionary = {
     viewReports: string;
     agentPerformance: string;
     callsTodayLabel: string;
+    leadsUnit: string;
   };
   agentUi: {
     ready: string;
@@ -632,6 +652,7 @@ export type Dictionary = {
     endCall: string;
     mute: string;
     unmute: string;
+    muted: string;
     hold: string;
     resume: string;
     transfer: string;
@@ -719,7 +740,19 @@ export type Dictionary = {
     shortcutDial: string;
     leadTimeline: string;
     dialNext: string;
+    sipRequired: string;
+    sipConfigError: string;
+    sipUnauthorized: string;
+    sipTimeout: string;
+    keypad: string;
+    pauseBreak: string;
+    pauseLunch: string;
+    pauseTraining: string;
+    pauseAdmin: string;
+    pauseMeeting: string;
+    noCampaign: string;
   };
+
   autodialerUi: {
     eyebrow: string;
     inQueue: string;

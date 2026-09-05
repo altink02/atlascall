@@ -22,6 +22,7 @@ import { ScriptaPanel } from "@/components/scripta/scripta-panel";
 import { SoftphonePanel } from "@/components/softphone/softphone-panel";
 import { demoPersonaForRole } from "@/lib/demo-persona";
 import type { AuthMode } from "@/auth/session-config";
+import { AGENT_CRITICAL_UI, fetchSipConfig, isRealModeBlocked, type SipLoadResult } from "@/lib/telephony/sip-client";
 
 type CallState = "idle" | "dialing" | "ringing" | "connected" | "on_hold" | "ending";
 type PhoneStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -47,13 +48,19 @@ const HOTKEY_DISPOSITIONS = [
 
 type AgentPhase = "ready" | "on_call" | "wrapup";
 
-const PAUSE_REASONS = [
-  { code: "break", label: "Break" },
-  { code: "lunch", label: "Lunch" },
-  { code: "training", label: "Training" },
-  { code: "admin", label: "Admin" },
-  { code: "meeting", label: "Meeting" },
-] as const;
+const PAUSE_REASON_CODES = ["break", "lunch", "training", "admin", "meeting"] as const;
+
+function pauseReasonLabel(dict: Dictionary, code: string): string {
+  const ui = dict.agentUi;
+  const map: Record<string, string> = {
+    break: ui.pauseBreak,
+    lunch: ui.pauseLunch,
+    training: ui.pauseTraining,
+    admin: ui.pauseAdmin,
+    meeting: ui.pauseMeeting,
+  };
+  return map[code] ?? code;
+}
 
 function getAgentPhase(callState: CallState, showDisposition: boolean): AgentPhase {
   if (showDisposition) return "wrapup";
@@ -165,15 +172,15 @@ function CallControls({
           </button>
           <div className={styles.callButtonRow}>
             {[
-              { label: muted ? ui.unmute : ui.mute, icon: "◉", active: muted, action: onMute, disabled: !isOnCall },
+              { label: muted ? ui.unmute : ui.mute, icon: "M", active: muted, action: onMute, disabled: !isOnCall },
               {
                 label: callState === "on_hold" ? ui.resume : ui.hold,
-                icon: "⏸",
+                icon: "H",
                 active: callState === "on_hold",
                 action: onHold,
                 disabled: callState !== "connected" && callState !== "on_hold",
               },
-              { label: ui.transfer, icon: "↗", active: false, action: onTransfer, disabled: callState !== "connected" },
+              { label: ui.transfer, icon: "T", active: false, action: onTransfer, disabled: callState !== "connected" },
               { label: ui.dtmf, icon: "#", active: false, action: onDtmf, disabled: callState !== "connected" },
             ].map(({ label, icon, active, action, disabled }) => (
               <button
@@ -426,9 +433,21 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null);
   const [agentPaused, setAgentPaused] = useState(false);
   const [pauseReason, setPauseReason] = useState<string>("");
+  const [sipResult, setSipResult] = useState<SipLoadResult>({ status: "loading", config: null });
   const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const loaded = await fetchSipConfig();
+      if (!cancelled) setSipResult(loaded);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -554,23 +573,29 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
   const handlePause = async (reason: string) => {
     await setPresence("paused", reason);
-    notify(`${ui.onHold ?? "Paused"}: ${reason}`, "info");
+    notify(`${ui.onHold}: ${pauseReasonLabel(dict, reason)}`, "info");
   };
 
   const handleResume = async () => {
     await setPresence("ready");
-    notify(ui.ready ?? "Ready", "success");
+    notify(ui.ready, "success");
   };
+
+  const sipBlocked = isRealModeBlocked(authMode, sipResult);
 
   const handleDial = async () => {
     if (phoneStatus !== "connected") return;
+    if (sipBlocked) {
+      notify(ui.sipRequired, "error");
+      return;
+    }
     if (role === "SUPERVISOR" && authMode === "demo") {
       notify(ui.supervisorBanner, "info");
     }
 
     if (authMode === "real") {
       if (!activeCampaignId) {
-        notify(ui.phoneError ?? "No running campaign — assign a campaign before dialing.", "error");
+        notify(ui.noCampaign, "error");
         return;
       }
       setCallState("dialing");
@@ -597,10 +622,10 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       setCurrentCallId(data?.call?.id ?? null);
       if (data?.lead) setLead(mapApiLead(data.lead));
       setPhoneStatus("connected");
-      setCallState(data?.call?.status === "answered" ? "connected" : "ringing");
-      if (data?.call?.status !== "answered") {
-        window.setTimeout(() => setCallState("connected"), 2000);
-      }
+      const status = data?.call?.status;
+      if (status === "answered") setCallState("connected");
+      else if (status === "ended" || status === "failed") setCallState("idle");
+      else setCallState("ringing");
       return;
     }
 
@@ -714,12 +739,12 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
       {roleBanner ? <p className={styles.roleBanner}>{roleBanner}</p> : null}
 
-      <div className={styles.workspace}>
+      <div className={styles.workspace} data-testid={AGENT_CRITICAL_UI.workspace}>
         {isAgentRole ? (
           <>
-            <div className={styles.presenceBar} role="status" aria-live="polite">
+            <div className={styles.presenceBar} role="status" aria-live="polite" data-testid={AGENT_CRITICAL_UI.callStatus}>
               {(["ready", "on_call", "wrapup"] as const).map((phase, i) => {
-                const labels = { ready: ui.phaseReady ?? ui.ready, on_call: ui.phaseOnCall ?? ui.connected, wrapup: ui.phaseWrapup ?? ui.ending };
+                const labels = { ready: ui.phaseReady, on_call: ui.phaseOnCall, wrapup: ui.phaseWrapup };
                 const active = agentPhase === phase;
                 const done = (["ready", "on_call", "wrapup"].indexOf(agentPhase) > i);
                 return (
@@ -744,17 +769,17 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                         if (e.target.value) void handlePause(e.target.value);
                         e.target.value = "";
                       }}
-                      aria-label={ui.onHold ?? "Pause"}
+                      aria-label={ui.onHold}
                     >
-                      <option value="">{ui.onHold ?? "Pause"}</option>
-                      {PAUSE_REASONS.map((r) => (
-                        <option key={r.code} value={r.code}>{r.label}</option>
+                      <option value="">{ui.onHold}</option>
+                      {PAUSE_REASON_CODES.map((code) => (
+                        <option key={code} value={code}>{pauseReasonLabel(dict, code)}</option>
                       ))}
                     </select>
                   )
                 ) : null}
                 {agentPaused && pauseReason ? (
-                  <span className={styles.pauseBadge}>{pauseReason}</span>
+                  <span className={styles.pauseBadge}>{pauseReasonLabel(dict, pauseReason)}</span>
                 ) : null}
               </div>
             </div>
@@ -764,8 +789,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 <>
                   <span className={`${styles.callStatus} ${styles.idle}`}>{ui.ready}</span>
                   <span className={styles.stickyCallMeta}>{ui.nextInQueue}: {leadDisplayName}</span>
-                  <button type="button" className={styles.callButtonPrimary + " " + styles.dial} onClick={() => void handleDial()} disabled={phoneStatus !== "connected" || agentPaused}>
-                    {ui.dialNext ?? ui.startCall}
+                  <button type="button" className={styles.callButtonPrimary + " " + styles.dial} onClick={() => void handleDial()} disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}>
+                    {ui.dialNext}
                   </button>
                 </>
               ) : agentPhase === "on_call" ? (
@@ -781,9 +806,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 </>
               ) : (
                 <>
-                  <span className={`${styles.callStatus} ${styles.on_hold}`}>{ui.phaseWrapup ?? "Wrap-up"}</span>
+                  <span className={`${styles.callStatus} ${styles.on_hold}`}>{ui.phaseWrapup}</span>
                   <span className={styles.callTimer}>{formatDuration(wrapUpSeconds)}</span>
-                  <span className={styles.wrapupHint}>{ui.wrapupHint ?? "Select disposition and save to continue"}</span>
+                  <span className={styles.wrapupHint}>{ui.wrapupHint}</span>
                 </>
               )}
             </div>
@@ -837,7 +862,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 aria-expanded={showNotif}
                 onClick={() => setShowNotif((v) => !v)}
               >
-                🔔
+                N
                 {stats.callbacksDue > 0 && (
                   <span className={styles.notifBadge}>{stats.callbacksDue}</span>
                 )}
@@ -878,26 +903,31 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               leadName={`${lead.firstName} ${lead.lastName}`.trim()}
               authMode={authMode}
               disabled={phoneStatus !== "connected" && authMode === "demo"}
+              sipResult={sipResult}
               labels={{
                 ready: ui.ready,
                 connecting: ui.connecting,
                 ringing: ui.ringing,
                 connected: ui.connected,
                 onHold: ui.onHold,
-                muted: ui.unmute,
+                muted: ui.muted,
                 ended: ui.ending,
                 dial: ui.startCall,
                 hangup: ui.endCall,
                 mute: ui.mute,
                 hold: ui.hold,
-                sipReady: ui.sipLive ?? "SIP ready",
-                sipSimulated: ui.sipSimulated ?? "Simulated (add SIP_* env)",
-                sipRequired: "SIP not configured",
+                sipReady: ui.sipLive,
+                sipSimulated: ui.sipSimulated,
+                sipRequired: ui.sipRequired,
+                sipConfigError: ui.sipConfigError,
+                sipUnauthorized: ui.sipUnauthorized,
+                sipTimeout: ui.sipTimeout,
+                keypad: ui.keypad,
               }}
             />
             ) : null}
 
-            <div className={styles.leadCard}>
+            <div className={styles.leadCard} data-testid={AGENT_CRITICAL_UI.lead}>
               <div className={styles.cardHeader}>
                 <h2 className={styles.cardTitle}>{ui.currentLead}</h2>
               </div>
@@ -953,7 +983,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                       </div>
                     ) : (
                     <div key={call.id} className={styles.callRecord}>
-                      <div className={styles.callRecordIcon}>☎</div>
+                      <div className={styles.callRecordIcon}>C</div>
                       <div className={styles.callRecordMeta}>
                         <div className={styles.callRecordTop}>
                           <span className={styles.callDate}>{formatDate(call.date, locale)}</span>
@@ -972,7 +1002,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
             </div>
 
             {!isAgentRole ? (
-            <div className={styles.card}>
+            <div className={styles.card} data-testid={AGENT_CRITICAL_UI.script}>
               <div className={styles.cardBody} style={{ padding: 0 }}>
                 <ScriptaPanel
                   authMode={authMode}
@@ -984,13 +1014,13 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     lastName: lead.lastName,
                     company: lead.company,
                   }}
-                  agentName={persona.name.split(" ")[0] ?? "Agent"}
+                  agentName={persona.name.split(" ")[0] ?? dict.roles.AGENT}
                   labels={{
-                    empty: dict.scriptsPage?.emptyState ?? "No Scripta published.",
-                    adminNotes: dict.scriptsPage?.notesLabel ?? "Admin notes",
-                    files: dict.scriptsPage?.filesLabel ?? "Files",
+                    empty: dict.scriptsPage.emptyState ?? "",
+                    adminNotes: dict.scriptsPage.notesLabel ?? "",
+                    files: dict.scriptsPage.filesLabel ?? "",
                     save: dict.common.save,
-                    saved: dict.scriptsPage?.saved ?? "Saved",
+                    saved: dict.scriptsPage.saved ?? dict.common.save,
                     objectionHandlers: ui.objectionHandlers,
                   }}
                 />
@@ -1005,7 +1035,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               </div>
               <div className={styles.cardBody}>
                 <div className={styles.nextLead}>
-                  <div className={styles.nextLeadIcon}>→</div>
+                  <div className={styles.nextLeadIcon} aria-hidden="true">›</div>
                   <div className={styles.nextLeadInfo}>
                     <span className={styles.nextLeadName}>
                       {NEXT_LEAD.firstName} {NEXT_LEAD.lastName}
@@ -1021,7 +1051,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
           {isAgentRole ? (
             <div className={styles.grid3Center}>
-              <div className={styles.card}>
+              <div className={styles.card} data-testid={AGENT_CRITICAL_UI.script}>
                 <div className={styles.cardBody} style={{ padding: 0 }}>
                   <ScriptaPanel
                     authMode={authMode}
@@ -1033,13 +1063,13 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                       lastName: lead.lastName,
                       company: lead.company,
                     }}
-                    agentName={persona.name.split(" ")[0] ?? "Agent"}
+                    agentName={persona.name.split(" ")[0] ?? dict.roles.AGENT}
                     labels={{
-                      empty: dict.scriptsPage?.emptyState ?? "No Scripta published.",
-                      adminNotes: dict.scriptsPage?.notesLabel ?? "Admin notes",
-                      files: dict.scriptsPage?.filesLabel ?? "Files",
+                      empty: dict.scriptsPage.emptyState ?? "",
+                      adminNotes: dict.scriptsPage.notesLabel ?? "",
+                      files: dict.scriptsPage.filesLabel ?? "",
                       save: dict.common.save,
-                      saved: dict.scriptsPage?.saved ?? "Saved",
+                      saved: dict.scriptsPage.saved ?? dict.common.save,
                       objectionHandlers: ui.objectionHandlers,
                     }}
                   />
@@ -1050,21 +1080,26 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 leadName={leadDisplayName}
                 authMode={authMode}
                 disabled={phoneStatus !== "connected" && authMode === "demo"}
+                sipResult={sipResult}
                 labels={{
                   ready: ui.ready,
                   connecting: ui.connecting,
                   ringing: ui.ringing,
                   connected: ui.connected,
                   onHold: ui.onHold,
-                  muted: ui.unmute,
+                  muted: ui.muted,
                   ended: ui.ending,
                   dial: ui.startCall,
                   hangup: ui.endCall,
                   mute: ui.mute,
                   hold: ui.hold,
-                  sipReady: ui.sipLive ?? "SIP ready",
-                  sipSimulated: ui.sipSimulated ?? "Simulated (add SIP_* env)",
-                  sipRequired: "SIP not configured",
+                  sipReady: ui.sipLive,
+                  sipSimulated: ui.sipSimulated,
+                  sipRequired: ui.sipRequired,
+                sipConfigError: ui.sipConfigError,
+                sipUnauthorized: ui.sipUnauthorized,
+                sipTimeout: ui.sipTimeout,
+                keypad: ui.keypad,
                 }}
               />
             </div>
@@ -1072,6 +1107,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
           <div className={isAgentRole ? styles.grid3Side : styles.rightCol}>
             {(showDisposition || isAgentRole) && (
+              <div data-testid={AGENT_CRITICAL_UI.disposition}>
               <DispositionPanel
                 dict={dict}
                 locked={isAgentRole && !showDisposition}
@@ -1081,14 +1117,15 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                   setCallSeconds(0);
                 }}
               />
+              </div>
             )}
             {isAgentRole ? (
               <div className={`${styles.card} ${styles.cardBody} ${styles.shortcutsCard}`}>
-                <strong>{ui.shortcutsTitle ?? "Keyboard shortcuts"}</strong>
+                <strong>{ui.shortcutsTitle}</strong>
                 <ul className={styles.shortcutsList}>
-                  <li><kbd>1</kbd>–<kbd>5</kbd> {ui.shortcutDispo ?? "Select disposition"}</li>
-                  <li><kbd>Enter</kbd> {ui.shortcutSave ?? "Save and next lead"}</li>
-                  <li><kbd>N</kbd> {ui.shortcutDial ?? "Dial next lead"}</li>
+                  <li><kbd>1</kbd>–<kbd>5</kbd> {ui.shortcutDispo}</li>
+                  <li><kbd>Enter</kbd> {ui.shortcutSave}</li>
+                  <li><kbd>N</kbd> {ui.shortcutDial}</li>
                 </ul>
               </div>
             ) : null}

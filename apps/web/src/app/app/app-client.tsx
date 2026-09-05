@@ -148,7 +148,7 @@ export function AppClient({ authMode }: Props) {
         <div className={local.chartCard}>
           <div className={local.chartHeader}>
             <h3>{d.callsPerHour}</h3>
-            <span className={local.chartSubtitle}>{isLive ? d.today : `${d.today} (demo)`}</span>
+            <span className={local.chartSubtitle}>{isLive ? d.today : `${d.today} · ${dict.common.modeDemo}`}</span>
           </div>
           <div className={styles.chartArea}>
             <div className={styles.chartBars}>
@@ -221,7 +221,7 @@ export function AppClient({ authMode }: Props) {
                   <div key={name} className={local.campaignRow}>
                     <div className={local.campaignInfo}>
                       <div className={local.campaignName}>{name}</div>
-                      <div className={local.campaignMeta}>{leads} leads</div>
+                      <div className={local.campaignMeta}>{leads} {d.leadsUnit}</div>
                     </div>
                     <div className={local.campaignStats}>
                       <span className={local.campaignRate}>{rate}%</span>

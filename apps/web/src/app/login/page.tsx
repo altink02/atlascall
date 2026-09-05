@@ -16,7 +16,6 @@ export default async function LoginPage({ searchParams }: Props) {
     <AuthLayout
       locale={locale}
       languageLabel={dict.language}
-      brand={dict.brand}
       backLabel={dict.common.back}
       eyebrow={a.loginEyebrow}
       infoTitle={a.loginInfoTitle}

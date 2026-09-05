@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>B · Inbox Desk</title>
+  <style>
+    :root {
+      --bg: #f4f6f8; --side: #ffffff; --line: #e4e8ee; --text: #1b2430;
+      --muted: #6b7785; --accent: #2563eb; --ok: #059669; --warn: #d97706;
+      --font: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.45 var(--font); background: var(--bg); color: var(--text); }
+    .app { display: grid; grid-template-columns: 220px 320px 1fr; min-height: 100vh; }
+    .side { background: var(--side); border-right: 1px solid var(--line); padding: 16px 12px; }
+    .brand { font-weight: 700; font-size: 15px; margin: 0 8px 18px; }
+    .g { margin-bottom: 14px; }
+    .g h3 { margin: 0 8px 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; }
+    .item:hover { background: #eef2f7; }
+    .item.active { background: #e8effc; color: var(--accent); font-weight: 600; }
+    .badge { background: #fee2e2; color: #b91c1c; font-size: 11px; border-radius: 999px; padding: 1px 7px; }
+    .list { background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+    .tools { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+    .tools input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+    .row { padding: 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .row.active { background: #f0f5ff; border-left: 3px solid var(--accent); }
+    .row .t { font-weight: 600; }
+    .row .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .pill { display: inline-block; margin-top: 6px; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: var(--ok); }
+    .pill.ring { background: #fff7ed; color: var(--warn); }
+    .detail { padding: 16px 20px; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; }
+    .detail h1 { margin: 0; font-size: 18px; }
+    .meta { color: var(--muted); }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .box h2 { margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .actions { display: flex; gap: 8px; }
+    .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 14px; font: inherit; cursor: pointer; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.danger { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">AtlasCall</div>
+      <div class="g">
+        <h3>Workspace</h3>
+        <a class="item active" href="#"><span>Queue</span><span class="badge">12</span></a>
+        <a class="item" href="#"><span>Callbacks</span><span class="badge">3</span></a>
+        <a class="item" href="#"><span>Missed</span></a>
+      </div>
+      <div class="g">
+        <h3>Data</h3>
+        <a class="item" href="#"><span>Leads</span></a>
+        <a class="item" href="#"><span>Campaigns</span></a>
+      </div>
+      <div class="g">
+        <h3>Team</h3>
+        <a class="item" href="#"><span>Live</span></a>
+        <a class="item" href="#"><span>Users</span></a>
+      </div>
+    </aside>
+    <section class="list">
+      <div class="tools"><input placeholder="Search leads / numbers" /></div>
+      <div class="row active"><div class="t">Martin Dupont</div><div class="m">+33 6 12 34 56 78 · Acme SAS</div><span class="pill ring">Ringing</span></div>
+      <div class="row"><div class="t">Claire Bernard</div><div class="m">+33 1 44 55 66 77 · NovaTech</div><span class="pill">Callback 14:30</span></div>
+      <div class="row"><div class="t">Hugo Leroy</div><div class="m">+33 7 88 99 00 11 · BlueFin</div><span class="pill">New lead</span></div>
+      <div class="row"><div class="t">Inès Moreau</div><div class="m">+33 6 22 33 44 55 · Orbit</div><span class="pill">Wrap needed</span></div>
+    </section>
+    <section class="detail">
+      <div>
+        <h1>Martin Dupont</h1>
+        <div class="meta">Acme SAS · Decision maker · Campaign FR-B2B</div>
+      </div>
+      <div class="box">
+        <h2>Script</h2>
+        <p>Bonjour Martin, je vous appelle d’AtlasCall au sujet de votre téléphonie sortante…</p>
+        <p style="color:var(--muted)">Objection price → ROI vs carrier · Objection time → 10 min demain</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Answer / Connect</button>
+        <button class="btn">Hold</button>
+        <button class="btn danger">Hang up</button>
+        <button class="btn">Disposition</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

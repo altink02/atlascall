@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SipClientConfig } from "@/app/api/telephony/sip-config/route";
+import type { SipClientConfig } from "@/lib/telephony/sip-config";
+import {
+  allowSoftphoneSimulation,
+  fetchSipConfig,
+  isRealModeBlocked,
+  type SipLoadResult,
+} from "@/lib/telephony/sip-client";
 import type { AuthMode } from "@/auth/session-config";
 import styles from "./softphone-panel.module.css";
 
@@ -21,6 +27,7 @@ type Props = {
   authMode?: AuthMode;
   onCallStart?: () => void;
   onCallEnd?: (durationSec: number) => void;
+  sipResult?: SipLoadResult;
   labels: {
     ready: string;
     connecting: string;
@@ -35,7 +42,11 @@ type Props = {
     hold: string;
     sipReady: string;
     sipSimulated: string;
-    sipRequired?: string;
+    sipRequired: string;
+    sipConfigError?: string;
+    sipUnauthorized?: string;
+    sipTimeout?: string;
+    keypad?: string;
   };
 };
 
@@ -47,6 +58,15 @@ function formatDuration(sec: number): string {
   return `${m}:${s}`;
 }
 
+function blockedCopy(labels: Props["labels"], result: SipLoadResult): string {
+  if (result.status === "unauthorized") return labels.sipUnauthorized ?? labels.sipRequired;
+  if (result.status === "timeout") return labels.sipTimeout ?? labels.sipRequired;
+  if (result.status === "network" || result.status === "malformed" || result.status === "http") {
+    return labels.sipConfigError ?? labels.sipRequired;
+  }
+  return labels.sipRequired;
+}
+
 export function SoftphonePanel({
   phoneNumber,
   leadName,
@@ -54,34 +74,45 @@ export function SoftphonePanel({
   authMode = "demo",
   onCallStart,
   onCallEnd,
+  sipResult,
   labels,
 }: Props) {
-  const [sipConfig, setSipConfig] = useState<SipClientConfig | null>(null);
+  const [internalResult, setInternalResult] = useState<SipLoadResult>({
+    status: "loading",
+    config: null,
+  });
   const [callState, setCallState] = useState<SoftphoneCallState>("idle");
   const [duration, setDuration] = useState(0);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const [lineError, setLineError] = useState<string | null>(null);
   const sessionRef = useRef<{ bye?: () => void; terminate?: () => void } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const durationRef = useRef(0);
 
-  const allowSimulation = authMode === "demo";
+  const result = sipResult ?? internalResult;
+  const sipConfig: SipClientConfig | null = result.config;
+  const allowSimulation = allowSoftphoneSimulation(authMode);
   const sipReady = Boolean(sipConfig?.configured);
-  const realModeBlocked = authMode === "real" && !sipReady;
+  const realModeBlocked = isRealModeBlocked(authMode, result);
 
   useEffect(() => {
+    if (sipResult) return;
+    let cancelled = false;
     void (async () => {
-      try {
-        const res = await fetch("/api/telephony/sip-config");
-        if (!res.ok) return;
-        const json = await res.json();
-        setSipConfig(json.data as SipClientConfig);
-      } catch {
-        /* SIP config unavailable */
-      }
+      const loaded = await fetchSipConfig();
+      if (!cancelled) setInternalResult(loaded);
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [sipResult]);
 
   useEffect(() => {
-    if (callState === "active" || callState === "ringing" || callState === "connecting") {
+    durationRef.current = duration;
+  }, [duration]);
+
+  useEffect(() => {
+    if (callState === "active") {
       timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
     } else if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -92,8 +123,23 @@ export function SoftphonePanel({
     };
   }, [callState]);
 
+  const failClosed = useCallback(
+    (message: string) => {
+      sessionRef.current = null;
+      setLineError(message);
+      setCallState("ended");
+      window.setTimeout(() => {
+        setCallState("idle");
+        setDuration(0);
+      }, 900);
+    },
+    [],
+  );
+
   const simulateCall = useCallback(() => {
     if (!allowSimulation) return;
+    setLineError(null);
+    setDuration(0);
     setCallState("connecting");
     onCallStart?.();
     window.setTimeout(() => setCallState("ringing"), 800);
@@ -101,7 +147,15 @@ export function SoftphonePanel({
   }, [allowSimulation, onCallStart]);
 
   const startSipCall = useCallback(async () => {
-    if (!sipConfig?.configured || !phoneNumber) return;
+    if (!sipConfig?.configured || !phoneNumber) {
+      if (allowSimulation) {
+        simulateCall();
+        return;
+      }
+      failClosed(labels.sipRequired);
+      return;
+    }
+    setLineError(null);
     setCallState("connecting");
     setDuration(0);
     onCallStart?.();
@@ -113,7 +167,11 @@ export function SoftphonePanel({
       const domain = sipConfig.domain!;
       const target = UserAgent.makeURI(`sip:${phoneNumber}@${domain}`);
       if (!target) {
-        if (allowSimulation) simulateCall();
+        if (allowSimulation) {
+          simulateCall();
+          return;
+        }
+        failClosed(labels.sipConfigError ?? labels.sipRequired);
         return;
       }
 
@@ -137,15 +195,22 @@ export function SoftphonePanel({
       inviter.stateChange.addListener((state: string) => {
         if (state === SessionState.Establishing) setCallState("ringing");
         if (state === SessionState.Established) setCallState("active");
-        if (state === SessionState.Terminated) setCallState("ended");
+        if (state === SessionState.Terminated) {
+          setCallState("ended");
+          onCallEnd?.(durationRef.current);
+        }
       });
 
       await inviter.invite();
-      setCallState("ringing");
+      setCallState((current) => (current === "connecting" ? "ringing" : current));
     } catch {
-      if (allowSimulation) simulateCall();
+      if (allowSimulation) {
+        simulateCall();
+        return;
+      }
+      failClosed(labels.sipConfigError ?? labels.sipRequired);
     }
-  }, [sipConfig, phoneNumber, onCallStart, simulateCall, allowSimulation]);
+  }, [sipConfig, phoneNumber, onCallStart, onCallEnd, simulateCall, allowSimulation, failClosed, labels]);
 
   const startCall = useCallback(() => {
     if (disabled || !phoneNumber || realModeBlocked) return;
@@ -166,14 +231,14 @@ export function SoftphonePanel({
       }
       sessionRef.current = null;
     }
-    const endedDuration = duration;
+    const endedDuration = durationRef.current;
     setCallState("ended");
     onCallEnd?.(endedDuration);
     window.setTimeout(() => {
       setCallState("idle");
       setDuration(0);
     }, 600);
-  }, [duration, onCallEnd]);
+  }, [onCallEnd]);
 
   const stateLabel: Record<SoftphoneCallState, string> = {
     idle: labels.ready,
@@ -186,15 +251,19 @@ export function SoftphonePanel({
   };
 
   const onCall = callState !== "idle" && callState !== "ended";
-
   const badgeLabel = realModeBlocked
-    ? (labels.sipRequired ?? "SIP not configured")
+    ? blockedCopy(labels, result)
     : sipReady
       ? labels.sipReady
       : labels.sipSimulated;
 
   return (
-    <div className={styles.panel}>
+    <div
+      className={`${styles.panel} ${styles[`state_${callState}`] ?? ""}`}
+      data-testid="agent-softphone"
+      data-call-state={callState}
+      data-blocked={realModeBlocked ? "true" : "false"}
+    >
       <div className={styles.head}>
         <div>
           <p className={styles.title}>{leadName ?? phoneNumber}</p>
@@ -206,13 +275,17 @@ export function SoftphonePanel({
       </div>
 
       {realModeBlocked ? (
-        <p className={styles.blockedNote}>
-          {labels.sipRequired ?? "Configure SIP_* environment variables to place live calls."}
+        <p className={styles.blockedNote} data-testid="softphone-blocked">
+          {blockedCopy(labels, result)}
         </p>
       ) : null}
 
+      {lineError && !realModeBlocked ? <p className={styles.blockedNote}>{lineError}</p> : null}
+
       <div className={styles.statusRow}>
-        <span className={styles.state}>{stateLabel[callState]}</span>
+        <span className={`${styles.state} ${styles[`pill_${callState}`] ?? ""}`}>
+          {stateLabel[callState]}
+        </span>
         {onCall ? <span className={styles.timer}>{formatDuration(duration)}</span> : null}
       </div>
 
@@ -224,31 +297,37 @@ export function SoftphonePanel({
             disabled={disabled || !phoneNumber || realModeBlocked}
             onClick={startCall}
           >
-            📞 {labels.dial}
+            {labels.dial}
           </button>
         ) : (
           <>
             <button
               type="button"
-              className={styles.iconBtn}
+              className={`${styles.iconBtn}${callState === "muted" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "muted" ? "active" : "muted"))}
             >
-              {callState === "muted" ? "🔇" : "🎤"} {labels.mute}
+              {labels.mute}
             </button>
             <button
               type="button"
-              className={styles.iconBtn}
+              className={`${styles.iconBtn}${callState === "on_hold" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "on_hold" ? "active" : "on_hold"))}
             >
-              ⏸ {labels.hold}
+              {labels.hold}
             </button>
             <button type="button" className={styles.hangupBtn} onClick={endCall}>
-              ✕ {labels.hangup}
+              {labels.hangup}
             </button>
           </>
         )}
-        <button type="button" className={styles.keypadBtn} onClick={() => setKeypadOpen((v) => !v)}>
-          ⌨
+        <button
+          type="button"
+          className={styles.keypadBtn}
+          onClick={() => setKeypadOpen((v) => !v)}
+          aria-expanded={keypadOpen}
+          aria-label={labels.keypad ?? "#"}
+        >
+          {labels.keypad ?? "#"}
         </button>
       </div>
 

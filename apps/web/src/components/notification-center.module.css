@@ -9,18 +9,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   background: transparent;
-  border: none;
-  font-size: 1.25rem;
+  border: 1px solid transparent;
+  font-size: 1.05rem;
   cursor: pointer;
-  padding: 0.35rem 0.5rem;
-  border-radius: 8px;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius-sm);
+  color: var(--fg-secondary);
 }
 
 .bell:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-2);
+  color: var(--fg);
 }
 
 .badge {
@@ -35,21 +37,21 @@
   line-height: 1.1rem;
   text-align: center;
   color: #fff;
-  background: #ef4444;
+  background: var(--danger);
   border-radius: 999px;
 }
 
 .panel {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: calc(100% + 0.45rem);
   right: 0;
   width: min(360px, calc(100vw - 1.5rem));
   max-height: min(420px, 70dvh);
   overflow: auto;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
   z-index: 200;
 }
 
@@ -57,18 +59,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .markAll {
   background: transparent;
   border: none;
-  color: #60a5fa;
+  color: var(--accent);
   font-size: 0.8rem;
   cursor: pointer;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding: 0 0.5rem;
+  font-weight: 600;
 }
 
 .list {
@@ -78,33 +81,34 @@
 .empty {
   padding: 1.5rem 1rem;
   text-align: center;
-  color: #94a3b8;
+  color: var(--fg-muted);
   font-size: 0.9rem;
 }
 
 .item {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--line);
   cursor: pointer;
   position: relative;
 }
 
 .item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg);
 }
 
 .unread {
-  background: rgba(59, 130, 246, 0.08);
+  background: var(--accent-soft);
 }
 
 .itemTitle {
   font-weight: 600;
   font-size: 0.875rem;
+  color: var(--fg);
 }
 
 .itemBody {
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--fg-muted);
   margin-top: 0.25rem;
 }
 
@@ -113,6 +117,6 @@
   right: 1rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #60a5fa;
+  color: var(--accent);
   text-decoration: none;
 }

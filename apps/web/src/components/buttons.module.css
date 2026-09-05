@@ -5,9 +5,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.375rem;
+  min-height: 2.125rem;
   padding: 0 0.875rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font: inherit;
   font-size: var(--text-sm);
@@ -43,13 +43,12 @@
 
 .btnPrimary {
   composes: btnBase;
-  background: var(--accent);
+  background: var(--primary);
   color: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 8px 20px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--primary-hover);
 }
 
 .btnSecondary {
@@ -68,7 +67,7 @@
   composes: btnBase;
   background: var(--success);
   color: #fff;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--success) 25%, transparent);
+
 }
 
 .btnSuccess:hover:not(:disabled) {
@@ -79,7 +78,7 @@
   composes: btnBase;
   background: color-mix(in srgb, var(--error) 92%, #000);
   color: #fff;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--error) 22%, transparent);
+
 }
 
 .btnDanger:hover:not(:disabled) {
@@ -99,7 +98,7 @@
 }
 
 .btnSmall {
-  min-height: 2.35rem;
+  min-height: 2.05rem;
   padding: 0 0.75rem;
   font-size: 0.8125rem;
   border-radius: var(--radius-sm);
@@ -125,9 +124,9 @@
 
 .chip {
   composes: btnBase;
-  min-height: 2.35rem;
+  min-height: 2.05rem;
   padding: 0 0.9rem;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: transparent;
   border-color: var(--line);
   color: var(--muted);
@@ -143,9 +142,9 @@
 }
 
 .input {
-  min-height: 2.75rem;
+  min-height: 2.25rem;
   padding: 0 0.85rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   background: var(--surface-1);
   color: var(--fg);

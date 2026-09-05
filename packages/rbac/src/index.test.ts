@@ -23,4 +23,21 @@ describe("@atlascall/rbac", () => {
     expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("platform");
     expect(navForRole("TENANT_ADMIN")).not.toContain("platform");
   });
+
+  it("does not regress AGENT nav away from desktop/autodialer/callbacks/leads", () => {
+    const nav = navForRole("AGENT");
+    expect(nav).toEqual(expect.arrayContaining(["agent", "autodialer", "callbacks", "leads", "support", "status"]));
+    expect(nav).not.toContain("billing");
+    expect(nav).not.toContain("users");
+    expect(nav).not.toContain("integrations");
+    expect(nav).not.toContain("platform");
+    expect(nav).not.toContain("live");
+  });
+
+  it("keeps supervisor live-ops access without billing", () => {
+    const nav = navForRole("SUPERVISOR");
+    expect(nav).toEqual(expect.arrayContaining(["live", "agent", "callbacks", "leads"]));
+    expect(nav).not.toContain("billing");
+    expect(nav).not.toContain("integrations");
+  });
 });

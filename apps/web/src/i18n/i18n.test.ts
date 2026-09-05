@@ -40,9 +40,11 @@ describe("i18n dictionaries", () => {
     expect(frKeys).toEqual(enKeys);
   });
 
-  it("defaults brand to AtlasCall in all locales", () => {
+  it("keeps the brand wordmark identical across locales", () => {
+    const brand = getCatalog("en").brand;
+    expect(brand.length).toBeGreaterThan(0);
     for (const locale of ["en", "sq", "fr"] as const) {
-      expect(getCatalog(locale).brand).toBe("AtlasCall");
+      expect(getCatalog(locale).brand).toBe(brand);
     }
   });
 });

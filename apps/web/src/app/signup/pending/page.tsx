@@ -12,7 +12,6 @@ export default async function SignupPendingPage() {
     <AuthLayout
       locale={locale}
       languageLabel={dict.language}
-      brand={dict.brand}
       backLabel={dict.common.back}
       eyebrow={s.eyebrow}
       infoTitle={s.infoTitle}

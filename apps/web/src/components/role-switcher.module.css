@@ -11,10 +11,10 @@
 }
 
 .select {
-  min-height: 2.75rem;
-  border-radius: 0.45rem;
+  min-height: 2.25rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  background: var(--panel);
   color: var(--fg);
   padding: 0 0.55rem;
   font: inherit;

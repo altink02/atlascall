@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import type { Locale } from "@/i18n/config";
+import { BrandWordmark } from "@/components/marketing/brand-wordmark";
 import styles from "./auth-layout.module.css";
 
 type Props = {
   locale: Locale;
   languageLabel: string;
-  brand: string;
   backLabel: string;
   eyebrow: string;
   infoTitle: string;
@@ -19,7 +19,6 @@ type Props = {
 export function AuthLayout({
   locale,
   languageLabel,
-  brand,
   backLabel,
   eyebrow,
   infoTitle,
@@ -53,7 +52,7 @@ export function AuthLayout({
       <main className={styles.formPanel}>
         <div className={styles.mobileTop}>
           <Link href="/" className={styles.brand}>
-            {brand}
+            <BrandWordmark variant="compact" />
           </Link>
           <LanguageSwitcher locale={locale} label={languageLabel} />
         </div>

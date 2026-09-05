@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DEFAULT_PLANS } from "@atlascall/billing";
 import { MarketingNav } from "@/components/marketing-nav";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { HeroVisual } from "@/components/marketing/hero-visual";
 import { FEATURE_ICONS, TUTORIAL_ICONS } from "@/components/marketing/feature-icons";
 import { PlanMascot } from "@/components/marketing/plan-mascot";
@@ -30,7 +30,6 @@ export default async function HomePage() {
   return (
     <div className={styles.page}>
       <MarketingNav
-        brand={dict.brand}
         locale={locale}
         languageLabel={dict.language}
         features={dict.nav.features}
@@ -249,8 +248,9 @@ export default async function HomePage() {
             <a href={`mailto:${dict.home.supportEmail}`}>{dict.home.supportEmail}</a>
           </p>
           <div className={styles.heroCtas}>
-            <Link href="/login" className={styles.btnPrimary}>{dict.home.supportCtaLogin}</Link>
-            <Link href="/api/demo/enter" className={styles.btnSecondary}>{dict.home.supportCtaDemo}</Link>
+            <Link href="/support" className={styles.btnPrimary}>{dict.nav.support}</Link>
+            <Link href="/login" className={styles.btnSecondary}>{dict.home.supportCtaLogin}</Link>
+            <Link href="/api/demo/enter" className={styles.btnGhost}>{dict.home.supportCtaDemo}</Link>
           </div>
         </div>
       </section>
@@ -282,18 +282,16 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerLeft}>
-          <span className={styles.footerLogo}>{dict.brand}</span>
-          <span className={styles.footerTagline}>{dict.meta.description}</span>
-        </div>
-        <div className={styles.footerLinks}>
-          <Link href="/health">{dict.home.systemStatus}</Link>
-          <Link href="/login">{dict.login.submit}</Link>
-          <Link href="/signup">{dict.signup.createAccount}</Link>
-          <LanguageSwitcher locale={locale} label={dict.language} />
-        </div>
-      </footer>
+      <MarketingFooter
+        locale={locale}
+        languageLabel={dict.language}
+        tagline={dict.brandTagline}
+        supportEmail={dict.home.supportEmail}
+        supportLabel={dict.nav.support}
+        systemStatus={dict.home.systemStatus}
+        login={dict.login.submit}
+        register={dict.signup.createAccount}
+      />
     </div>
   );
 }
