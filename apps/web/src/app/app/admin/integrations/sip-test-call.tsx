@@ -130,6 +130,8 @@ export function SipTestCallPanel({ integrations = [] }: Props) {
     }
   }
 
+  const inCall = Boolean(callId) && status !== "ended" && status !== "failed" && status !== "completed";
+
   return (
     <section className={styles.panel} aria-label="Test outbound call">
       <header className={styles.head}>
@@ -185,7 +187,7 @@ export function SipTestCallPanel({ integrations = [] }: Props) {
         <button
           type="button"
           className={shared.btnPrimary}
-          disabled={busy || !destination.trim() || enabled.length === 0}
+          disabled={busy || inCall || !destination.trim() || enabled.length === 0}
           onClick={() => void startCall()}
         >
           {busy && status === "initiating" ? "Calling…" : "Start Test Call"}

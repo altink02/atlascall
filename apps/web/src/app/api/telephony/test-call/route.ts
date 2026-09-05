@@ -8,6 +8,7 @@ import { ROLE_COOKIE } from "@/auth/role-config";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { getApiBaseUrl } from "@/lib/api-base";
+import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-start";
 
 export const maxDuration = 60;
 
@@ -44,7 +45,7 @@ async function resolveRole(token: string | undefined, cookieRole: string | undef
 /**
  * POST /api/telephony/test-call
  * Server-side only — SIP password never reaches the browser.
- * Uses a long maxDuration because CommPeak INVITE can take tens of seconds.
+ * Wakes a sleeping API, then proxies. SIP INVITE runs in the background on the API.
  */
 export async function POST(request: NextRequest) {
   const jar = await cookies();
@@ -97,23 +98,28 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-    let upstream: Response;
-    try {
-      upstream = await fetch(`${API_BASE}/telephony/test-call`, {
+    await wakeTelephonyApi(API_BASE);
+    const payload =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? { ...(body as Record<string, unknown>) }
+        : {};
+    if (typeof payload.idempotencyKey !== "string" || payload.idempotencyKey.length < 8) {
+      payload.idempotencyKey = crypto.randomUUID();
+    }
+
+    const upstream = await fetchTelephonyUpstream(
+      `${API_BASE}/telephony/test-call`,
+      {
         method: "POST",
         headers: {
           "content-type": "application/json",
           Authorization: `Bearer ${token}`,
+          "Idempotency-Key": String(payload.idempotencyKey),
         },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+        body: JSON.stringify(payload),
+      },
+      { timeoutMs: UPSTREAM_TIMEOUT_MS },
+    );
 
     const text = await upstream.text();
     if (!text.trim()) {

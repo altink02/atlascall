@@ -26,7 +26,7 @@ type Props = {
   onComplete?: (result: DialerResult) => void;
 };
 
-const ACTIVE_STATES = new Set(["connecting", "ringing", "answered", "connected"]);
+const ACTIVE_STATES = new Set(["initiating", "connecting", "ringing", "answered", "connected"]);
 
 function formatDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");

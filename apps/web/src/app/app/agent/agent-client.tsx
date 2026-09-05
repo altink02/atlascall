@@ -568,6 +568,36 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   }, [callState]);
 
   useEffect(() => {
+    if (authMode !== "real" || !currentCallId) return;
+    if (callState !== "dialing" && callState !== "ringing") return;
+    const timer = window.setInterval(() => {
+      void fetch(`/api/telephony/test-call/${encodeURIComponent(currentCallId)}`, {
+        cache: "no-store",
+      })
+        .then((res) => res.json())
+        .then((payload: { data?: { status?: string; detail?: string | null } }) => {
+          const status = payload.data?.status;
+          if (!status) return;
+          if (status === "answered" || status === "connected") setCallState("connected");
+          else if (status === "failed" || status === "ended" || status === "completed") {
+            setCallState("idle");
+            setPhoneStatus("connected");
+            if (status === "failed" || status === "ended" || status === "completed") {
+              setCurrentCallId(null);
+            }
+            if (status === "failed") {
+              notify(payload.data?.detail || ui.phoneError, "error");
+            }
+          } else {
+            setCallState("ringing");
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [authMode, currentCallId, callState, notify, ui.phoneError]);
+
+  useEffect(() => {
     if (showDisposition) {
       setWrapUpSeconds(0);
       wrapUpTimerRef.current = setInterval(() => setWrapUpSeconds((s) => s + 1), 1000);
@@ -673,7 +703,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         }
         setCallState("dialing");
         setPhoneStatus("connecting");
-        const res = await fetch("/api/proxy/telephony/test-call", {
+        const res = await fetch("/api/telephony/test-call", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ destination }),
@@ -762,7 +792,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         return;
       }
 
-      const res = await fetch("/api/proxy/telephony/test-call", {
+      const res = await fetch("/api/telephony/test-call", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ destination }),
@@ -793,7 +823,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     const isActive =
       callState === "connected" || callState === "ringing" || callState === "dialing";
     if (authMode === "real" && currentCallId) {
-      void fetch(`/api/proxy/telephony/test-call/${encodeURIComponent(currentCallId)}/hangup`, {
+      void fetch(`/api/telephony/test-call/${encodeURIComponent(currentCallId)}/hangup`, {
         method: "POST",
       }).catch(() => undefined);
       void fetch("/api/proxy/calls/hangup", {
