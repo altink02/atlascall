@@ -1539,6 +1539,10 @@
   .grid3Center {
     grid-template-columns: 1fr;
   }
+
+  .dialRail {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 480px) {
