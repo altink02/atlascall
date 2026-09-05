@@ -26,15 +26,24 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const token = extractToken(request);
     if (!token) throw new UnauthorizedException({ code: 'NO_TOKEN', message: 'Authentication required' });
     try {
-      const payload = verify(token, getJwtSecret()) as { sub: string; email?: string; role?: string; orgId?: string | null };
+      const payload = verify(token, getJwtSecret()) as {
+        sub: string;
+        email?: string;
+        role?: string;
+        orgId?: string | null;
+        impersonatorId?: string;
+      };
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
       if (!user || !user.active) {
         throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'Account disabled or not found' });
       }
-      (request as Request & { user: typeof payload & { role: string; orgId: string | null } }).user = {
+      (request as Request & {
+        user: typeof payload & { role: string; orgId: string | null; impersonatorId?: string };
+      }).user = {
         ...payload,
         role: user.role,
         orgId: user.organizationId,
+        ...(payload.impersonatorId ? { impersonatorId: payload.impersonatorId } : {}),
       };
       return true;
     } catch (err) {

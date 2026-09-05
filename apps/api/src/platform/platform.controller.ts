@@ -150,6 +150,15 @@ export class PlatformController {
     };
   }
 
+  @Post('users/:id/impersonate')
+  async impersonate(@CurrentUser() user: any, @Param('id') id: string) {
+    return {
+      success: true,
+      data: await this.platform.impersonate(user.role, user.sub, id),
+      error: null,
+    };
+  }
+
   @Post('tenants')
   async createTenant(@CurrentUser() user: any, @Body() body: unknown) {
     const dto = parseOrThrow(CreateTenantSchema, body);

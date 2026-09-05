@@ -8,6 +8,7 @@ import { WalletService } from "./wallet.service.js";
 import { z } from "zod";
 import { BadRequestException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { assertNotImpersonating } from "../common/impersonation.js";
 
 const MoneySchema = z.object({
   amountCents: z.number().int(),
@@ -91,10 +92,11 @@ export class WalletController {
   @Post(":organizationId/topup")
   @RequirePermissions("platform.billing.manage")
   async topup(
-    @CurrentUser() user: { sub: string; role: string },
+    @CurrentUser() user: { sub: string; role: string; impersonatorId?: string },
     @Param("organizationId") organizationId: string,
     @Body() body: unknown,
   ) {
+    assertNotImpersonating(user);
     const dto = parseMoney(body);
     if (dto.amountCents <= 0) {
       throw new BadRequestException({ code: "INVALID_AMOUNT", message: "Top-up must be positive" });
@@ -113,10 +115,11 @@ export class WalletController {
   @Post(":organizationId/deduct")
   @RequirePermissions("platform.billing.manage")
   async deduct(
-    @CurrentUser() user: { sub: string; role: string },
+    @CurrentUser() user: { sub: string; role: string; impersonatorId?: string },
     @Param("organizationId") organizationId: string,
     @Body() body: unknown,
   ) {
+    assertNotImpersonating(user);
     const dto = parseMoney(body);
     if (dto.amountCents <= 0) {
       throw new BadRequestException({ code: "INVALID_AMOUNT", message: "Deduct must be positive" });
@@ -135,10 +138,11 @@ export class WalletController {
   @Post(":organizationId/bonus")
   @RequirePermissions("platform.billing.manage")
   async bonus(
-    @CurrentUser() user: { sub: string; role: string },
+    @CurrentUser() user: { sub: string; role: string; impersonatorId?: string },
     @Param("organizationId") organizationId: string,
     @Body() body: unknown,
   ) {
+    assertNotImpersonating(user);
     const dto = parseMoney(body);
     const data = await this.wallets.bonus(
       user.role,
@@ -154,10 +158,11 @@ export class WalletController {
   @Post(":organizationId/adjust")
   @RequirePermissions("platform.billing.manage")
   async adjust(
-    @CurrentUser() user: { sub: string; role: string },
+    @CurrentUser() user: { sub: string; role: string; impersonatorId?: string },
     @Param("organizationId") organizationId: string,
     @Body() body: unknown,
   ) {
+    assertNotImpersonating(user);
     const dto = parseMoney(body);
     const data = await this.wallets.adjust(
       user.role,

@@ -16,6 +16,8 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { assertNotImpersonating } from "../common/impersonation.js";
+import { FeatureFlagsService } from "../feature-flags/feature-flags.service.js";
 import { WebhooksService } from "./webhooks.service.js";
 
 const prisma = new PrismaClient();
@@ -43,7 +45,10 @@ export const WEBHOOK_EVENTS = [
 @Controller("webhooks")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class WebhooksController {
-  constructor(@Inject(WebhooksService) private readonly webhooks: WebhooksService) {}
+  constructor(
+    @Inject(WebhooksService) private readonly webhooks: WebhooksService,
+    @Inject(FeatureFlagsService) private readonly flags: FeatureFlagsService,
+  ) {}
 
   @Get("events")
   @RequirePermissions("tenant.settings.manage", "platform.tenants.manage")
@@ -77,9 +82,14 @@ export class WebhooksController {
   @Post("endpoints")
   @RequirePermissions("tenant.settings.manage", "platform.tenants.manage")
   async create(
-    @CurrentUser() user: { role: string; orgId?: string | null; sub: string },
+    @CurrentUser() user: { role: string; orgId?: string | null; sub: string; impersonatorId?: string },
     @Body() body: unknown,
   ) {
+    assertNotImpersonating(user);
+    await this.flags.assertEnabled(
+      "webhooks",
+      user.role === "PLATFORM_SUPER_ADMIN" ? null : user.orgId ?? null,
+    );
     const parsed = CreateEndpointSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new BadRequestException({ code: "VALIDATION_ERROR", message: "Invalid webhook endpoint" });

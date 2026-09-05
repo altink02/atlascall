@@ -44,12 +44,23 @@ export function AppShellLayout({
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [supportTarget, setSupportTarget] = useState<string | null>(null);
   const basePath = basePathProp ?? detectBasePathFromPathname(pathname);
   const isDemo = mode === "demo" || basePath === "/demo/app";
+
+  useEffect(() => {
+    const match = document.cookie.match(/(?:^|; )atlascall_support_mode=([^;]*)/);
+    setSupportTarget(match?.[1] ? decodeURIComponent(match[1]) : null);
+  }, [pathname]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
+  }
+
+  async function exitSupport() {
+    await fetch("/api/auth/exit-support", { method: "POST" });
+    window.location.href = "/platform";
   }
 
   const navGroups = useMemo(
@@ -81,6 +92,30 @@ export function AppShellLayout({
     <DictionaryProvider dict={dict}>
     <div className={`${styles.shell}${role === "AGENT" ? ` ${styles.agentShell}` : ""}${pathname.startsWith("/platform") ? ` ${styles.platformShell}` : ""}`}>
       <a href="#main-content" className={styles.skipLink}>{dict.common.skipToContent}</a>
+      {supportTarget ? (
+        <div
+          role="status"
+          style={{
+            background: "#7c2d12",
+            color: "#fff7ed",
+            padding: "0.55rem 1rem",
+            display: "flex",
+            gap: "0.75rem",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            fontSize: "0.9rem",
+          }}
+        >
+          <span>
+            Support mode — viewing as <strong>{supportTarget === "1" ? "tenant user" : supportTarget}</strong>. Dangerous
+            billing/admin actions are blocked.
+          </span>
+          <button type="button" className={styles.btnGhost} onClick={() => void exitSupport()} style={{ color: "inherit", borderColor: "currentColor" }}>
+            Exit support mode
+          </button>
+        </div>
+      ) : null}
       {navOpen ? (
         <button
           type="button"

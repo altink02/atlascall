@@ -70,8 +70,16 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  async me(@CurrentUser('sub') userId: string) {
-    return { success: true, data: await this.auth.getMe(userId), error: null };
+  async me(@CurrentUser() user: { sub: string; impersonatorId?: string }) {
+    const data = await this.auth.getMe(user.sub);
+    return {
+      success: true,
+      data: {
+        ...data,
+        ...(user.impersonatorId ? { impersonatorId: user.impersonatorId } : {}),
+      },
+      error: null,
+    };
   }
 
   @Post('change-password')

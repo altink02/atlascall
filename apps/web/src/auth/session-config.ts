@@ -1,6 +1,7 @@
 export const AUTH_MODE_COOKIE = "atlascall_auth_mode";
 export const ACCESS_TOKEN_COOKIE = "atlascall_access_token";
 export const REFRESH_TOKEN_COOKIE = "atlascall_refresh_token";
+export const SUPPORT_MODE_COOKIE = "atlascall_support_mode";
 
 export type AuthMode = "demo" | "real";
 

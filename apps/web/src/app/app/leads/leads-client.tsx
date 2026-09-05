@@ -204,6 +204,13 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
   };
 
   const exportCsv = useCallback(() => {
+    if (authMode === "real") {
+      const q = new URLSearchParams();
+      if (search) q.set("search", search);
+      if (statusFilter) q.set("status", statusFilter);
+      window.open(`/api/proxy/leads/export.csv?${q.toString()}`, "_blank", "noopener,noreferrer");
+      return;
+    }
     const rows = selected.size > 0 ? leads.filter((l) => selected.has(l.id)) : filteredLeads;
     const headers = ["name", "company", "phone", "status", "attempts"];
     const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -220,7 +227,7 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
     a.download = `leads-export-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [filteredLeads, leads, selected]);
+  }, [filteredLeads, leads, selected, authMode, search, statusFilter]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

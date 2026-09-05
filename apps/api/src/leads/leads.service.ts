@@ -39,6 +39,73 @@ export class LeadsService {
     return { leads, total, page: dto.page, limit: dto.limit, pages: Math.ceil(total / dto.limit) };
   }
 
+  async exportCsv(userId: string, userOrgId: string | null, userRole: string, filter: unknown) {
+    const dto = LeadFilterSchema.parse(filter);
+    const where: Prisma.LeadWhereInput = { deletedAt: null };
+    if (userRole !== 'PLATFORM_SUPER_ADMIN') {
+      if (!userOrgId) {
+        throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+      }
+      where.organizationId = userOrgId;
+    }
+    if (dto.status) where.status = dto.status as Prisma.EnumLeadStatusFilter;
+    if (dto.priority) where.priority = dto.priority as Prisma.EnumLeadPriorityFilter;
+    if (dto.search) {
+      where.OR = [
+        { firstName: { contains: dto.search, mode: 'insensitive' } },
+        { lastName: { contains: dto.search, mode: 'insensitive' } },
+        { company: { contains: dto.search, mode: 'insensitive' } },
+        { phone: { contains: dto.search, mode: 'insensitive' } },
+        { email: { contains: dto.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const leads = await prisma.lead.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 10000,
+    });
+
+    const esc = (v: string | number | null | undefined) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      'id',
+      'firstName',
+      'lastName',
+      'company',
+      'phone',
+      'email',
+      'status',
+      'priority',
+      'attempts',
+      'source',
+      'createdAt',
+    ];
+    const lines = [header.join(',')];
+    for (const l of leads) {
+      lines.push(
+        [
+          l.id,
+          l.firstName,
+          l.lastName,
+          l.company,
+          l.phone,
+          l.email,
+          l.status,
+          l.priority,
+          l.attemptCount,
+          l.source,
+          l.createdAt.toISOString(),
+        ]
+          .map(esc)
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  }
+
   async get(id: string, userId: string, userOrgId: string | null, userRole: string) {
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead || lead.deletedAt) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Lead not found' });

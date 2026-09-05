@@ -16,6 +16,8 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { assertNotImpersonating } from "../common/impersonation.js";
+import { FeatureFlagsService } from "../feature-flags/feature-flags.service.js";
 
 const prisma = new PrismaClient();
 
@@ -32,6 +34,8 @@ function hashKey(raw: string): string {
 @Controller("api-keys")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ApiKeysController {
+  constructor(@Inject(FeatureFlagsService) private readonly flags: FeatureFlagsService) {}
+
   @Get()
   @RequirePermissions("tenant.settings.manage", "platform.tenants.manage")
   async list(@CurrentUser() user: { role: string; orgId?: string | null; sub: string }) {
@@ -59,7 +63,14 @@ export class ApiKeysController {
 
   @Post()
   @RequirePermissions("tenant.settings.manage", "platform.tenants.manage")
-  async create(@CurrentUser() user: { role: string; orgId?: string | null; sub: string }, @Body() body: unknown) {
+  async create(
+    @CurrentUser() user: { role: string; orgId?: string | null; sub: string; impersonatorId?: string },
+    @Body() body: unknown,
+  ) {
+    assertNotImpersonating(user);
+    const orgForFlag =
+      user.role === "PLATFORM_SUPER_ADMIN" ? null : user.orgId ?? null;
+    await this.flags.assertEnabled("api_keys", orgForFlag);
     const parsed = CreateSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new BadRequestException({ code: "VALIDATION_ERROR", message: "Invalid API key request" });
@@ -116,9 +127,10 @@ export class ApiKeysController {
   @Delete(":id")
   @RequirePermissions("tenant.settings.manage", "platform.tenants.manage")
   async revoke(
-    @CurrentUser() user: { role: string; orgId?: string | null; sub: string },
+    @CurrentUser() user: { role: string; orgId?: string | null; sub: string; impersonatorId?: string },
     @Param("id") id: string,
   ) {
+    assertNotImpersonating(user);
     const key = await prisma.apiKey.findUnique({ where: { id } });
     if (!key) throw new BadRequestException({ code: "NOT_FOUND", message: "API key not found" });
     if (user.role !== "PLATFORM_SUPER_ADMIN" && key.organizationId !== user.orgId) {

@@ -50,6 +50,16 @@
 | Sales honesty (no fake live data) | [x] | Live mode empty until Sales API exists |
 | Invoices | [ ] | Defer (wallet is source of truth); P2 |
 
+## P2 — next
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Feature flags | [x] | `FeatureFlag` + org overrides; Platform Flags tab; gates api_keys / webhooks / bulk_lead_import |
+| Support impersonation | [x] | 20m access JWT + `impersonatorId`; no refresh; banner + exit; blocks wallet/API-key mutations |
+| Leads CSV export | [x] | `GET /leads/export.csv` + Leads UI export |
+| Invoices | [ ] | Still deferred (wallet SoT) |
+| Vouchers / reseller | [ ] | Not started |
+
 ## Seed accounts (created by `runSeed`)
 
 | Role | Email | Password env / default |
@@ -72,11 +82,14 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 7. Settings → Developer: create API key + webhook; Reports → Export CDR CSV
 8. Outbound to a suppressed number returns DNC block
 9. Numbers → Caller IDs: add CLI; Platform Providers: assign trunk
+10. Platform Flags tab: toggle features; Users → Support login → banner → Exit support mode
+11. Leads → Export CSV (server-scoped)
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `20260905210000_platform_wallet_quotas`, `20260905220000_api_keys_webhooks`, `20260905230000_org_spend_limits`
+3. Migrations: `20260905210000_platform_wallet_quotas`, `20260905220000_api_keys_webhooks`, `20260905230000_org_spend_limits`, `20260905240000_feature_flags`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
+6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations

@@ -13,6 +13,7 @@ type Tab =
     | "users"
     | "rates"
     | "providers"
+    | "flags"
     | "health"
     | "support"
     | "audit"
@@ -181,6 +182,9 @@ export function PlatformConsole({ dict, authMode }: Props) {
     Array<{ id: string; definitionId: string; organizationId: string; enabled: boolean; status: string }>
   >([]);
   const [trunkAssign, setTrunkAssign] = useState({ organizationId: "", definitionId: "sip.commpeak" });
+  const [featureFlags, setFeatureFlags] = useState<
+    Array<{ id?: string; key: string; description: string | null; enabled: boolean }>
+  >([]);
   const [health, setHealth] = useState<SystemHealth | null>(null);
 
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -322,6 +326,17 @@ export function PlatformConsole({ dict, authMode }: Props) {
     }
   }, [isReal]);
 
+  const loadFlags = useCallback(async () => {
+    if (!isReal) {
+      setFeatureFlags([]);
+      return;
+    }
+    const res = await fetch(`${API}/feature-flags`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load flags");
+    const json = await res.json();
+    setFeatureFlags(json.data?.items ?? []);
+  }, [isReal]);
+
   const loadHealth = useCallback(async () => {
     if (!isReal) {
       setHealth(null);
@@ -380,6 +395,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
       if (tab === "audit") await loadAudit();
       if (tab === "support") await loadSupport();
       if (tab === "providers") await loadProviders();
+      if (tab === "flags") await loadFlags();
       if (tab === "health") await loadHealth();
       if (tab === "rates") await loadRates();
     } catch {
@@ -387,7 +403,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadHealth, loadOverview, loadRates, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -402,9 +418,10 @@ export function PlatformConsole({ dict, authMode }: Props) {
       void loadProviders();
       void loadOrgs();
     }
+    if (tab === "flags") void loadFlags();
     if (tab === "health") void loadHealth();
     if (tab === "rates") void loadRates();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates, loadOrgs]);
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadHealth, loadOverview, loadRates, loadOrgs]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -635,6 +652,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "users", label: p.tabUsers, badge: users.length },
     { id: "rates", label: "Rates", badge: rates.length },
     { id: "providers", label: "Providers", badge: providers.length },
+    { id: "flags", label: "Flags", badge: featureFlags.length },
     { id: "health", label: "System health" },
     { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
     { id: "audit", label: p.tabAudit, badge: auditLogs.length },
@@ -1287,6 +1305,49 @@ export function PlatformConsole({ dict, authMode }: Props) {
                       className={shared.btnSecondary}
                       onClick={() =>
                         void (async () => {
+                          if (
+                            !window.confirm(
+                              `Enter support mode as ${u.email}? This is audited. Session expires in 20 minutes.`,
+                            )
+                          ) {
+                            return;
+                          }
+                          const res = await fetch(`${API}/platform/users/${u.id}/impersonate`, {
+                            method: "POST",
+                          });
+                          const json = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            setError(json?.error?.message ?? "Impersonation failed");
+                            return;
+                          }
+                          const data = json.data as {
+                            accessToken: string;
+                            user: { role: string; email: string };
+                          };
+                          const sess = await fetch("/api/auth/support-session", {
+                            method: "POST",
+                            headers: { "content-type": "application/json" },
+                            body: JSON.stringify({
+                              accessToken: data.accessToken,
+                              role: data.user.role,
+                              targetEmail: data.user.email,
+                            }),
+                          });
+                          if (!sess.ok) {
+                            setError("Could not start support session cookies");
+                            return;
+                          }
+                          window.location.href = "/app";
+                        })()
+                      }
+                    >
+                      Support login
+                    </button>
+                    <button
+                      type="button"
+                      className={shared.btnSecondary}
+                      onClick={() =>
+                        void (async () => {
                           const res = await fetch(`${API}/platform/users/${u.id}/force-logout`, {
                             method: "POST",
                           });
@@ -1569,6 +1630,70 @@ export function PlatformConsole({ dict, authMode }: Props) {
                           </span>
                         </td>
                         <td>{provider.description}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "flags" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Feature flags</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={styles.muted}>
+              Global toggles enforced on the server (API keys, webhooks, bulk import, sales CRM).
+              Org overrides available via API.
+            </p>
+            {featureFlags.length === 0 ? (
+              <p className={styles.muted}>{isReal ? "No flags loaded." : p.demoModeBanner}</p>
+            ) : (
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Key</th>
+                      <th>Description</th>
+                      <th>Enabled</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {featureFlags.map((f) => (
+                      <tr key={f.key}>
+                        <td><code>{f.key}</code></td>
+                        <td>{f.description ?? "—"}</td>
+                        <td>{f.enabled ? "on" : "off"}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={shared.btnSecondary}
+                            disabled={!isReal}
+                            onClick={() =>
+                              void (async () => {
+                                const res = await fetch(`${API}/feature-flags/${encodeURIComponent(f.key)}`, {
+                                  method: "PATCH",
+                                  headers: { "content-type": "application/json" },
+                                  body: JSON.stringify({ enabled: !f.enabled }),
+                                });
+                                if (!res.ok) {
+                                  const json = await res.json().catch(() => ({}));
+                                  setError(json?.error?.message ?? "Flag update failed");
+                                  return;
+                                }
+                                setMessage(`Flag ${f.key} → ${!f.enabled ? "on" : "off"}`);
+                                await loadFlags();
+                              })()
+                            }
+                          >
+                            {f.enabled ? "Disable" : "Enable"}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

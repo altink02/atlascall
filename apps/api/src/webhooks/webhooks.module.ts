@@ -1,8 +1,10 @@
 import { Module } from "@nestjs/common";
+import { FeatureFlagsModule } from "../feature-flags/feature-flags.module.js";
 import { WebhooksController } from "./webhooks.controller.js";
 import { WebhooksService } from "./webhooks.service.js";
 
 @Module({
+  imports: [FeatureFlagsModule],
   controllers: [WebhooksController],
   providers: [WebhooksService],
   exports: [WebhooksService],

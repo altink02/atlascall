@@ -1,9 +1,11 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject, Header, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { LeadsService } from './leads.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
 import { RequirePermissions } from '../auth/rbac.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 
 const READ_PERMS = ['agent.desktop', 'agent.autodial', 'tenant.leads.manage', 'ops.live.view'] as const;
 const MANAGE_PERMS = ['tenant.leads.manage'] as const;
@@ -11,12 +13,28 @@ const MANAGE_PERMS = ['tenant.leads.manage'] as const;
 @Controller('leads')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class LeadsController {
-  constructor(@Inject(LeadsService) private readonly leads: LeadsService) {}
+  constructor(
+    @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(FeatureFlagsService) private readonly flags: FeatureFlagsService,
+  ) {}
 
   @Get()
   @RequirePermissions(...READ_PERMS)
   async list(@CurrentUser() user: any, @Query() query: unknown) {
     return { success: true, data: await this.leads.list(user.sub, user.orgId, user.role, query), error: null };
+  }
+
+  @Get('export.csv')
+  @RequirePermissions(...MANAGE_PERMS)
+  @Header('content-type', 'text/csv; charset=utf-8')
+  async exportCsv(
+    @CurrentUser() user: any,
+    @Query() query: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const csv = await this.leads.exportCsv(user.sub, user.orgId, user.role, query);
+    reply.header('content-disposition', 'attachment; filename="leads-export.csv"');
+    return csv;
   }
 
   @Get('imports/history')
@@ -46,6 +64,7 @@ export class LeadsController {
   @Post('import')
   @RequirePermissions(...MANAGE_PERMS)
   async importCsv(@CurrentUser() user: any, @Body() body: { csvContent: string; columnMapping: Record<string, string> }) {
+    await this.flags.assertEnabled('bulk_lead_import', user.orgId);
     return { success: true, data: await this.leads.importCsv(user.sub, user.orgId, body.csvContent, body.columnMapping), error: null };
   }
 

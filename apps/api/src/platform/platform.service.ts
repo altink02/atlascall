@@ -299,6 +299,69 @@ export class PlatformService {
     return { success: true, userId };
   }
 
+  /**
+   * Support impersonation: short-lived access token only (no refresh).
+   * Token includes impersonatorId for audit + dangerous-action blocking.
+   */
+  async impersonate(role: string, adminId: string, targetUserId: string) {
+    this.assertPlatform(role);
+    if (adminId === targetUserId) {
+      throw new BadRequestException({
+        code: 'INVALID_TARGET',
+        message: 'Cannot impersonate yourself.',
+      });
+    }
+    const [admin, target] = await Promise.all([
+      prisma.user.findUnique({ where: { id: adminId } }),
+      prisma.user.findUnique({ where: { id: targetUserId } }),
+    ]);
+    if (!admin || admin.role !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Platform admin required' });
+    }
+    if (!target || !target.active) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Target user not found or inactive' });
+    }
+    if (target.role === 'PLATFORM_SUPER_ADMIN') {
+      throw new BadRequestException({
+        code: 'INVALID_TARGET',
+        message: 'Cannot impersonate another platform admin.',
+      });
+    }
+
+    const { sign } = await import('../auth/jwt-lib.js');
+    const { getJwtSecret } = await import('../auth/jwt-config.js');
+    const accessToken = sign(
+      {
+        sub: target.id,
+        email: target.email,
+        role: target.role,
+        orgId: target.organizationId,
+        impersonatorId: adminId,
+      },
+      getJwtSecret(),
+      { expiresIn: '20m' },
+    );
+
+    await this.logAudit(adminId, 'IMPERSONATION_START', 'User', target.id, {
+      targetEmail: target.email,
+      targetRole: target.role,
+      organizationId: target.organizationId,
+    });
+
+    return {
+      accessToken,
+      expiresInSec: 20 * 60,
+      user: {
+        id: target.id,
+        email: target.email,
+        name: target.name,
+        role: target.role,
+        organizationId: target.organizationId,
+      },
+      impersonatorId: adminId,
+    };
+  }
+
   async createTenant(role: string, adminId: string, dto: CreateTenantDto) {
     this.assertPlatform(role);
 

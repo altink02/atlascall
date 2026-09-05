@@ -99,6 +99,13 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
       can(role, "platform.billing.manage")
     );
   }
+  if (path.startsWith("feature-flags")) {
+    return (
+      can(role, "platform.tenants.manage") ||
+      can(role, "tenant.settings.manage") ||
+      role === "PLATFORM_SUPER_ADMIN"
+    );
+  }
   if (path.startsWith("wallet")) {
     return (
       can(role, "tenant.billing.view") ||
