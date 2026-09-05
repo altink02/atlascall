@@ -12,6 +12,13 @@ import { IntegrationStore } from "../integrations/integration.store.js";
 
 const prisma = new PrismaClient();
 
+/** Demo DID catalog: on in test/dev unless explicitly disabled; off in production unless enabled. */
+function allowDemoNumbers(): boolean {
+  if (process.env.ALLOW_DEMO_NUMBERS === "true") return true;
+  if (process.env.ALLOW_DEMO_NUMBERS === "false") return false;
+  return process.env.NODE_ENV !== "production";
+}
+
 export type NumberProviderReadiness = {
   id: string;
   name: string;
@@ -26,13 +33,13 @@ export type NumberProviderReadiness = {
 @Injectable()
 export class NumbersService {
   private readonly mock = new MockNumberProvider({
-    includeDemoNumbers: process.env.ALLOW_DEMO_NUMBERS === "true",
+    includeDemoNumbers: allowDemoNumbers(),
   });
   private readonly store = new IntegrationStore();
 
-  /** Strip any leftover demoPaid rows from API responses (real app never shows them). */
+  /** Strip any leftover demoPaid rows from API responses when demos are disabled. */
   private withoutDemo(numbers: DidNumber[]): DidNumber[] {
-    if (process.env.ALLOW_DEMO_NUMBERS === "true") return numbers;
+    if (allowDemoNumbers()) return numbers;
     return numbers.filter((n) => !n.demoPaid && n.id !== DEMO_PAID_NUMBER_ID);
   }
   /** Active provider: mock until real adapters read integration store. */

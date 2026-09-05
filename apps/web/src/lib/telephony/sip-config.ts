@@ -23,7 +23,12 @@ export function buildSipClientConfig(
     return { configured: false };
   }
 
-  const domain = present(env.SIP_DOMAIN) || "sip.commpeak.com";
+  const isCommPeak =
+    present(env.SIP_PROVIDER).toLowerCase() === "commpeak" ||
+    present(env.TELEPHONY_PROVIDER).toLowerCase() === "commpeak";
+
+  const domain =
+    present(env.SIP_DOMAIN) || (isCommPeak ? "sip.commpeak.com" : "");
   const username = present(env.SIP_USERNAME);
   const password = present(env.SIP_PASSWORD);
   const callerId = present(env.SIP_CALLER_ID) || username;
@@ -31,10 +36,7 @@ export function buildSipClientConfig(
   const wsUrl =
     present(env.SIP_WS_URL) ||
     present(env.NEXT_PUBLIC_SIP_WS_URL) ||
-    (present(env.SIP_PROVIDER).toLowerCase() === "commpeak" ||
-    present(env.TELEPHONY_PROVIDER).toLowerCase() === "commpeak"
-      ? "wss://sip.commpeak.com:7443"
-      : "");
+    (isCommPeak ? "wss://sip.commpeak.com:7443" : "");
 
   const configured = Boolean(wsUrl && domain && username && password);
   if (!configured) {

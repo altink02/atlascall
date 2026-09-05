@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { NumbersService } from "./numbers.service.js";
 import { DEMO_ORG_ID, DEMO_PAID_NUMBER_ID } from "@atlascall/numbers";
 
 describe("NumbersService", () => {
-  const svc = new NumbersService();
+  let svc: NumbersService;
+
+  beforeEach(() => {
+    process.env.ALLOW_DEMO_NUMBERS = "true";
+    process.env.NODE_ENV = "test";
+    svc = new NumbersService();
+  });
 
   it("returns catalog with demo paid number", async () => {
     const result = await svc.catalog("FR");
