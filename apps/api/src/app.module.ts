@@ -10,6 +10,7 @@ import { LeadsModule } from './leads/leads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { CallsModule } from './calls/calls.module.js';
+import { CallerIdsModule } from './caller-ids/caller-ids.module.js';
 import { SupportModule } from './support/support.module.js';
 import { ScriptsModule } from './scripts/scripts.module.js';
 import { PlatformModule } from './platform/platform.module.js';
@@ -22,6 +23,7 @@ import { LiveModule } from './live/live.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { RecordingsModule } from './recordings/recordings.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { TeamsModule } from './teams/teams.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { PrismaClient } from '@prisma/client';
@@ -39,6 +41,8 @@ const prisma = new PrismaClient();
     LeadsModule,
     UsersModule,
     CallsModule,
+    CallerIdsModule,
+    TeamsModule,
     SupportModule,
     ScriptsModule,
     PlatformModule,

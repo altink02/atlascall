@@ -49,6 +49,7 @@ export type Dictionary = {
     campaign: string;
     settings: string;
     signOut: string;
+    signIn: string;
     closeMenu: string;
     menu: string;
     close: string;
@@ -104,6 +105,8 @@ export type Dictionary = {
     settings: string;
     profile: string;
     notifications: string;
+    calls: string;
+    teams: string;
     groupOperations: string;
     groupManagement: string;
     groupPlatform: string;
@@ -111,6 +114,7 @@ export type Dictionary = {
     groupCalling: string;
     groupData: string;
     groupAccount: string;
+    groupTelephony: string;
   };
   platform: {
     title: string;

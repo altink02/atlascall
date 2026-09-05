@@ -1,14 +1,12 @@
 import { getAppContext } from "@/auth/app-context";
-import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { AppClient } from "./app-client";
 
 export default async function AppHomePage() {
-  const { authMode, role } = await getAppContext();
-  if (role === "SUPERVISOR") redirect("/app/live");
+  const { authMode, role, basePath } = await getAppContext();
   return (
     <AppShell active="/app">
-      <AppClient authMode={authMode} />
+      <AppClient authMode={authMode} role={role} basePath={basePath} />
     </AppShell>
   );
 }

@@ -65,6 +65,8 @@ export type UpsertIntegrationInput = {
   settings: Record<string, string | boolean>;
   /** Only include secrets being set/changed; omit to keep existing */
   secrets?: Record<string, string>;
+  /** Tenant org; empty/omit = platform-global legacy row */
+  organizationId?: string;
 };
 
 export type IntegrationTestResult = {

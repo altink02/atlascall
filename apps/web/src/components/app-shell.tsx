@@ -7,7 +7,7 @@ type Props = {
 };
 
 export async function AppShell({ active, children }: Props) {
-  const { locale, dict, role, mode, user } = await getAppContext();
+  const { locale, dict, role, mode, user, basePath } = await getAppContext();
   return (
     <AppShellLayout
       dict={dict}
@@ -15,6 +15,7 @@ export async function AppShell({ active, children }: Props) {
       role={role}
       mode={mode}
       user={user}
+      basePath={basePath}
       active={active}
     >
       {children}

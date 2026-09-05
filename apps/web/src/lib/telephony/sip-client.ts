@@ -1,5 +1,16 @@
 import type { SipClientConfig } from "./sip-config";
 
+/** Stable test ids for AGENT desktop / shell contracts. */
+export const AGENT_CRITICAL_UI = {
+  workspace: "agent-workspace",
+  callStatus: "agent-call-status",
+  lead: "agent-lead",
+  script: "agent-script",
+  disposition: "agent-disposition",
+  manualDial: "agent-manual-dial",
+  bottomNav: "agent-bottom-nav",
+} as const;
+
 export type SoftphoneAuthMode = "demo" | "real";
 
 export type SipLoadStatus =
@@ -26,35 +37,28 @@ export function parseSipConfigPayload(json: unknown): SipClientConfig | null {
   const data = (root.data ?? root) as Record<string, unknown>;
   if (!data || typeof data !== "object") return null;
   if (typeof data.configured !== "boolean") return null;
+  // Passwords are never accepted from the wire — server dial owns credentials.
+  if ("password" in data && data.password) {
+    return { configured: false, dialMode: "server" };
+  }
   if (!data.configured) {
-    return { configured: false };
+    return {
+      configured: false,
+      ...(data.dialMode === "server" ? { dialMode: "server" as const } : {}),
+    };
   }
-  const wsUrl = typeof data.wsUrl === "string" ? data.wsUrl : "";
-  const domain = typeof data.domain === "string" ? data.domain : "";
-  const username = typeof data.username === "string" ? data.username : "";
-  const password = typeof data.password === "string" ? data.password : "";
-  if (!wsUrl || !domain || !username || !password) {
-    return { configured: false };
-  }
-  return {
-    configured: true,
-    wsUrl,
-    domain,
-    username,
-    password,
-    callerId: typeof data.callerId === "string" ? data.callerId : username,
-    uri: typeof data.uri === "string" ? data.uri : `sip:${username}@${domain}`,
-  };
+  return { configured: false, dialMode: "server" };
 }
 
+/** Softphone UA is never used for live carrier dial; agents use server APIs. */
 export function isRealModeBlocked(
   authMode: SoftphoneAuthMode,
   result: Pick<SipLoadResult, "status" | "config">,
 ): boolean {
   if (authMode !== "real") return false;
-  if (result.status === "loading" || result.status === "idle") return true;
-  if (result.status !== "ok") return true;
-  return !result.config?.configured;
+  // Real mode always blocks browser SIP UA (no secrets in browser).
+  void result;
+  return true;
 }
 
 export function allowSoftphoneSimulation(authMode: SoftphoneAuthMode): boolean {
@@ -78,35 +82,15 @@ export async function fetchSipConfig(
     if (!res.ok) {
       return { status: "http", config: null, httpStatus: res.status };
     }
-    let json: unknown;
-    try {
-      json = await res.json();
-    } catch {
-      return { status: "malformed", config: null, httpStatus: res.status };
-    }
+    const json: unknown = await res.json();
     const config = parseSipConfigPayload(json);
-    if (!config) {
-      return { status: "malformed", config: null, httpStatus: res.status };
-    }
-    return { status: "ok", config };
-  } catch (err) {
-    const name = err && typeof err === "object" && "name" in err ? String((err as { name: string }).name) : "";
-    if (name === "AbortError" || name === "TimeoutError") {
-      return { status: "timeout", config: null };
-    }
+    if (!config) return { status: "malformed", config: null, httpStatus: res.status };
+    return { status: "ok", config, httpStatus: res.status };
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    if (name === "AbortError") return { status: "timeout", config: null };
     return { status: "network", config: null };
   } finally {
     clearTimeout(timer);
   }
 }
-
-export const AGENT_CRITICAL_UI = {
-  workspace: "agent-workspace",
-  callStatus: "agent-call-status",
-  lead: "agent-lead",
-  script: "agent-script",
-  disposition: "agent-disposition",
-  softphone: "agent-softphone",
-  manualDial: "agent-manual-dial",
-  bottomNav: "agent-bottom-nav",
-} as const;

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Inject } from '@nestjs/common';
 import { CallsService } from './calls.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -11,8 +11,28 @@ import { DialSchema, HangupSchema } from './dto/calls.dto.js';
 export class CallsController {
   constructor(@Inject(CallsService) private readonly calls: CallsService) {}
 
+  @Get()
+  @RequirePermissions('ops.calls.view', 'agent.dial')
+  async list(@CurrentUser() user: any, @Query() query: unknown) {
+    return {
+      success: true,
+      data: await this.calls.list(user.sub, user.orgId ?? null, user.role, query),
+      error: null,
+    };
+  }
+
+  @Get(':id')
+  @RequirePermissions('ops.calls.view', 'agent.dial')
+  async get(@Param('id') id: string, @CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.calls.get(id, user.sub, user.orgId ?? null, user.role),
+      error: null,
+    };
+  }
+
   @Post('dial')
-  @RequirePermissions('agent.autodial')
+  @RequirePermissions('agent.autodial', 'agent.dial')
   async dial(@CurrentUser() user: any, @Body() body: unknown) {
     const dto = DialSchema.parse(body);
     return {
@@ -23,7 +43,7 @@ export class CallsController {
   }
 
   @Post('hangup')
-  @RequirePermissions('agent.autodial')
+  @RequirePermissions('agent.autodial', 'agent.dial')
   async hangup(@CurrentUser() user: any, @Body() body: unknown) {
     const dto = HangupSchema.parse(body);
     return {

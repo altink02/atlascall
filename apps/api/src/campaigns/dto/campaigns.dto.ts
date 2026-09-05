@@ -10,6 +10,8 @@ export const CreateCampaignSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().optional(),
   scriptId: z.string().optional(),
+  integrationId: z.string().optional(),
+  callerIdId: z.string().optional(),
   dialMode: z.enum(['manual', 'preview', 'progressive', 'predictive']).default('preview'),
   phoneNumberId: z.string().optional(),
   maxAttempts: z.number().int().min(1).max(20).default(3),

@@ -1,0 +1,157 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import shared from "@/components/module-page.module.css";
+import { ModulePageHeader } from "@/components/module-page-header";
+import { Dialer } from "@/components/dialer/dialer";
+import type { AuthMode } from "@/auth/session-config";
+
+type IntegrationItem = {
+  id: string;
+  definitionId?: string;
+  category: string;
+  name?: string;
+  enabled: boolean;
+  status?: string;
+};
+
+type Props = { authMode: AuthMode };
+
+export function TelephonyIntegrationsClient({ authMode }: Props) {
+  const isLive = authMode === "real";
+  const [items, setItems] = useState<IntegrationItem[]>([]);
+  const [loading, setLoading] = useState(isLive);
+  const [error, setError] = useState("");
+  const [integrationId, setIntegrationId] = useState("");
+
+  const sipItems = useMemo(
+    () => items.filter((i) => i.category === "sip" || i.definitionId?.startsWith("sip.")),
+    [items],
+  );
+  const enabledSip = useMemo(() => sipItems.filter((i) => i.enabled), [sipItems]);
+
+  const load = useCallback(async () => {
+    if (!isLive) {
+      setItems([
+        {
+          id: "sip.commpeak",
+          definitionId: "sip.commpeak",
+          category: "sip",
+          name: "CommPeak SIP",
+          enabled: true,
+          status: "ready",
+        },
+      ]);
+      setIntegrationId("sip.commpeak");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/proxy/admin/integrations", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const list = (json.items ?? json.data?.items ?? []) as IntegrationItem[];
+      setItems(list);
+      const first = list.find((i) => i.enabled && (i.category === "sip" || i.definitionId?.startsWith("sip.")));
+      if (first) setIntegrationId(first.id);
+    } catch {
+      setError("Could not load telephony integrations.");
+    } finally {
+      setLoading(false);
+    }
+  }, [isLive]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className={shared.page}>
+      <ModulePageHeader
+        eyebrow="Telephony"
+        title="SIP integrations"
+        lead="Configure outbound trunks and place a test call. Credentials stay on the API."
+        actions={
+          <Link href="/app/admin/integrations" className={shared.btnSecondary}>
+            All integrations
+          </Link>
+        }
+      />
+
+      {!isLive ? (
+        <p className={shared.bannerDemo}>Demo mode — test calls require a real login.</p>
+      ) : null}
+      {error ? <p className={shared.bannerLive}>{error}</p> : null}
+
+      <section className={shared.panel}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>SIP providers</span>
+          <button type="button" className={shared.btnGhost} onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+        <div className={shared.panelBody}>
+          <p className={shared.heroLead}>
+            Provider status and health checks are non-billable and do not place a live call.
+            Use “Test Outbound Call” below only when you intend to place a real call.
+          </p>
+          {loading ? <p className={shared.heroLead}>Loading…</p> : null}
+          {!loading && sipItems.length === 0 ? (
+            <p className={shared.heroLead}>No SIP integrations configured yet.</p>
+          ) : null}
+          {!loading && sipItems.length > 0 ? (
+            <div className={shared.tableScroll}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>ID</th>
+                    <th>Enabled</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sipItems.map((i) => (
+                    <tr key={i.id}>
+                      <td>{i.name ?? i.definitionId ?? i.id}</td>
+                      <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>{i.id}</td>
+                      <td>{i.enabled ? "Yes" : "No"}</td>
+                      <td>{i.status ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <section className={shared.panel} aria-label="Test outbound call">
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Test outbound call</span>
+          <select
+            value={integrationId}
+            onChange={(event) => setIntegrationId(event.target.value)}
+            disabled={!enabledSip.length}
+          >
+            {enabledSip.length === 0 ? <option value="">Default provider</option> : null}
+            {enabledSip.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name ?? item.definitionId ?? item.id}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={shared.panelBody}>
+          <p className={shared.heroLead}>
+            This action places a live, potentially billable outbound call — it is not a health check.
+          </p>
+          <Dialer authMode={authMode} {...(integrationId ? { integrationId } : {})} />
+        </div>
+      </section>
+    </div>
+  );
+}

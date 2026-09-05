@@ -3,18 +3,167 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
+import { PrismaClient, type CallStatus, type Prisma } from '@prisma/client';
+import { validateE164 } from '@atlascall/telephony';
 import { TelephonyService } from '../telephony/telephony.service.js';
-import type { DialDto } from './dto/calls.dto.js';
+import { assertTenantAccess } from '../common/org-scope.js';
+import { ListCallsSchema, type DialDto } from './dto/calls.dto.js';
 
 const prisma = new PrismaClient();
+
+function isSupervisorPlus(role: string): boolean {
+  return (
+    role === 'SUPERVISOR' ||
+    role === 'TENANT_ADMIN' ||
+    role === 'PLATFORM_SUPER_ADMIN'
+  );
+}
 
 @Injectable()
 export class CallsService {
   constructor(private readonly telephony: TelephonyService) {}
+
+  private toDto(row: {
+    id: string;
+    leadId: string | null;
+    agentId: string | null;
+    campaignId: string | null;
+    direction: string;
+    fromNumber: string | null;
+    toNumber: string | null;
+    status: string;
+    disposition: string | null;
+    durationSec: number;
+    recordingUrl: string | null;
+    notes: string | null;
+    provider: string | null;
+    integrationId: string | null;
+    providerCallId: string | null;
+    requestId: string | null;
+    diagnosticJson: unknown;
+    startedAt: Date;
+    answeredAt: Date | null;
+    endedAt: Date | null;
+    organizationId: string | null;
+    events?: {
+      id: string;
+      phase: string;
+      detail: string | null;
+      sipStatus: number | null;
+      createdAt: Date;
+    }[];
+  }) {
+    return {
+      id: row.id,
+      leadId: row.leadId,
+      agentId: row.agentId,
+      campaignId: row.campaignId,
+      direction: row.direction,
+      fromNumber: row.fromNumber,
+      toNumber: row.toNumber,
+      destination: row.toNumber,
+      status: row.status,
+      disposition: row.disposition,
+      durationSec: row.durationSec,
+      recordingUrl: row.recordingUrl,
+      notes: row.notes,
+      provider: row.provider,
+      integrationId: row.integrationId,
+      providerCallId: row.providerCallId,
+      requestId: row.requestId,
+      diagnosticJson: row.diagnosticJson ?? null,
+      startedAt: row.startedAt.toISOString(),
+      answeredAt: row.answeredAt?.toISOString() ?? null,
+      endedAt: row.endedAt?.toISOString() ?? null,
+      organizationId: row.organizationId,
+      events: (row.events ?? []).map((e) => ({
+        id: e.id,
+        phase: e.phase,
+        detail: e.detail,
+        sipStatus: e.sipStatus,
+        createdAt: e.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async list(
+    userId: string,
+    userOrgId: string | null,
+    userRole: string,
+    filter: unknown,
+  ) {
+    const dto = ListCallsSchema.parse(filter);
+
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+
+    const where: Prisma.CallWhereInput = {};
+
+    if (userRole === 'PLATFORM_SUPER_ADMIN') {
+      if (dto.orgId) where.organizationId = dto.orgId;
+    } else {
+      where.organizationId = userOrgId!;
+    }
+
+    if (!isSupervisorPlus(userRole)) {
+      where.agentId = userId;
+    } else if (dto.agentId) {
+      where.agentId = dto.agentId;
+    }
+
+    if (dto.status) {
+      where.status = dto.status as CallStatus;
+    }
+    if (dto.provider) {
+      where.provider = dto.provider;
+    }
+    if (dto.q) {
+      where.toNumber = { contains: dto.q, mode: 'insensitive' };
+    }
+    if (dto.from || dto.to) {
+      where.startedAt = {
+        ...(dto.from ? { gte: new Date(dto.from) } : {}),
+        ...(dto.to ? { lte: new Date(dto.to) } : {}),
+      };
+    }
+
+    const skip = (dto.page - 1) * dto.limit;
+    const [rows, total] = await Promise.all([
+      prisma.call.findMany({
+        where,
+        orderBy: { startedAt: 'desc' },
+        skip,
+        take: dto.limit,
+      }),
+      prisma.call.count({ where }),
+    ]);
+
+    return {
+      calls: rows.map((r) => this.toDto(r)),
+      total,
+      page: dto.page,
+      limit: dto.limit,
+    };
+  }
+
+  async get(id: string, userId: string, userOrgId: string | null, userRole: string) {
+    const row = await prisma.call.findUnique({
+      where: { id },
+      include: { events: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Call not found' });
+    if (row.organizationId) {
+      assertTenantAccess(userRole, userOrgId, row.organizationId);
+    } else if (userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    if (!isSupervisorPlus(userRole) && row.agentId !== userId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    return this.toDto(row);
+  }
 
   async dial(userId: string, userOrgId: string | null, userRole: string, dto: DialDto) {
     if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
@@ -29,67 +178,22 @@ export class CallsService {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
 
-    const callId = randomUUID();
-    const idempotencyKey = dto.idempotencyKey ?? `dial-${userId}-${dto.leadId}-${Date.now()}`;
-
-    const call = await prisma.call.create({
-      data: {
-        id: callId,
-        leadId: dto.leadId,
-        agentId: userId,
-        campaignId: dto.campaignId ?? null,
-        direction: 'outbound',
-        fromNumber: dto.fromNumber ?? null,
-        toNumber: dto.toNumber,
-        status: 'initiated',
-        organizationId: lead.organizationId,
-      },
+    const result = await this.telephony.placeOutbound({
+      destination: validateE164(dto.toNumber),
+      organizationId: lead.organizationId,
+      agentId: userId,
+      leadId: dto.leadId,
+      ...(dto.idempotencyKey ? { idempotencyKey: dto.idempotencyKey } : {}),
+      ...(dto.integrationId ? { integrationId: dto.integrationId } : {}),
+      ...(dto.callerId
+        ? { callerId: validateE164(dto.callerId) }
+        : dto.fromNumber
+          ? { callerId: dto.fromNumber }
+          : {}),
+      ...(dto.campaignId ? { campaignId: dto.campaignId } : {}),
     });
-
-    try {
-      const result = await this.telephony.provider.placeCall({
-        idempotencyKey,
-        callId,
-        leadId: dto.leadId,
-        campaignId: dto.campaignId ?? '',
-        agentId: userId,
-        toNumber: dto.toNumber,
-        fromNumber: dto.fromNumber ?? '+33000000000',
-      });
-
-      const statusMap: Record<string, 'ringing' | 'answered' | 'busy' | 'no_answer' | 'failed' | 'completed'> = {
-        ringing: 'ringing',
-        answered: 'answered',
-        busy: 'busy',
-        no_answer: 'no_answer',
-        failed: 'failed',
-        hangup: 'completed',
-        transferred: 'completed',
-      };
-
-      const updated = await prisma.call.update({
-        where: { id: callId },
-        data: {
-          status: statusMap[result.status] ?? 'ringing',
-          answeredAt: result.status === 'answered' ? new Date() : null,
-        },
-      });
-
-      return { call: updated, provider: result };
-    } catch (err) {
-      await prisma.call.update({
-        where: { id: callId },
-        data: { status: 'failed', endedAt: new Date() },
-      });
-      const message = err instanceof Error ? err.message : 'Telephony error';
-      if (message.includes('TELEPHONY_UNHEALTHY')) {
-        throw new ServiceUnavailableException({
-          code: 'TELEPHONY_UNHEALTHY',
-          message: 'Telephony provider unavailable',
-        });
-      }
-      throw new BadRequestException({ code: 'DIAL_FAILED', message });
-    }
+    const call = await prisma.call.findUnique({ where: { id: result.callId } });
+    return { call, provider: result };
   }
 
   async hangup(userId: string, userOrgId: string | null, userRole: string, callId: string) {
@@ -98,11 +202,11 @@ export class CallsService {
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && call.organizationId !== userOrgId) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
+    if (!isSupervisorPlus(userRole) && call.agentId !== userId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
 
-    await prisma.call.update({
-      where: { id: callId },
-      data: { status: 'completed', endedAt: new Date() },
-    });
+    await this.telephony.hangupTestCall(call.providerCallId ?? call.id);
 
     return { success: true, callId };
   }

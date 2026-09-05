@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import { ModuleInfo } from "@/components/module-info";
 import type { Dictionary } from "@/i18n/types";
 import type { AuthMode } from "@/auth/session-config";
 import { DEMO_USERS, type DemoUser } from "@/demo/seed";
+import { appHref } from "@/lib/nav/app-base-path";
 import styles from "./users.module.css";
 
 type Props = { dict: Dictionary; authMode: AuthMode };
@@ -175,6 +177,11 @@ export function UsersClient({ dict, authMode }: Props) {
           <span className={shared.compactStatLabel}>{u.teamMembers}</span>
         </article>
       </div>
+
+      <p className={shared.bannerLive}>
+        Team assignments are managed on the{" "}
+        <Link href={appHref(authMode === "demo" ? "/demo/app" : "/app", "/teams")}>Teams page</Link>.
+      </p>
 
       {error ? <p className={styles.errorMsg}>{error}</p> : null}
 

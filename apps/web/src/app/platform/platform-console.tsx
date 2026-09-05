@@ -6,7 +6,15 @@ import type { AuthMode } from "@/auth/session-config";
 import type { Dictionary } from "@/i18n/types";
 import styles from "./platform.module.css";
 
-type Tab = "approvals" | "clients" | "users" | "support" | "audit" | "profile";
+type Tab =
+  | "approvals"
+  | "clients"
+  | "users"
+  | "providers"
+  | "health"
+  | "support"
+  | "audit"
+  | "profile";
 
 type PendingRegistration = {
   id: string;
@@ -77,6 +85,28 @@ type SupportTicket = {
   updatedAt: string;
 };
 
+type ProviderDefinition = {
+  id: string;
+  category: string;
+  name: string;
+  description: string;
+  adapterImplemented: boolean;
+};
+
+type HealthComponent = {
+  name: string;
+  status: string;
+  detail?: string;
+  checkedAt: string;
+};
+
+type SystemHealth = {
+  status: string;
+  version: string;
+  components: HealthComponent[];
+  checkedAt: string;
+};
+
 type Props = {
   dict: Dictionary;
   authMode: AuthMode;
@@ -97,6 +127,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [providers, setProviders] = useState<ProviderDefinition[]>([]);
+  const [health, setHealth] = useState<SystemHealth | null>(null);
 
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -180,6 +212,30 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setSupportTickets(json.data ?? []);
   }, [isReal]);
 
+  const loadProviders = useCallback(async () => {
+    if (!isReal) {
+      setProviders([]);
+      return;
+    }
+    const res = await fetch(`${API}/admin/integrations/catalog`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load providers");
+    const json = (await res.json()) as {
+      integrations?: ProviderDefinition[];
+      data?: { integrations?: ProviderDefinition[] };
+    };
+    setProviders(json.integrations ?? json.data?.integrations ?? []);
+  }, [isReal]);
+
+  const loadHealth = useCallback(async () => {
+    if (!isReal) {
+      setHealth(null);
+      return;
+    }
+    const res = await fetch(`${API}/health`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load health");
+    setHealth((await res.json()) as SystemHealth);
+  }, [isReal]);
+
   const loadProfile = useCallback(async () => {
     if (!isReal) {
       setProfile({ id: "demo", email: "admin@demo.local", name: "Platform Admin", role: "PLATFORM_SUPER_ADMIN", createdAt: new Date().toISOString() });
@@ -204,12 +260,14 @@ export function PlatformConsole({ dict, authMode }: Props) {
       if (tab === "profile") await loadProfile();
       if (tab === "audit") await loadAudit();
       if (tab === "support") await loadSupport();
+      if (tab === "providers") await loadProviders();
+      if (tab === "health") await loadHealth();
     } catch {
       setError(p.loadError);
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -219,7 +277,9 @@ export function PlatformConsole({ dict, authMode }: Props) {
     if (tab === "profile") void loadProfile();
     if (tab === "audit") void loadAudit();
     if (tab === "support") void loadSupport();
-  }, [tab, loadProfile, loadAudit, loadSupport]);
+    if (tab === "providers") void loadProviders();
+    if (tab === "health") void loadHealth();
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -382,6 +442,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "approvals", label: p.tabApprovals, badge: pending.length },
     { id: "clients", label: p.tabClients, badge: orgs.length },
     { id: "users", label: p.tabUsers, badge: users.length },
+    { id: "providers", label: "Providers", badge: providers.length },
+    { id: "health", label: "System health" },
     { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
     { id: "audit", label: p.tabAudit, badge: auditLogs.length },
     { id: "profile", label: p.tabProfile },
@@ -630,10 +692,107 @@ export function PlatformConsole({ dict, authMode }: Props) {
         </div>
       )}
 
+      {tab === "providers" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Provider catalog</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={styles.muted}>
+              Available integration adapters. “Adapter pending” means configuration can be stored,
+              but live provider operations are not implemented.
+            </p>
+            {providers.length === 0 ? (
+              <p className={styles.muted}>{isReal ? "No providers returned by the catalog." : p.demoModeBanner}</p>
+            ) : (
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>Category</th>
+                      <th>Adapter</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {providers.map((provider) => (
+                      <tr key={provider.id}>
+                        <td><strong>{provider.name}</strong><div className={styles.muted}>{provider.id}</div></td>
+                        <td>{provider.category}</td>
+                        <td>
+                          <span className={provider.adapterImplemented ? styles.badgeOk : styles.badgeWarn}>
+                            {provider.adapterImplemented ? "Implemented" : "Pending"}
+                          </span>
+                        </td>
+                        <td>{provider.description}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "health" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>System health</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={styles.healthNotice}>
+              <strong>Health check (non-billable) — does not place a live call.</strong>
+              {" "}It checks internal component availability only.
+            </p>
+            {!health ? (
+              <p className={styles.muted}>{isReal ? "Health data is unavailable." : p.demoModeBanner}</p>
+            ) : (
+              <>
+                <p className={styles.muted}>
+                  Overall: <strong>{health.status}</strong> · version {health.version} · checked{" "}
+                  {new Date(health.checkedAt).toLocaleString()}
+                </p>
+                <div className={shared.tableScroll}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Component</th>
+                        <th>Status</th>
+                        <th>Detail</th>
+                        <th>Checked</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {health.components.map((component) => (
+                        <tr key={component.name}>
+                          <td>{component.name}</td>
+                          <td>
+                            <span className={component.status === "healthy" ? styles.badgeOk : styles.badgeWarn}>
+                              {component.status}
+                            </span>
+                          </td>
+                          <td>{component.detail ?? "—"}</td>
+                          <td>{new Date(component.checkedAt).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === "audit" && (
         <div className={shared.panel}>
           <div className={shared.panelHead}><span className={shared.panelHeadTitle}>{p.tabAudit}</span></div>
           <div className={shared.panelBody}>
+            <p className={styles.muted}>
+              Audit output is metadata-only. Integration secrets and authorization values are redacted and are not displayed here.
+            </p>
             {auditLogs.length === 0 ? (
               <p className={styles.muted}>{isReal ? "No audit entries yet." : p.demoModeBanner}</p>
             ) : (

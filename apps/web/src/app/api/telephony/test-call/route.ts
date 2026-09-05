@@ -30,7 +30,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!can(role, "platform.integrations.manage") && role !== "PLATFORM_SUPER_ADMIN") {
+  if (
+    !can(role, "platform.integrations.manage") &&
+    !can(role, "tenant.telephony.manage") &&
+    !can(role, "agent.dial") &&
+    role !== "PLATFORM_SUPER_ADMIN"
+  ) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

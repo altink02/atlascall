@@ -8,12 +8,14 @@ describe("@atlascall/rbac", () => {
     expect(can("AGENT", "platform.tenants.manage")).toBe(false);
   });
 
-  it("limits agents to desktop/autodial/own callbacks", () => {
+  it("limits agents to desktop/autodial/own callbacks/dial", () => {
     const perms = permissionsFor("AGENT");
     expect(perms).toEqual([
       "agent.desktop",
       "agent.autodial",
       "agent.callbacks.own",
+      "agent.dial",
+      "ops.calls.view",
     ]);
     expect(navForRole("AGENT")).not.toContain("integrations");
     expect(navForRole("AGENT")).not.toContain("platform");

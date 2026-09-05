@@ -31,8 +31,8 @@ export class IntegrationsService implements OnModuleInit {
     return INTEGRATION_CATALOG;
   }
 
-  list() {
-    return this.store.listPublic();
+  list(organizationId?: string) {
+    return this.store.listPublic(organizationId);
   }
 
   get(id: string) {

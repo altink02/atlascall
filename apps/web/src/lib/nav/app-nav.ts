@@ -1,28 +1,43 @@
 import type { Dictionary } from "@/i18n/types";
 import type { NavItemId, RoleCode } from "@atlascall/rbac";
 import { navForRole } from "@atlascall/rbac";
+import { appHref, type AppBasePath } from "./app-base-path";
 
-export const NAV_HREF: Record<NavItemId, string> = {
-  dashboard: "/app",
-  autodialer: "/app/autodialer",
-  agent: "/app/agent",
-  leads: "/app/leads",
-  campaigns: "/app/campaigns",
-  live: "/app/live",
-  callbacks: "/app/callbacks",
-  recordings: "/app/recordings",
-  sales: "/app/sales",
-  reports: "/app/reports",
-  compliance: "/app/compliance",
-  numbers: "/app/numbers",
-  billing: "/app/billing",
-  integrations: "/app/admin/integrations",
+/** Logical paths relative to /app (without base). */
+export const NAV_PATH: Record<NavItemId, string> = {
+  dashboard: "",
+  autodialer: "/autodialer",
+  agent: "/agent",
+  leads: "/leads",
+  campaigns: "/campaigns",
+  live: "/live",
+  callbacks: "/callbacks",
+  recordings: "/recordings",
+  sales: "/sales",
+  reports: "/reports",
+  compliance: "/compliance",
+  numbers: "/numbers",
+  billing: "/billing",
+  integrations: "/integrations/telephony",
   platform: "/platform",
-  support: "/app/support",
-  users: "/app/users",
-  scripts: "/app/scripts",
+  support: "/support",
+  users: "/users",
+  scripts: "/scripts",
   status: "/health",
+  calls: "/calls",
+  teams: "/teams",
+  settings: "/settings",
 };
+
+/** @deprecated prefer NAV_PATH + appHref; kept for tests expecting /app prefixes */
+export const NAV_HREF: Record<NavItemId, string> = Object.fromEntries(
+  (Object.keys(NAV_PATH) as NavItemId[]).map((id) => [
+    id,
+    id === "platform" || id === "status"
+      ? NAV_PATH[id]
+      : `/app${NAV_PATH[id] || ""}` || "/app",
+  ]),
+) as Record<NavItemId, string>;
 
 export const NAV_GROUPS: Record<
   RoleCode,
@@ -30,35 +45,37 @@ export const NAV_GROUPS: Record<
 > = {
   PLATFORM_SUPER_ADMIN: [
     { labelKey: "groupPlatform", items: ["platform", "integrations"] },
-    { labelKey: "groupOperations", items: ["dashboard", "live", "recordings", "reports"] },
-    { labelKey: "groupAccount", items: ["numbers", "billing", "compliance", "status"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live", "calls", "recordings", "reports"] },
+    { labelKey: "groupAccount", items: ["numbers", "billing", "compliance", "settings", "status"] },
   ],
   TENANT_ADMIN: [
     { labelKey: "groupOperations", items: ["dashboard"] },
-    { labelKey: "groupCalling", items: ["agent", "autodialer", "live", "callbacks"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "calls", "live", "callbacks"] },
     { labelKey: "groupData", items: ["leads", "campaigns"] },
-    { labelKey: "groupManagement", items: ["users", "scripts", "sales", "reports", "recordings"] },
-    { labelKey: "groupAccount", items: ["support", "numbers", "billing", "compliance", "status"] },
+    { labelKey: "groupManagement", items: ["users", "teams", "scripts", "sales", "reports", "recordings"] },
+    { labelKey: "groupTelephony", items: ["integrations", "numbers"] },
+    { labelKey: "groupAccount", items: ["support", "billing", "compliance", "settings", "status"] },
   ],
   SUPERVISOR: [
-    { labelKey: "groupOperations", items: ["dashboard", "live"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live", "calls"] },
     { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
     { labelKey: "groupData", items: ["leads", "campaigns"] },
-    { labelKey: "groupManagement", items: ["scripts", "reports", "recordings", "support", "status"] },
+    { labelKey: "groupManagement", items: ["teams", "scripts", "reports", "recordings", "support", "settings", "status"] },
   ],
   AGENT: [
-    { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks", "calls"] },
     { labelKey: "groupData", items: ["leads"] },
-    { labelKey: "groupAccount", items: ["support", "status"] },
+    { labelKey: "groupAccount", items: ["support", "settings", "status"] },
   ],
 };
 
 export const AGENT_BOTTOM_NAV: NavItemId[] = ["agent", "autodialer", "callbacks", "leads"];
 
-export const AGENT_CRITICAL_NAV: NavItemId[] = ["agent", "autodialer", "callbacks", "leads"];
+/** Alias kept for contract tests — same as AGENT_BOTTOM_NAV. */
+export const AGENT_CRITICAL_NAV = AGENT_BOTTOM_NAV;
 
 export function labelForNav(dict: Dictionary, id: NavItemId): string {
-  const map: Record<NavItemId, string> = {
+  const map: Partial<Record<NavItemId, string>> = {
     dashboard: dict.nav.dashboard,
     autodialer: dict.nav.autodialer,
     agent: dict.nav.agentDesktop,
@@ -78,35 +95,52 @@ export function labelForNav(dict: Dictionary, id: NavItemId): string {
     users: dict.nav.users,
     scripts: dict.nav.scripts,
     status: dict.nav.status,
+    calls: dict.nav.calls ?? "Calls",
+    teams: dict.nav.teams ?? "Teams",
+    settings: dict.nav.settings ?? "Settings",
   };
-  return map[id];
+  return map[id] ?? id;
 }
 
 export type VisibleNavItem = { id: NavItemId; href: string; label: string };
 export type VisibleNavGroup = { label: string; items: VisibleNavItem[] };
 
-export function visibleNavForRole(role: RoleCode, dict: Dictionary): VisibleNavGroup[] {
+function hrefFor(id: NavItemId, basePath: AppBasePath): string {
+  if (id === "platform") return "/platform";
+  if (id === "status") return "/health";
+  return appHref(basePath, NAV_PATH[id] || "/");
+}
+
+export function visibleNavForRole(
+  role: RoleCode,
+  dict: Dictionary,
+  basePath: AppBasePath = "/app",
+): VisibleNavGroup[] {
   const allowed = new Set(navForRole(role));
   return NAV_GROUPS[role]
     .map((g) => ({
-      label: String(dict.nav[g.labelKey]),
+      label: String(dict.nav[g.labelKey] ?? g.labelKey),
       items: g.items
         .filter((id) => allowed.has(id))
         .map((id) => ({
           id,
-          href: NAV_HREF[id],
+          href: hrefFor(id, basePath),
           label: labelForNav(dict, id),
         })),
     }))
     .filter((g) => g.items.length > 0);
 }
 
-export function visibleAgentBottomNav(role: RoleCode, dict: Dictionary): VisibleNavItem[] {
+export function visibleAgentBottomNav(
+  role: RoleCode,
+  dict: Dictionary,
+  basePath: AppBasePath = "/app",
+): VisibleNavItem[] {
   if (role !== "AGENT") return [];
   const allowed = new Set(navForRole(role));
   return AGENT_BOTTOM_NAV.filter((id) => allowed.has(id)).map((id) => ({
     id,
-    href: NAV_HREF[id],
+    href: hrefFor(id, basePath),
     label: labelForNav(dict, id),
   }));
 }

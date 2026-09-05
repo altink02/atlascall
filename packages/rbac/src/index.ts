@@ -25,12 +25,16 @@ export type Permission =
   | "tenant.numbers.assign"
   | "tenant.billing.view"
   | "tenant.settings.manage"
+  | "tenant.teams.manage"
+  | "tenant.telephony.manage"
   | "ops.live.view"
   | "ops.recordings.review"
   | "ops.qa.score"
+  | "ops.calls.view"
   | "agent.desktop"
   | "agent.autodial"
   | "agent.callbacks.own"
+  | "agent.dial"
   | "reports.tenant";
 
 const ALL_PLATFORM: Permission[] = [
@@ -45,18 +49,21 @@ const ALL_PLATFORM: Permission[] = [
   "tenant.numbers.assign",
   "tenant.billing.view",
   "tenant.settings.manage",
+  "tenant.teams.manage",
+  "tenant.telephony.manage",
   "ops.live.view",
   "ops.recordings.review",
   "ops.qa.score",
+  "ops.calls.view",
   "agent.desktop",
   "agent.autodial",
   "agent.callbacks.own",
+  "agent.dial",
   "reports.tenant",
 ];
 
 const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
   PLATFORM_SUPER_ADMIN: ALL_PLATFORM,
-  /** Tenant owner / call-center admin (VICIdial ≈ L8). */
   TENANT_ADMIN: [
     "tenant.users.manage",
     "tenant.campaigns.manage",
@@ -64,30 +71,38 @@ const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
     "tenant.numbers.assign",
     "tenant.billing.view",
     "tenant.settings.manage",
+    "tenant.teams.manage",
+    "tenant.telephony.manage",
     "ops.live.view",
     "ops.recordings.review",
     "ops.qa.score",
+    "ops.calls.view",
     "agent.desktop",
     "agent.autodial",
     "agent.callbacks.own",
+    "agent.dial",
     "reports.tenant",
   ],
-  /**
-   * Floor supervisor (VICIdial ≈ L7): live wall, QA/recordings, reports,
-   * leads, coach via agent desktop / dialer — no users, billing, or DIDs.
-   */
   SUPERVISOR: [
     "ops.live.view",
     "ops.recordings.review",
     "ops.qa.score",
+    "ops.calls.view",
     "tenant.leads.manage",
+    "tenant.teams.manage",
     "reports.tenant",
     "agent.desktop",
     "agent.autodial",
     "agent.callbacks.own",
+    "agent.dial",
   ],
-  /** Phone agent (VICIdial ≈ L1): desktop, queue dial, own callbacks only. */
-  AGENT: ["agent.desktop", "agent.autodial", "agent.callbacks.own"],
+  AGENT: [
+    "agent.desktop",
+    "agent.autodial",
+    "agent.callbacks.own",
+    "agent.dial",
+    "ops.calls.view",
+  ],
 };
 
 export function permissionsFor(role: RoleCode): readonly Permission[] {
@@ -121,7 +136,10 @@ export type NavItemId =
   | "users"
   | "scripts"
   | "support"
-  | "status";
+  | "status"
+  | "calls"
+  | "teams"
+  | "settings";
 
 /** Which sidebar items each role sees. */
 export function navForRole(role: RoleCode): NavItemId[] {
@@ -131,12 +149,14 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "platform",
         "dashboard",
         "live",
+        "calls",
         "recordings",
         "reports",
         "numbers",
         "billing",
         "integrations",
         "compliance",
+        "settings",
         "status",
       ];
     case "TENANT_ADMIN":
@@ -144,9 +164,11 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "dashboard",
         "support",
         "users",
+        "teams",
         "scripts",
         "campaigns",
         "leads",
+        "calls",
         "agent",
         "autodialer",
         "live",
@@ -155,8 +177,10 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "sales",
         "reports",
         "numbers",
+        "integrations",
         "billing",
         "compliance",
+        "settings",
         "status",
       ];
     case "SUPERVISOR":
@@ -165,6 +189,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "support",
         "scripts",
         "live",
+        "calls",
         "recordings",
         "leads",
         "campaigns",
@@ -172,10 +197,22 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "autodialer",
         "reports",
         "agent",
+        "teams",
+        "settings",
         "status",
       ];
     case "AGENT":
-      return ["dashboard", "agent", "autodialer", "callbacks", "leads", "support", "status"];
+      return [
+        "dashboard",
+        "agent",
+        "autodialer",
+        "callbacks",
+        "leads",
+        "calls",
+        "support",
+        "settings",
+        "status",
+      ];
   }
 }
 

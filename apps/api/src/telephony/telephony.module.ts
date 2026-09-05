@@ -1,10 +1,11 @@
 import { Module } from "@nestjs/common";
-import { TelephonyService } from "./telephony.service.js";
-import { TelephonyWebhookController } from "./telephony.webhook.controller.js";
+import { IntegrationsModule } from "../integrations/integrations.module.js";
 import { TelephonyController } from "./telephony.controller.js";
+import { TelephonyService } from "./telephony.service.js";
 
 @Module({
-  controllers: [TelephonyWebhookController, TelephonyController],
+  imports: [IntegrationsModule],
+  controllers: [TelephonyController],
   providers: [TelephonyService],
   exports: [TelephonyService],
 })

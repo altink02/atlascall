@@ -16,6 +16,8 @@ import { requireIntegrationPepper, sealSecret, unsealSecret } from "./secret-cry
 
 type StoredRow = {
   definitionId: string;
+  /** "" = platform-global / legacy */
+  organizationId: string;
   enabled: boolean;
   settings: Record<string, string | boolean>;
   /** obfuscated storage — sealed with server pepper; NEVER returned in API responses */
@@ -25,6 +27,10 @@ type StoredRow = {
   lastTestDetail?: string;
   updatedAt: string;
 };
+
+function rowKey(organizationId: string, definitionId: string): string {
+  return organizationId ? `${organizationId}__${definitionId}` : definitionId;
+}
 
 type StoreFile = {
   version: 1;
@@ -66,8 +72,12 @@ export class IntegrationStore {
       }
       const store = this.read();
       for (const row of rows) {
-        store.rows[row.id] = {
-          definitionId: row.id,
+        const definitionId = row.definitionId || row.id;
+        const organizationId = row.organizationId ?? "";
+        const key = row.id || rowKey(organizationId, definitionId);
+        store.rows[key] = {
+          definitionId,
+          organizationId,
           enabled: row.enabled,
           settings: (row.settingsJson ?? {}) as Record<string, string | boolean>,
           sealedSecrets: (row.sealedSecretsJson ?? {}) as Record<string, string>,
@@ -97,10 +107,14 @@ export class IntegrationStore {
       } catch {
         /* keep unknown */
       }
+      const organizationId = row.organizationId ?? "";
+      const id = rowKey(organizationId, row.definitionId);
       await this.prisma.integrationConfig.upsert({
-        where: { id: row.definitionId },
+        where: { id },
         create: {
-          id: row.definitionId,
+          id,
+          definitionId: row.definitionId,
+          organizationId,
           category,
           enabled: row.enabled,
           settingsJson: row.settings as Prisma.InputJsonValue,
@@ -110,6 +124,8 @@ export class IntegrationStore {
           lastTestDetail: row.lastTestDetail ?? null,
         },
         update: {
+          definitionId: row.definitionId,
+          organizationId,
           category,
           enabled: row.enabled,
           settingsJson: row.settings as Prisma.InputJsonValue,
@@ -125,25 +141,40 @@ export class IntegrationStore {
     }
   }
 
-  listPublic(): IntegrationConfigPublic[] {
+  listPublic(organizationId?: string): IntegrationConfigPublic[] {
     const store = this.read();
+    const org = organizationId ?? "";
     return INTEGRATION_CATALOG.map((def) => {
-      const row = store.rows[def.id] ?? defaultRow(def.id);
-      return this.toPublic(def.id, row);
+      const key = rowKey(org, def.id);
+      const row =
+        store.rows[key] ??
+        (org ? undefined : store.rows[def.id]) ??
+        defaultRow(def.id, false, org);
+      return this.toPublic(key || def.id, row);
     });
   }
 
-  getPublic(definitionId: string): IntegrationConfigPublic {
-    getDefinition(definitionId);
+  getPublic(id: string): IntegrationConfigPublic {
     const store = this.read();
-    const row = store.rows[definitionId] ?? defaultRow(definitionId);
-    return this.toPublic(definitionId, row);
+    const existing = store.rows[id];
+    if (existing) {
+      getDefinition(existing.definitionId);
+      return this.toPublic(id, existing);
+    }
+    getDefinition(id);
+    const row = defaultRow(id);
+    return this.toPublic(id, row);
   }
 
   upsert(input: UpsertIntegrationInput): IntegrationConfigPublic {
     const def = getDefinition(input.definitionId);
+    const organizationId = input.organizationId ?? "";
+    const key = rowKey(organizationId, def.id);
     const store = this.read();
-    const existing = store.rows[def.id] ?? defaultRow(def.id);
+    const existing =
+      store.rows[key] ??
+      (!organizationId ? store.rows[def.id] : undefined) ??
+      defaultRow(def.id, false, organizationId);
 
     const split = splitSettingsAndSecrets(def, {
       ...input.settings,
@@ -162,6 +193,7 @@ export class IntegrationStore {
 
     const row: StoredRow = {
       definitionId: def.id,
+      organizationId,
       enabled: input.enabled,
       settings: { ...existing.settings, ...split.settings },
       sealedSecrets,
@@ -171,24 +203,28 @@ export class IntegrationStore {
       ...(existing.lastTestDetail !== undefined ? { lastTestDetail: existing.lastTestDetail } : {}),
     };
 
-    store.rows[def.id] = row;
+    store.rows[key] = row;
     this.write(store);
-    return this.toPublic(def.id, row);
+    return this.toPublic(key, row);
   }
 
   /** Save + wait for Postgres so refresh/redeploy keeps state. */
   async upsertDurable(input: UpsertIntegrationInput): Promise<IntegrationConfigPublic> {
     const pub = this.upsert(input);
     const store = this.read();
-    const row = store.rows[input.definitionId];
+    const organizationId = input.organizationId ?? "";
+    const key = rowKey(organizationId, input.definitionId);
+    const row = store.rows[key];
     if (row) await this.persistRow(row);
     return pub;
   }
 
-  test(definitionId: string): IntegrationTestResult {
-    const def = getDefinition(definitionId);
+  test(id: string): IntegrationTestResult {
     const store = this.read();
-    const row = store.rows[definitionId] ?? defaultRow(definitionId);
+    const existing = store.rows[id];
+    const definitionId = existing?.definitionId ?? id;
+    const def = getDefinition(definitionId);
+    const row = existing ?? defaultRow(definitionId);
     const secretsConfigured = Object.keys(row.sealedSecrets);
     const result = testIntegration({
       definition: def,
@@ -201,15 +237,15 @@ export class IntegrationStore {
     row.lastTestOk = result.ok;
     row.lastTestDetail = result.detail;
     row.updatedAt = new Date().toISOString();
-    store.rows[definitionId] = row;
+    store.rows[id] = row;
     this.write(store);
     return result;
   }
 
-  async testDurable(definitionId: string): Promise<IntegrationTestResult> {
-    const result = this.test(definitionId);
+  async testDurable(id: string): Promise<IntegrationTestResult> {
+    const result = this.test(id);
     const store = this.read();
-    const row = store.rows[definitionId];
+    const row = store.rows[id];
     if (row) await this.persistRow(row);
     return result;
   }
@@ -259,16 +295,16 @@ export class IntegrationStore {
   }
 
   /** Internal — adapters will call this later. Not exposed on HTTP. */
-  revealSecret(definitionId: string, key: string): string | undefined {
+  revealSecret(id: string, key: string): string | undefined {
     const store = this.read();
-    const row = store.rows[definitionId];
+    const row = store.rows[id];
     const sealed = row?.sealedSecrets[key];
     if (!sealed) return undefined;
     return unsealSecret(sealed, this.pepper);
   }
 
-  private toPublic(definitionId: string, row: StoredRow): IntegrationConfigPublic {
-    const def = getDefinition(definitionId);
+  private toPublic(storeId: string, row: StoredRow): IntegrationConfigPublic {
+    const def = getDefinition(row.definitionId);
     const secretsConfigured = Object.keys(row.sealedSecrets);
     const status = deriveStatus({
       definition: def,
@@ -279,8 +315,8 @@ export class IntegrationStore {
     });
 
     const pub: IntegrationConfigPublic = {
-      id: definitionId,
-      definitionId,
+      id: storeId,
+      definitionId: row.definitionId,
       category: def.category,
       enabled: row.enabled,
       status,
@@ -312,7 +348,7 @@ function defaultRows(): Record<string, StoredRow> {
   return rows;
 }
 
-function defaultRow(definitionId: string, enabled = false): StoredRow {
+function defaultRow(definitionId: string, enabled = false, organizationId = ""): StoredRow {
   const def = getDefinition(definitionId);
   const settings: Record<string, string | boolean> = {};
   for (const f of def.fields) {
@@ -327,6 +363,7 @@ function defaultRow(definitionId: string, enabled = false): StoredRow {
   }
   return {
     definitionId,
+    organizationId,
     enabled,
     settings,
     sealedSecrets: {},

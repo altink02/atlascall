@@ -403,7 +403,7 @@ export class DialerService {
       }
     }
 
-    if (call.campaignId) {
+    if (call.campaignId && call.leadId) {
       await prisma.dialerHopperEntry.deleteMany({
         where: { campaignId: call.campaignId, leadId: call.leadId },
       });

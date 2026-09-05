@@ -31,6 +31,7 @@ import {
 } from "@/components/softphone/call-control-icons";
 import { SoftphonePanel } from "@/components/softphone/softphone-panel";
 import { ManualDialPad } from "@/components/softphone/manual-dial-pad";
+import { Dialer } from "@/components/dialer/dialer";
 import { demoPersonaForRole } from "@/lib/demo-persona";
 import type { AuthMode } from "@/auth/session-config";
 import { AGENT_CRITICAL_UI, fetchSipConfig, isRealModeBlocked, type SipLoadResult } from "@/lib/telephony/sip-client";
@@ -1115,6 +1116,17 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 keypad: ui.keypad,
               }}
             />
+            ) : null}
+
+            {authMode === "real" ? (
+              <div className={styles.card} data-testid="agent-server-dialer">
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>Outbound dialer</h2>
+                </div>
+                <div className={styles.cardBody}>
+                  <Dialer authMode={authMode} destination={lead.phone} />
+                </div>
+              </div>
             ) : null}
 
             <div className={styles.leadCard} data-testid={AGENT_CRITICAL_UI.lead}>

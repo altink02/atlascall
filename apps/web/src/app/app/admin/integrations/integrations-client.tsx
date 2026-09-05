@@ -14,7 +14,7 @@ import {
   testDemoIntegration,
   upsertDemoIntegration,
 } from "@/demo/integrations-store";
-import { SipTestCallPanel } from "./sip-test-call";
+import Link from "next/link";
 
 type Field = {
   key: string;
@@ -124,8 +124,7 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
             nextConfigs.find((c) => c.enabled && c.definitionId !== "numbers.mock")?.definitionId ??
             nextConfigs.find((c) => c.enabled)?.definitionId ??
             nextCatalog.find((d) => d.id !== "numbers.mock")?.id ??
-            nextCatalog[0]?.id ||
-            "";
+            (nextCatalog[0]?.id || "");
           return preferred;
         });
         return;
@@ -161,8 +160,7 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
           nextConfigs.find((c) => c.enabled && c.definitionId !== "numbers.mock")?.definitionId ??
           nextConfigs.find((c) => c.enabled)?.definitionId ??
           nextCatalog.find((d) => d.id !== "numbers.mock")?.id ??
-          nextCatalog[0]?.id ||
-          "";
+          (nextCatalog[0]?.id || "");
         return preferred;
       });
     } catch {
@@ -342,7 +340,10 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
 
       {error ? <p className={styles.warn}>{error}</p> : null}
 
-      <SipTestCallPanel />
+      <p className={shared.bannerLive}>
+        SIP trunk test calls moved to{" "}
+        <Link href="/app/integrations/telephony">Telephony integrations</Link>.
+      </p>
 
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
@@ -516,6 +517,10 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
                   {busy ? dict.common.testing : dict.common.test}
                 </button>
               </footer>
+              <p className={styles.fine}>
+                “Test” validates stored configuration only. It is a non-billable check and does not
+                place a live call. Use Telephony integrations for an explicit outbound test call.
+              </p>
 
               {message ? (
                 <p className={messageKind === "ok" ? styles.toastOk : messageKind === "err" ? styles.toastErr : styles.toastInfo}>

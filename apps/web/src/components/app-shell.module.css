@@ -485,9 +485,56 @@
   }
 }
 
-@media (max-width: 640px) {
-  .asideNote,
-  .cmdHint {
-    display: none;
-  }
+.userMenuWrap {
+  position: relative;
+  margin-left: 0.35rem;
 }
+
+.userMenuBtn {
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  padding: 0.35rem 0.65rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.userMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  min-width: 11rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  z-index: 50;
+}
+
+.userMenu a,
+.logoutMenuItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.userMenu a:hover,
+.logoutMenuItem:hover {
+  background: var(--bg);
+}
+

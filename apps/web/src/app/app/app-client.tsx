@@ -8,7 +8,9 @@ import local from "./app-client.module.css";
 import { useDictionary } from "@/i18n/client-dict";
 import type { AuthMode } from "@/auth/session-config";
 import { proxyJson, type ReportsSummary } from "@/lib/live-api";
+import { appHref, type AppBasePath } from "@/lib/nav/app-base-path";
 import { DEMO_AGENTS, DEMO_CAMPAIGNS } from "@/demo/seed";
+import type { RoleCode } from "@atlascall/rbac";
 
 const HOURS = ["08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18"];
 const CALLS_DATA = [3, 12, 24, 31, 18, 8, 28, 35, 22, 15, 6];
@@ -16,15 +18,20 @@ const TALK_DATA = [5, 18, 32, 45, 22, 10, 38, 48, 30, 20, 8];
 const maxCalls = Math.max(...CALLS_DATA);
 const maxTalk = Math.max(...TALK_DATA);
 
-type Props = { authMode: AuthMode };
+type Props = {
+  authMode: AuthMode;
+  role: RoleCode;
+  basePath: AppBasePath;
+};
 
-export function AppClient({ authMode }: Props) {
+export function AppClient({ authMode, role, basePath }: Props) {
   const dict = useDictionary();
   const d = dict.dashboard;
   const nav = dict.nav;
   const isLive = authMode === "real";
   const [summary, setSummary] = useState<ReportsSummary | null>(null);
   const [loading, setLoading] = useState(isLive);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLive) return;
@@ -33,88 +40,161 @@ export function AppClient({ authMode }: Props) {
     void (async () => {
       setLoading(true);
       const res = await proxyJson<ReportsSummary>(`reports/summary?from=${from}&to=${to}`);
-      if (res.ok && res.data) setSummary(res.data);
+      if (res.ok && res.data) {
+        setSummary(res.data);
+        setSummaryError(null);
+      } else {
+        setSummary(null);
+        setSummaryError(res.error ?? "Live summary is unavailable.");
+      }
       setLoading(false);
     })();
   }, [isLive]);
 
-  const quickLinks = [
-    { href: "/app/autodialer", label: nav.autodialer, desc: d.moduleDescAutodialer },
-    { href: "/app/agent", label: nav.agentDesktop, desc: d.moduleDescAgent },
-    { href: "/app/leads", label: nav.leads, desc: d.moduleDescLeads },
-    { href: "/app/campaigns", label: nav.campaigns, desc: d.moduleDescCampaigns },
-    { href: "/app/sales", label: nav.sales, desc: d.moduleDescSales },
-    { href: "/app/compliance", label: nav.compliance, desc: d.moduleDescCompliance },
-    { href: "/app/live", label: nav.live, desc: d.moduleDescLive },
-    { href: "/app/reports", label: nav.reports, desc: d.moduleDescReports },
-  ];
+  const href = (path: string) => appHref(basePath, path);
+  const quickLinksByRole: Record<RoleCode, { href: string; label: string; desc: string }[]> = {
+    PLATFORM_SUPER_ADMIN: [
+      { href: "/platform", label: nav.platform, desc: "Tenant health, provisioning, and platform operations" },
+    ],
+    TENANT_ADMIN: [
+      { href: href("/users"), label: "Agents", desc: "Manage agents and account access" },
+      { href: href("/calls"), label: nav.calls, desc: "Review live call records" },
+      { href: href("/campaigns"), label: nav.campaigns, desc: d.moduleDescCampaigns },
+      { href: href("/teams"), label: nav.teams, desc: "Organize agents and supervisors" },
+      { href: href("/integrations/telephony"), label: nav.integrations, desc: "Configure telephony providers" },
+    ],
+    SUPERVISOR: [
+      { href: href("/live"), label: nav.live, desc: d.moduleDescLive },
+      { href: href("/teams"), label: nav.teams, desc: "Monitor team assignments" },
+      { href: href("/calls"), label: nav.calls, desc: "Review team call activity" },
+      { href: href("/campaigns"), label: nav.campaigns, desc: d.moduleDescCampaigns },
+    ],
+    AGENT: [
+      { href: href("/agent"), label: nav.agentDesktop, desc: d.moduleDescAgent },
+      { href: href("/leads"), label: nav.leads, desc: d.moduleDescLeads },
+      { href: href("/calls"), label: nav.calls, desc: "Review your call activity" },
+      { href: href("/autodialer"), label: nav.autodialer, desc: d.moduleDescAutodialer },
+    ],
+  };
+  const quickLinks = quickLinksByRole[role];
+  const welcomeCopy: Record<RoleCode, { title: string; subtitle: string }> = {
+    PLATFORM_SUPER_ADMIN: {
+      title: "Platform operations",
+      subtitle: "Monitor tenant health and manage platform-wide operations.",
+    },
+    TENANT_ADMIN: {
+      title: "Tenant operations",
+      subtitle: "Manage agents, campaigns, teams, calls, and integrations.",
+    },
+    SUPERVISOR: {
+      title: "Team overview",
+      subtitle: "Track team performance, live activity, calls, and campaigns.",
+    },
+    AGENT: {
+      title: "Your calling workspace",
+      subtitle: "Open your desktop, work assigned leads, and review your calls.",
+    },
+  };
+  const welcome = welcomeCopy[role];
 
-  const stats = isLive && summary
+  const hasSummary = Boolean(isLive && summary);
+  const showDemoCharts = !isLive;
+
+  const stats = hasSummary
     ? [
-        { label: d.statCallsToday, value: String(summary.overview.totalCalls), sub: d.statCallsSub },
-        { label: d.statConnected, value: String(summary.overview.answered), sub: d.statConnectedSub },
-        { label: d.statMinutes, value: String(summary.overview.totalTalkMinutes), sub: d.statMinutesSub },
-        { label: d.statDids, value: String(summary.overview.activeCampaigns), sub: d.statDidsSub },
-        { label: d.statAgentsOnline, value: String(summary.agentPerformance.length), sub: d.statAgentsSub },
-        { label: d.statRevenue, value: `${summary.overview.connectRate}%`, sub: d.statRevenueSub },
+        { label: d.statCallsToday, value: String(summary!.overview.totalCalls), sub: d.statCallsSub },
+        { label: d.statConnected, value: String(summary!.overview.answered), sub: d.statConnectedSub },
+        { label: d.statMinutes, value: String(summary!.overview.totalTalkMinutes), sub: d.statMinutesSub },
+        { label: d.statDids, value: String(summary!.overview.activeCampaigns), sub: d.statDidsSub },
+        { label: d.statAgentsOnline, value: String(summary!.agentPerformance.length), sub: d.statAgentsSub },
+        { label: d.statRevenue, value: `${summary!.overview.connectRate}%`, sub: d.statRevenueSub },
       ]
-    : [
-        { label: d.statAgentsOnline, value: "3 / 10", sub: d.statAgentsSub },
-        { label: d.statDids, value: "1 / 5", sub: d.statDidsSub },
-        { label: d.statMinutes, value: "2,847", sub: d.statMinutesSub },
-        { label: d.statCallsToday, value: "248", sub: d.statCallsSub },
-        { label: d.statConnected, value: "61", sub: d.statConnectedSub },
-        { label: d.statRevenue, value: "1,240 €", sub: d.statRevenueSub },
-      ];
+    : isLive
+      ? [
+          { label: d.statCallsToday, value: "—", sub: "No summary yet" },
+          { label: d.statConnected, value: "—", sub: "No summary yet" },
+          { label: d.statMinutes, value: "—", sub: "No summary yet" },
+          { label: d.statDids, value: "—", sub: "No summary yet" },
+          { label: d.statAgentsOnline, value: "—", sub: "No summary yet" },
+          { label: d.statRevenue, value: "—", sub: "No summary yet" },
+        ]
+      : [
+          { label: d.statAgentsOnline, value: "3 / 10", sub: d.statAgentsSub },
+          { label: d.statDids, value: "1 / 5", sub: d.statDidsSub },
+          { label: d.statMinutes, value: "2,847", sub: d.statMinutesSub },
+          { label: d.statCallsToday, value: "248", sub: d.statCallsSub },
+          { label: d.statConnected, value: "61", sub: d.statConnectedSub },
+          { label: d.statRevenue, value: "1,240 €", sub: d.statRevenueSub },
+        ];
 
-  const agentRows = isLive && summary?.agentPerformance.length
-    ? summary.agentPerformance.slice(0, 5).map((a) => ({
+  const agentRows = hasSummary && summary!.agentPerformance.length
+    ? summary!.agentPerformance.slice(0, 5).map((a) => ({
         name: a.agentName,
         calls: a.calls,
         rate: a.connectRate,
       }))
-    : [
-        { name: "Marie Agent", calls: 47, rate: 30 },
-        { name: "Luc Agent", calls: 38, rate: 24 },
-        { name: "Sofia Agent", calls: 29, rate: 28 },
-      ];
+    : isLive
+      ? []
+      : [
+          { name: "Marie Agent", calls: 47, rate: 30 },
+          { name: "Luc Agent", calls: 38, rate: 24 },
+          { name: "Sofia Agent", calls: 29, rate: 28 },
+        ];
 
-  const campaignRows = isLive && summary?.campaignPerformance.length
-    ? summary.campaignPerformance.filter((c) => c.state === "running" || c.state === "paused").slice(0, 4)
-    : DEMO_CAMPAIGNS.map((c) => ({
-        name: c.name,
-        state: c.state,
-        leads: c.leads,
-        connectRate: c.leads ? Math.round((c.answered / c.leads) * 100) : 0,
-      }));
+  const campaignRows = hasSummary && summary!.campaignPerformance.length
+    ? summary!.campaignPerformance.filter((c) => c.state === "running" || c.state === "paused").slice(0, 4)
+    : isLive
+      ? []
+      : DEMO_CAMPAIGNS.map((c) => ({
+          name: c.name,
+          state: c.state,
+          leads: c.leads,
+          connectRate: c.leads ? Math.round((c.answered / c.leads) * 100) : 0,
+        }));
 
   return (
     <div className={shared.page}>
       <header className={shared.hero}>
         <div>
           <p className={shared.eyebrow}>{nav.dashboard}</p>
-          <h1 className={shared.heroTitle}>{d.welcome}</h1>
-          <p className={shared.heroLead}>{d.subtitle}</p>
+          <h1 className={shared.heroTitle}>{welcome.title}</h1>
+          <p className={shared.heroLead}>{welcome.subtitle}</p>
         </div>
         <div className={shared.heroActions}>
-          <Link href="/app/autodialer" className={shared.btnPrimary}>
-            {d.openAutodialer}
-          </Link>
-          <Link href="/app/agent" className={shared.btnSecondary}>
-            {d.agentDesktop}
-          </Link>
-          <Link href="/app/live" className={shared.btnGhost}>
-            {d.viewLive}
-          </Link>
+          {quickLinks.slice(0, 3).map((link, index) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={index === 0 ? shared.btnPrimary : index === 1 ? shared.btnSecondary : shared.btnGhost}
+            >
+              {link.label}
+            </Link>
+          ))}
         </div>
       </header>
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
       {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
+      {isLive && summaryError && !loading ? (
+        <p className={shared.bannerDemo}>
+          Could not load live summary: {summaryError}
+        </p>
+      ) : null}
+      {isLive && !loading && !summaryError && !summary ? (
+        <p className={shared.bannerLive}>No live summary is available for this period.</p>
+      ) : null}
 
       <div className={local.liveStrip}>
         <span className={local.liveDot} aria-hidden="true" />
-        <span>{isLive && !loading ? d.agentsActive : `${DEMO_AGENTS.filter((a) => a.status !== "break").length} ${d.agentsActive}`}</span>
+        <span>
+          {isLive
+            ? loading
+              ? "Loading live summary…"
+              : hasSummary
+                ? `${summary!.agentPerformance.length} agents in this summary`
+                : "No live agent summary"
+            : `${DEMO_AGENTS.filter((a) => a.status !== "break").length} ${d.agentsActive}`}
+        </span>
       </div>
 
       <div className={shared.compactStats}>
@@ -144,40 +224,42 @@ export function AppClient({ authMode }: Props) {
         </div>
       </section>
 
-      <div className={local.chartsRow}>
-        <div className={local.chartCard}>
-          <div className={local.chartHeader}>
-            <h3>{d.callsPerHour}</h3>
-            <span className={local.chartSubtitle}>{isLive ? d.today : `${d.today} · ${dict.common.modeDemo}`}</span>
-          </div>
-          <div className={styles.chartArea}>
-            <div className={styles.chartBars}>
-              {CALLS_DATA.map((v, i) => (
-                <div key={i} className={styles.chartBar} style={{ height: `${(v / maxCalls) * 100}%` }} title={`${v} @ ${HOURS[i]}h`} />
-              ))}
+      {showDemoCharts ? (
+        <div className={local.chartsRow}>
+          <div className={local.chartCard}>
+            <div className={local.chartHeader}>
+              <h3>{d.callsPerHour}</h3>
+              <span className={local.chartSubtitle}>{`${d.today} · ${dict.common.modeDemo}`}</span>
             </div>
-            <div className={styles.chartLabels}>
-              {HOURS.map((h) => <span key={h} className={styles.chartLabel}>{h}h</span>)}
+            <div className={styles.chartArea}>
+              <div className={styles.chartBars}>
+                {CALLS_DATA.map((v, i) => (
+                  <div key={i} className={styles.chartBar} style={{ height: `${(v / maxCalls) * 100}%` }} title={`${v} @ ${HOURS[i]}h`} />
+                ))}
+              </div>
+              <div className={styles.chartLabels}>
+                {HOURS.map((h) => <span key={h} className={styles.chartLabel}>{h}h</span>)}
+              </div>
+            </div>
+          </div>
+          <div className={local.chartCard}>
+            <div className={local.chartHeader}>
+              <h3>{d.talkTimePerHour}</h3>
+              <span className={local.chartSubtitle}>{dict.common.minutes}</span>
+            </div>
+            <div className={styles.chartArea}>
+              <div className={styles.chartBars}>
+                {TALK_DATA.map((v, i) => (
+                  <div key={i} className={styles.chartBar} style={{ height: `${(v / maxTalk) * 100}%` }} />
+                ))}
+              </div>
+              <div className={styles.chartLabels}>
+                {HOURS.map((h) => <span key={h} className={styles.chartLabel}>{h}h</span>)}
+              </div>
             </div>
           </div>
         </div>
-        <div className={local.chartCard}>
-          <div className={local.chartHeader}>
-            <h3>{d.talkTimePerHour}</h3>
-            <span className={local.chartSubtitle}>{dict.common.minutes}</span>
-          </div>
-          <div className={styles.chartArea}>
-            <div className={styles.chartBars}>
-              {TALK_DATA.map((v, i) => (
-                <div key={i} className={styles.chartBar} style={{ height: `${(v / maxTalk) * 100}%` }} />
-              ))}
-            </div>
-            <div className={styles.chartLabels}>
-              {HOURS.map((h) => <span key={h} className={styles.chartLabel}>{h}h</span>)}
-            </div>
-          </div>
-        </div>
-      </div>
+      ) : null}
 
       <div className={local.bottomRow}>
         <div className={shared.panel}>
@@ -185,52 +267,64 @@ export function AppClient({ authMode }: Props) {
             <span className={shared.panelHeadTitle}>{d.agentPerformance}</span>
           </div>
           <div className={shared.panelBody}>
-            <div className={local.agentList}>
-              {agentRows.map(({ name, calls, rate }) => (
-                <div key={name} className={local.agentRow}>
-                  <div className={local.agentAvatar}>{name.charAt(0)}</div>
-                  <div className={local.agentInfo}>
-                    <div className={local.agentName}>{name}</div>
-                    <div className={local.agentMeta}>{calls} {d.callsTodayLabel}</div>
-                  </div>
-                  <div className={local.agentProgress}>
-                    <div className={local.progressBar}>
-                      <div className={local.progressFill} style={{ width: `${Math.min(rate, 100)}%` }} />
+            {agentRows.length === 0 ? (
+              <p className={shared.heroLead}>
+                {isLive ? "No agent performance data for your role or period." : "—"}
+              </p>
+            ) : (
+              <div className={local.agentList}>
+                {agentRows.map(({ name, calls, rate }) => (
+                  <div key={name} className={local.agentRow}>
+                    <div className={local.agentAvatar}>{name.charAt(0)}</div>
+                    <div className={local.agentInfo}>
+                      <div className={local.agentName}>{name}</div>
+                      <div className={local.agentMeta}>{calls} {d.callsTodayLabel}</div>
                     </div>
-                    <span className={local.progressLabel}>{rate}%</span>
+                    <div className={local.agentProgress}>
+                      <div className={local.progressBar}>
+                        <div className={local.progressFill} style={{ width: `${Math.min(rate, 100)}%` }} />
+                      </div>
+                      <span className={local.progressLabel}>{rate}%</span>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         <div className={shared.panel}>
           <div className={shared.panelHead}>
             <span className={shared.panelHeadTitle}>{d.activeCampaigns}</span>
-            <Link href="/app/campaigns" className={local.panelLink}>{d.manage}</Link>
+            <Link href={href("/campaigns")} className={local.panelLink}>{d.manage}</Link>
           </div>
           <div className={shared.panelBody}>
-            <div className={local.campaignList}>
-              {campaignRows.map((row) => {
-                const name = "name" in row ? row.name : (row as { name: string }).name;
-                const state = row.state;
-                const leads = "leads" in row ? row.leads : 0;
-                const rate = "connectRate" in row ? row.connectRate : ("answered" in row ? Math.round(((row as { answered: number; leads: number }).answered / (row as { leads: number }).leads) * 100) : 0);
-                return (
-                  <div key={name} className={local.campaignRow}>
-                    <div className={local.campaignInfo}>
-                      <div className={local.campaignName}>{name}</div>
-                      <div className={local.campaignMeta}>{leads} {d.leadsUnit}</div>
+            {campaignRows.length === 0 ? (
+              <p className={shared.heroLead}>
+                {isLive ? "No active campaigns in this summary." : "—"}
+              </p>
+            ) : (
+              <div className={local.campaignList}>
+                {campaignRows.map((row) => {
+                  const name = "name" in row ? row.name : (row as { name: string }).name;
+                  const state = row.state;
+                  const leads = "leads" in row ? row.leads : 0;
+                  const rate = "connectRate" in row ? row.connectRate : ("answered" in row ? Math.round(((row as { answered: number; leads: number }).answered / (row as { leads: number }).leads) * 100) : 0);
+                  return (
+                    <div key={name} className={local.campaignRow}>
+                      <div className={local.campaignInfo}>
+                        <div className={local.campaignName}>{name}</div>
+                        <div className={local.campaignMeta}>{leads} {d.leadsUnit}</div>
+                      </div>
+                      <div className={local.campaignStats}>
+                        <span className={local.campaignRate}>{rate}%</span>
+                        <span className={state === "running" ? shared.badgeSuccess : shared.badgeWarn}>{state}</span>
+                      </div>
                     </div>
-                    <div className={local.campaignStats}>
-                      <span className={local.campaignRate}>{rate}%</span>
-                      <span className={state === "running" ? shared.badgeSuccess : shared.badgeWarn}>{state}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -240,11 +334,13 @@ export function AppClient({ authMode }: Props) {
           <h2>{d.recentActivity}</h2>
         </div>
         <div className={styles.activityList}>
-          {(isLive && summary
-            ? [
-                { text: <><strong>{summary.overview.totalCalls}</strong> calls in selected period</>, time: d.today },
-                { text: <><strong>{summary.overview.activeCampaigns}</strong> active campaigns</>, time: d.today },
-              ]
+          {(isLive
+            ? hasSummary
+              ? [
+                  { text: <><strong>{summary!.overview.totalCalls}</strong> calls in selected period</>, time: d.today },
+                  { text: <><strong>{summary!.overview.activeCampaigns}</strong> active campaigns</>, time: d.today },
+                ]
+              : [{ text: <>No recent activity summary available.</>, time: d.today }]
             : [
                 { text: <><strong>Marie Agent</strong> connected with <strong>Camille Dupont</strong> · 2m 22s</>, time: "2 min ago" },
                 { text: <><strong>Callback</strong> scheduled: <strong>Jonas Berg</strong> tomorrow 10:00</>, time: "8 min ago" },

@@ -26,9 +26,46 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
     return can(role, "tenant.users.manage") || role === "PLATFORM_SUPER_ADMIN";
   }
   if (path.startsWith("admin/integrations")) {
+    if (method === "GET" || /\/test$/.test(path)) {
+      return (
+        can(role, "platform.integrations.manage") ||
+        can(role, "tenant.telephony.manage")
+      );
+    }
     return can(role, "platform.integrations.manage");
   }
-  if (path.startsWith("numbers/")) {
+  if (path.startsWith("teams")) {
+    if (method === "GET") {
+      return can(role, "ops.live.view") || can(role, "tenant.teams.manage");
+    }
+    return can(role, "tenant.teams.manage");
+  }
+  if (path.startsWith("calls")) {
+    if (method === "GET") {
+      return can(role, "ops.calls.view") || can(role, "agent.dial");
+    }
+    return can(role, "agent.autodial") || can(role, "agent.desktop") || can(role, "agent.dial");
+  }
+  if (path.startsWith("caller-ids")) {
+    if (method === "GET") {
+      return (
+        can(role, "ops.calls.view") ||
+        can(role, "agent.dial") ||
+        can(role, "tenant.telephony.manage") ||
+        role === "PLATFORM_SUPER_ADMIN"
+      );
+    }
+    return can(role, "tenant.telephony.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
+  if (path.startsWith("telephony")) {
+    return (
+      can(role, "platform.integrations.manage") ||
+      can(role, "tenant.telephony.manage") ||
+      can(role, "agent.dial") ||
+      role === "PLATFORM_SUPER_ADMIN"
+    );
+  }
+  if (path.startsWith("numbers")) {
     return (
       can(role, "platform.numbers.global") ||
       can(role, "tenant.numbers.assign") ||
@@ -62,9 +99,6 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
     }
     return can(role, "tenant.leads.manage") || role === "SUPERVISOR";
   }
-  if (path.startsWith("calls/")) {
-    return can(role, "agent.autodial") || can(role, "agent.desktop");
-  }
   if (path.startsWith("callbacks")) {
     return can(role, "agent.callbacks.own") || can(role, "tenant.leads.manage") || can(role, "ops.live.view");
   }
@@ -83,9 +117,6 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("dialer/")) {
     return can(role, "agent.autodial") || can(role, "agent.desktop") || can(role, "tenant.campaigns.manage");
   }
-  if (path.startsWith("telephony/")) {
-    return can(role, "platform.integrations.manage") || role === "PLATFORM_SUPER_ADMIN";
-  }
   if (path.startsWith("live/")) {
     return can(role, "ops.live.view");
   }
@@ -100,6 +131,9 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   }
   if (path.startsWith("audit/")) {
     return can(role, "platform.tenants.manage") || can(role, "tenant.settings.manage");
+  }
+  if (path === "health" || path.startsWith("health/")) {
+    return role === "PLATFORM_SUPER_ADMIN";
   }
   return false;
 }
@@ -147,6 +181,10 @@ async function proxy(request: NextRequest, path: string) {
     if (contentType) headers.set("content-type", contentType);
     if (mode === "real" && token) {
       headers.set("Authorization", `Bearer ${token}`);
+    }
+    if (path === "health" || path.startsWith("health/")) {
+      const healthToken = process.env.HEALTH_INTERNAL_SECRET?.trim();
+      if (healthToken) headers.set("x-health-token", healthToken);
     }
 
     const init: RequestInit = {

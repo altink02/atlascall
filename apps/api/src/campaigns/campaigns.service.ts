@@ -67,6 +67,8 @@ export class CampaignsService {
     name: string;
     description: string | null;
     scriptId: string | null;
+    integrationId: string | null;
+    callerIdId: string | null;
     dialMode: string;
     state: CampaignState;
     phoneNumberId: string | null;
@@ -90,6 +92,8 @@ export class CampaignsService {
       name: row.name,
       description: row.description ?? '',
       scriptId: row.scriptId,
+      integrationId: row.integrationId,
+      callerIdId: row.callerIdId,
       dialMode: row.dialMode,
       state: row.state,
       phoneNumberId: row.phoneNumberId,
@@ -172,6 +176,8 @@ export class CampaignsService {
         name: data.name,
         description: data.description ?? null,
         scriptId: data.scriptId ?? null,
+        integrationId: data.integrationId ?? null,
+        callerIdId: data.callerIdId ?? null,
         dialMode: data.dialMode,
         phoneNumberId: data.phoneNumberId ?? null,
         maxAttempts: data.maxAttempts,
@@ -229,6 +235,8 @@ export class CampaignsService {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.scriptId !== undefined ? { scriptId: data.scriptId } : {}),
+        ...(data.integrationId !== undefined ? { integrationId: data.integrationId } : {}),
+        ...(data.callerIdId !== undefined ? { callerIdId: data.callerIdId } : {}),
         ...(data.dialMode !== undefined ? { dialMode: data.dialMode } : {}),
         ...(data.state !== undefined ? { state: data.state } : {}),
         ...(data.phoneNumberId !== undefined ? { phoneNumberId: data.phoneNumberId } : {}),

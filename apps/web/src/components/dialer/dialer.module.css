@@ -1,0 +1,84 @@
+.dialer {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.fields label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.fields input,
+.fields select {
+  min-height: 2.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 0 0.75rem;
+  background: var(--surface-0, var(--bg));
+  color: var(--fg);
+  font: inherit;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  text-transform: capitalize;
+}
+
+.status strong {
+  font-family: var(--font-mono);
+}
+
+.status small,
+.detail {
+  color: var(--fg-muted);
+}
+
+.detail {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.actions button {
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-xs);
+  padding: 0 1rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.dial {
+  background: var(--call-active, #218739);
+}
+
+.hangup {
+  background: var(--call-muted, #b3261e);
+}

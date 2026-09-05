@@ -188,6 +188,8 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   const [wDesc, setWDesc] = useState("");
   const [wMode, setWMode] = useState<DialMode>("progressive");
   const [wNumber, setWNumber] = useState("+33184990042");
+  const [wIntegrationId, setWIntegrationId] = useState("");
+  const [wCallerIdId, setWCallerIdId] = useState("");
   const [wStartTime, setWStartTime] = useState("09:00");
   const [wEndTime, setWEndTime] = useState("18:00");
   const [wDays, setWDays] = useState<Set<string>>(
@@ -443,6 +445,8 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
     setWDesc("");
     setWMode("progressive");
     setWNumber("+33184990042");
+    setWIntegrationId("");
+    setWCallerIdId("");
     setWStartTime("09:00");
     setWEndTime("18:00");
     setWDays(new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]));
@@ -468,6 +472,8 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
           callingHoursStart: wStartTime,
           callingHoursEnd: wEndTime,
           workingDays: [...wDays].map((d) => dayMap[d] ?? d.toLowerCase()),
+          ...(wIntegrationId.trim() ? { integrationId: wIntegrationId.trim() } : {}),
+          ...(wCallerIdId.trim() ? { callerIdId: wCallerIdId.trim() } : {}),
         }),
       });
       if (!res.ok) {
@@ -1088,6 +1094,26 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
                       Numbers are provisioned from your DID catalog. Real SIP
                       routing is configured in Integrations.
                     </p>
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label htmlFor="w-integration-id">Integration ID (optional)</label>
+                    <input
+                      id="w-integration-id"
+                      type="text"
+                      value={wIntegrationId}
+                      onChange={(e) => setWIntegrationId(e.target.value)}
+                      placeholder="sip.commpeak"
+                    />
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label htmlFor="w-caller-id-id">Caller ID record ID (optional)</label>
+                    <input
+                      id="w-caller-id-id"
+                      type="text"
+                      value={wCallerIdId}
+                      onChange={(e) => setWCallerIdId(e.target.value)}
+                      placeholder="CallerId database ID"
+                    />
                   </div>
                 </>
               )}

@@ -26,3 +26,13 @@ export { TwilioTelephonyProvider } from "./twilio-provider.js";
 export { CommPeakProvider } from "./commpeak-provider.js";
 export { FakeSipUaClient } from "./fake-sip-ua.js";
 export { UdpSipUaClient } from "./udp-sip-ua.js";
+export {
+  createTelephonyProvider,
+  createSipTrunkFromEnv,
+  DISCOVERABLE_PROVIDERS,
+} from "./provider-registry.js";
+export type { ProviderType, ProviderFactoryInput } from "./provider-registry.js";
+export {
+  classifyTelephonyFailure,
+} from "./diagnostics.js";
+export type { TelephonyDiagnostic, TelephonyErrorCode } from "./diagnostics.js";

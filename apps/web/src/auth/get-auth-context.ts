@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { RoleCode } from "@atlascall/rbac";
 import { getDemoRole } from "@/auth/get-role";
@@ -24,6 +24,7 @@ export type AuthContext = {
   mode: AuthMode;
   role: RoleCode;
   user: AuthUser | null;
+  basePath: "/app" | "/demo/app";
 };
 
 async function fetchMe(token: string): Promise<AuthUser | null> {
@@ -44,21 +45,37 @@ export async function getAuthContext(options?: {
   requireReal?: boolean;
 }): Promise<AuthContext> {
   const jar = await cookies();
-  const mode =
-    jar.get(AUTH_MODE_COOKIE)?.value === "real" ? "real" : "demo";
+  const hdrs = await headers();
+  const demoScope = hdrs.get("x-demo-scope") === "1" || hdrs.get("x-app-base") === "/demo/app";
+  const headerBase = hdrs.get("x-app-base");
+  const basePath: "/app" | "/demo/app" =
+    headerBase === "/demo/app" || demoScope ? "/demo/app" : "/app";
 
-  if (mode === "real") {
-    const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
-    if (!token) {
-      if (options?.requireReal) redirect("/login");
-      return { mode: "demo", role: await getDemoRole(), user: null };
-    }
+  // Demo scope is always demo mode — never production data.
+  if (demoScope || basePath === "/demo/app") {
+    return {
+      mode: "demo",
+      role: await getDemoRole(),
+      user: null,
+      basePath: "/demo/app",
+    };
+  }
+
+  const modeCookie = jar.get(AUTH_MODE_COOKIE)?.value;
+  const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+
+  if (token && modeCookie === "real") {
     const user = await fetchMe(token);
     if (!user) {
       redirect("/login?expired=1");
     }
-    return { mode: "real", role: user.role, user };
+    return { mode: "real", role: user.role, user, basePath: "/app" };
   }
 
-  return { mode: "demo", role: await getDemoRole(), user: null };
+  if (options?.requireReal) {
+    redirect("/login");
+  }
+
+  // Production /app without a real session — send to login (middleware should catch first).
+  redirect("/login");
 }

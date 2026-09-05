@@ -201,7 +201,6 @@ export function SoftphonePanel({
         ...(sipConfig.callerId ? { displayName: sipConfig.callerId } : {}),
         transportOptions: { server: sipConfig.wsUrl! },
         authorizationUsername: sipConfig.username!,
-        authorizationPassword: sipConfig.password!,
       });
 
       const registerer = new Registerer(userAgent);

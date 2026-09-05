@@ -17,6 +17,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BrandWordmark } from "@/components/marketing/brand-wordmark";
 import { AGENT_CRITICAL_UI } from "@/lib/telephony/sip-client";
 import { visibleAgentBottomNav, visibleNavForRole } from "@/lib/nav/app-nav";
+import { appHref, detectBasePathFromPathname, type AppBasePath } from "@/lib/nav/app-base-path";
 import styles from "./app-shell.module.css";
 
 type Props = {
@@ -25,25 +26,44 @@ type Props = {
   role: RoleCode;
   mode?: AuthMode;
   user?: AuthUser | null;
+  basePath?: AppBasePath;
   active?: string | undefined;
   children: React.ReactNode;
 };
 
-export function AppShellLayout({ dict, locale, role, mode = "demo", user = null, active, children }: Props) {
+export function AppShellLayout({
+  dict,
+  locale,
+  role,
+  mode = "demo",
+  user = null,
+  basePath: basePathProp,
+  active,
+  children,
+}: Props) {
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
-  const isDemo = mode === "demo";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const basePath = basePathProp ?? detectBasePathFromPathname(pathname);
+  const isDemo = mode === "demo" || basePath === "/demo/app";
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
   }
 
-  const navGroups = useMemo(() => visibleNavForRole(role, dict), [role, dict]);
-  const agentTabs = useMemo(() => visibleAgentBottomNav(role, dict), [role, dict]);
+  const navGroups = useMemo(
+    () => visibleNavForRole(role, dict, basePath),
+    [role, dict, basePath],
+  );
+  const agentTabs = useMemo(
+    () => visibleAgentBottomNav(role, dict, basePath),
+    [role, dict, basePath],
+  );
 
   useEffect(() => {
     setNavOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -52,6 +72,10 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
       document.body.style.overflow = "";
     };
   }, [navOpen]);
+
+  const settingsHref = appHref(basePath, "/settings");
+  const profileHref = appHref(basePath, "/settings/profile");
+  const securityHref = appHref(basePath, "/settings/security");
 
   return (
     <DictionaryProvider dict={dict}>
@@ -84,11 +108,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
             <span className={styles.workspaceRole}>{dict.roles[role]}</span>
           </div>
         </div>
-        <button type="button" className={styles.cmdHint} tabIndex={-1} aria-hidden="true">
-          <span>{dict.common.search}</span>
-          <kbd>⌘K</kbd>
-        </button>
-        {isDemo ? <p className={styles.banner}>{dict.common.demoBanner}</p> : null}
+        {isDemo ? <p className={styles.banner} data-testid="demo-banner">{dict.common.demoBanner}</p> : null}
         {!isDemo && user ? (
           <p className={styles.userBadge}>{user.name} · {user.email}</p>
         ) : null}
@@ -100,7 +120,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
                 <Link
                   key={item.href}
                   href={item.href}
-                  aria-current={active === item.href ? "page" : undefined}
+                  aria-current={active === item.href || pathname === item.href ? "page" : undefined}
                   onClick={() => setNavOpen(false)}
                 >
                   {item.label}
@@ -112,11 +132,7 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
         <div className={styles.asideFooter}>
           {isDemo ? (
             <RoleSwitcher role={role} label={dict.common.viewAs} roleLabels={dict.roles} />
-          ) : (
-            <button type="button" className={styles.logoutBtn} onClick={logout}>
-              {dict.common.signOut}
-            </button>
-          )}
+          ) : null}
           <LanguageSwitcher locale={locale} label={dict.language} />
           {isDemo ? <p className={styles.asideNote}>{dict.app.demoNote}</p> : null}
         </div>
@@ -137,10 +153,45 @@ export function AppShellLayout({ dict, locale, role, mode = "demo", user = null,
           <div className={styles.breadcrumbSlot}>
             <Breadcrumbs dict={dict} />
           </div>
-          <span className={`${styles.modeChip}${isDemo ? "" : ` ${styles.modeChipLive}`}`}>
-            {isDemo ? dict.common.modeDemo : dict.common.modeLive}
-          </span>
+          {isDemo ? (
+            <span className={styles.modeChip}>{dict.common.modeDemo}</span>
+          ) : (
+            <span className={`${styles.modeChip} ${styles.modeChipLive}`}>{dict.common.modeLive}</span>
+          )}
           <NotificationCenter mode={mode} />
+          <div className={styles.userMenuWrap}>
+            <button
+              type="button"
+              className={styles.userMenuBtn}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              {user?.name ?? dict.nav.profile}
+            </button>
+            {menuOpen ? (
+              <div className={styles.userMenu} role="menu">
+                <Link href={profileHref} role="menuitem" onClick={() => setMenuOpen(false)}>
+                  {dict.nav.profile}
+                </Link>
+                <Link href={settingsHref} role="menuitem" onClick={() => setMenuOpen(false)}>
+                  {dict.nav.settings}
+                </Link>
+                <Link href={securityHref} role="menuitem" onClick={() => setMenuOpen(false)}>
+                  {dict.nav.settings} · Security
+                </Link>
+                {!isDemo ? (
+                  <button type="button" role="menuitem" className={styles.logoutMenuItem} onClick={logout}>
+                    {dict.common.signOut}
+                  </button>
+                ) : (
+                  <Link href="/login" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    {dict.common.signIn ?? "Sign in"}
+                  </Link>
+                )}
+              </div>
+            ) : null}
+          </div>
         </header>
         <div className={styles.content}>
           <div className={styles.contentInner}>
