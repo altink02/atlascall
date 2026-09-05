@@ -53,9 +53,9 @@ export type IntegrationConfigPublic = {
   settings: Record<string, string | boolean>;
   /** Secret keys present (values never returned) */
   secretsConfigured: string[];
-  lastTestAt?: string;
-  lastTestOk?: boolean;
-  lastTestDetail?: string;
+  lastTestAt?: string | undefined;
+  lastTestOk?: boolean | undefined;
+  lastTestDetail?: string | undefined;
   updatedAt: string;
 };
 

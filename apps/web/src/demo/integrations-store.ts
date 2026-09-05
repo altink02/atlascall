@@ -46,10 +46,10 @@ export function upsertDemoIntegration(input: {
     status: input.enabled ? (def.adapterImplemented ? "configured" : "not_configured") : "disabled",
     settings: { ...input.settings },
     secretsConfigured: [...secretKeys],
-    lastTestAt: prev?.lastTestAt,
-    lastTestOk: prev?.lastTestOk,
-    lastTestDetail: prev?.lastTestDetail,
     updatedAt: new Date().toISOString(),
+    ...(prev?.lastTestAt ? { lastTestAt: prev.lastTestAt } : {}),
+    ...(typeof prev?.lastTestOk === "boolean" ? { lastTestOk: prev.lastTestOk } : {}),
+    ...(prev?.lastTestDetail ? { lastTestDetail: prev.lastTestDetail } : {}),
   };
   const rest = items.filter((c) => c.definitionId !== input.definitionId);
   writeDemoIntegrationConfigs([...rest, next]);

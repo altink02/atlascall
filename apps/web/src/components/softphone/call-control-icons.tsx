@@ -1,8 +1,8 @@
 /** Call-control SVGs (softphone / agent desk) — no emoji. */
 
 type IconProps = {
-  className?: string;
-  title?: string;
+  className?: string | undefined;
+  title?: string | undefined;
 };
 
 const base = {
