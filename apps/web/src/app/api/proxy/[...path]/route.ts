@@ -5,6 +5,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   AUTH_MODE_COOKIE,
 } from "@/auth/session-config";
+import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { can, type RoleCode } from "@atlascall/rbac";
 
 const API_BASE = process.env.API_URL ?? "http://localhost:4000";
@@ -155,18 +156,45 @@ async function proxy(request: NextRequest, path: string) {
 
     let role: RoleCode;
     if (mode === "real" && token) {
-      const meRes = await fetch(`${API_BASE}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
-      if (!meRes.ok) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      try {
+        const meRes = await fetch(`${API_BASE}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (meRes.status === 401 || meRes.status === 403) {
+          return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        if (meRes.ok) {
+          const meJson = await safeJson(meRes);
+          const fromApi = (meJson?.data as { role?: RoleCode } | undefined)?.role;
+          if (fromApi) {
+            role = fromApi;
+          } else {
+            const soft = decodeAccessTokenClaims(token);
+            if (!soft) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+            role = soft.role;
+          }
+        } else {
+          // Transient API failure — do not treat as logout/unauthorized.
+          const soft = decodeAccessTokenClaims(token);
+          if (!soft) {
+            return NextResponse.json(
+              { error: "Authentication service temporarily unavailable" },
+              { status: 503 },
+            );
+          }
+          role = soft.role;
+        }
+      } catch {
+        const soft = decodeAccessTokenClaims(token);
+        if (!soft) {
+          return NextResponse.json(
+            { error: "Authentication service temporarily unavailable" },
+            { status: 503 },
+          );
+        }
+        role = soft.role;
       }
-      const meJson = await safeJson(meRes);
-      if (!meJson?.data) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
-      role = (meJson.data as { role: RoleCode }).role;
     } else {
       role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
     }
