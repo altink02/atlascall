@@ -9,8 +9,8 @@ import {
   AUTH_MODE_COOKIE,
   type AuthMode,
 } from "@/auth/session-config";
+import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
 const ME_TIMEOUT_MS = 12_000;
 const ME_RETRIES = 2;
 
@@ -28,6 +28,8 @@ export type AuthContext = {
   role: RoleCode;
   user: AuthUser | null;
   basePath: "/app" | "/demo/app";
+  /** True when JWT exists but /auth/me could not be reached (API cold start). */
+  apiUnreachable?: boolean;
 };
 
 type MeResult =
@@ -39,7 +41,7 @@ async function fetchMeOnce(token: string): Promise<MeResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ME_TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       signal: controller.signal,
@@ -91,20 +93,25 @@ export async function getAuthContext(options?: {
   const modeCookie = jar.get(AUTH_MODE_COOKIE)?.value;
   const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
 
-  if (token && modeCookie === "real") {
+  // Accept JWT even if a stale demo cookie remains (middleware should repair mode).
+  if (token && (modeCookie === "real" || !modeCookie || modeCookie === "demo")) {
     const me = await fetchMe(token);
     if (me.kind === "ok") {
       return { mode: "real", role: me.user.role, user: me.user, basePath: "/app" };
     }
     if (me.kind === "unauthorized") {
-      // Real invalid/expired token — force re-login.
       redirect("/login?expired=1");
     }
-    // Transient API failure (Render cold start, network blip): keep session via JWT claims
-    // instead of falsely logging the user out with "session expired".
+    // Transient API failure (Render cold start): keep session via JWT claims.
     const soft = decodeAccessTokenClaims(token);
     if (soft) {
-      return { mode: "real", role: soft.role, user: soft, basePath: "/app" };
+      return {
+        mode: "real",
+        role: soft.role,
+        user: soft,
+        basePath: "/app",
+        apiUnreachable: true,
+      };
     }
     redirect("/login?expired=1");
   }
@@ -113,6 +120,5 @@ export async function getAuthContext(options?: {
     redirect("/login");
   }
 
-  // Production /app without a real session — send to login (middleware should catch first).
   redirect("/login");
 }

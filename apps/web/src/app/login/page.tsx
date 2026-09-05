@@ -3,7 +3,7 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { AuthForm } from "./auth-form";
 
 type Props = {
-  searchParams?: Promise<{ expired?: string }>;
+  searchParams?: Promise<{ expired?: string; next?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: Props) {
@@ -37,6 +37,7 @@ export default async function LoginPage({ searchParams }: Props) {
         serverUnreachable={dict.login.serverUnreachable}
         loadingLabel={dict.common.loading}
         {...(params.expired ? { errorExpired: dict.login.sessionExpired } : {})}
+        {...(params.next ? { nextPath: params.next } : {})}
       />
     </AuthLayout>
   );

@@ -3,15 +3,26 @@ import {
   ACCESS_TOKEN_COOKIE,
   AUTH_MODE_COOKIE,
   COOKIE_OPTS,
+  REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
 import { DEFAULT_DEMO_ROLE, ROLE_COOKIE } from "@/auth/role-config";
 
 const DEMO_MAX_AGE = 60 * 60 * 24 * 365;
 
+/** Entering demo must clear JWTs so /app never sees mode=demo + leftover token. */
 function withDemoCookies(res: NextResponse): NextResponse {
   res.cookies.set(AUTH_MODE_COOKIE, "demo", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
   res.cookies.set(ROLE_COOKIE, DEFAULT_DEMO_ROLE, { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  res.cookies.delete(ACCESS_TOKEN_COOKIE);
+  res.cookies.delete(REFRESH_TOKEN_COOKIE);
   return res;
+}
+
+function withRealAppHeaders(request: NextRequest): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-app-base", "/app");
+  requestHeaders.delete("x-demo-scope");
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export function middleware(request: NextRequest) {
@@ -37,20 +48,27 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith("/app")) {
     const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
     const mode = request.cookies.get(AUTH_MODE_COOKIE)?.value;
-    if (!token || mode === "demo") {
-      if (mode === "demo" && !token) {
-        const url = request.nextUrl.clone();
-        url.pathname = pathname.replace(/^\/app/, "/demo/app") || "/demo/app";
-        return NextResponse.redirect(url);
+
+    // Prefer a valid JWT over a stale demo cookie (fixes "module click logs me out").
+    if (token) {
+      const res = withRealAppHeaders(request);
+      if (mode !== "real") {
+        res.cookies.set(AUTH_MODE_COOKIE, "real", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+        res.cookies.delete(ROLE_COOKIE);
       }
-      const login = request.nextUrl.clone();
-      login.pathname = "/login";
-      login.searchParams.set("next", pathname);
-      return NextResponse.redirect(login);
+      return res;
     }
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-app-base", "/app");
-    return NextResponse.next({ request: { headers: requestHeaders } });
+
+    if (mode === "demo") {
+      const url = request.nextUrl.clone();
+      url.pathname = pathname.replace(/^\/app/, "/demo/app") || "/demo/app";
+      return NextResponse.redirect(url);
+    }
+
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.searchParams.set("next", pathname);
+    return NextResponse.redirect(login);
   }
 
   return NextResponse.next();

@@ -7,8 +7,9 @@ import {
 } from "@/auth/session-config";
 import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { can, type RoleCode } from "@atlascall/rbac";
+import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+const API_BASE = getApiBaseUrl();
 
 /** Reject path traversal before allowlist checks. */
 function normalizeProxyPath(segments: string[]): string | null {

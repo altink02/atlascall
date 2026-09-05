@@ -280,17 +280,21 @@ export class DialerService {
       },
     });
 
+    // Prefer integration-aware outbound (CommPeak / selected trunk) over raw mock placeCall.
     try {
-      const result = await this.telephony.provider.placeCall({
-        idempotencyKey: `dial-${callId}`,
-        callId,
+      const campaignRow = await prisma.campaign.findUnique({ where: { id: campaign.id } });
+      const integrationId =
+        (campaignRow as { integrationId?: string | null } | null)?.integrationId ?? undefined;
+      const out = await this.telephony.placeOutbound({
+        destination: lead.phoneNormalized,
+        agentId: userId,
         leadId: lead.id,
         campaignId: campaign.id,
-        agentId: userId,
-        toNumber: lead.phoneNormalized,
-        fromNumber,
+        ...(userOrgId ? { organizationId: userOrgId } : {}),
+        ...(integrationId ? { integrationId } : {}),
       });
 
+      // We already created a call row above for presence; sync the telephony result onto it.
       const statusMap: Record<string, 'ringing' | 'answered' | 'busy' | 'no_answer' | 'failed' | 'completed'> = {
         ringing: 'ringing',
         answered: 'answered',
@@ -301,13 +305,35 @@ export class DialerService {
         transferred: 'completed',
       };
 
+      // placeOutbound also creates a Call — prefer its id and mark our provisional row failed/orphan cleanup
+      if (out.callId !== callId) {
+        await prisma.call.update({
+          where: { id: callId },
+          data: { status: 'failed', endedAt: new Date(), notes: 'superseded_by_telephony_outbound' },
+        }).catch(() => undefined);
+      }
+
       const updated = await prisma.call.update({
-        where: { id: callId },
+        where: { id: out.callId },
         data: {
-          status: statusMap[result.status] ?? 'ringing',
-          answeredAt: result.status === 'answered' ? new Date() : null,
+          leadId: lead.id,
+          agentId: userId,
+          campaignId: campaign.id,
+          organizationId: userOrgId,
+          status: statusMap[out.status] ?? (out.status === 'failed' ? 'failed' : 'ringing'),
+          answeredAt: out.status === 'answered' ? new Date() : null,
+          providerCallId: out.providerCallId,
+          requestId: out.requestId,
+          provider: out.provider,
+          integrationId: out.integrationId,
+          ...(out.diagnostic ? { diagnosticJson: out.diagnostic } : {}),
         },
       });
+
+      await prisma.agentPresence.update({
+        where: { userId },
+        data: { currentCallId: updated.id },
+      }).catch(() => undefined);
 
       await prisma.lead.update({
         where: { id: lead.id },
@@ -320,9 +346,13 @@ export class DialerService {
       return {
         call: updated,
         lead,
-        provider: result,
+        provider: {
+          providerCallId: out.providerCallId,
+          status: out.status,
+          detail: out.detail,
+        },
         dialMode: args.mode ?? 'queue',
-        telephonyMode: process.env.TELEPHONY_PROVIDER ?? 'mock',
+        telephonyMode: out.provider,
       };
     } catch (err) {
       await prisma.call.update({

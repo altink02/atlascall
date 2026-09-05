@@ -6,8 +6,9 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
 import { ROLE_COOKIE } from "@/auth/role-config";
+import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+const API_BASE = getApiBaseUrl();
 const UPSTREAM_TIMEOUT_MS = 55_000;
 const MAX_ATTEMPTS = 3;
 

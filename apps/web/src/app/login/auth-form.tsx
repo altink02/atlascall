@@ -18,6 +18,7 @@ type Props = {
   serverUnreachable: string;
   loadingLabel: string;
   errorExpired?: string;
+  nextPath?: string;
 };
 
 export function AuthForm({
@@ -34,6 +35,7 @@ export function AuthForm({
   serverUnreachable,
   loadingLabel,
   errorExpired,
+  nextPath,
 }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,15 +55,17 @@ export function AuthForm({
       const json = await res.json();
       if (!res.ok) {
         setError(json?.error?.message ?? json?.message ?? loginFailed);
+        setLoading(false);
         return;
       }
       // Hard navigation so Set-Cookie is committed before /app RSC auth runs.
-      // Soft router.push/refresh can race and look like "session expired".
-      window.location.assign("/app");
-      return;
+      const dest =
+        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : "/app";
+      window.location.assign(dest);
     } catch {
       setError(serverUnreachable);
-    } finally {
       setLoading(false);
     }
   }

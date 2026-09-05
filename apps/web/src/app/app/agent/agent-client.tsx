@@ -611,11 +611,21 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
   const sipBlocked = isRealModeBlocked(authMode, sipResult);
 
+  const normalizeDestination = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("+")) return trimmed;
+    const digits = trimmed.replace(/\D/g, "");
+    if (digits.length >= 10) return `+${digits}`;
+    return trimmed;
+  };
+
   const applyDialResponse = (data: {
     blocked?: boolean;
     reasons?: string[];
     call?: { id?: string; status?: string };
     lead?: Record<string, unknown>;
+    callId?: string;
+    status?: string;
   }) => {
     if (data?.blocked) {
       notify(data.reasons?.join(", ") ?? "Blocked", "error");
@@ -623,16 +633,16 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       setPhoneStatus("connected");
       return false;
     }
-    setCurrentCallId(data?.call?.id ?? null);
+    setCurrentCallId(data?.call?.id ?? data?.callId ?? null);
     if (data?.lead) {
       const mapped = mapApiLead(data.lead);
       setLead(mapped);
       setManualPhone(mapped.phone);
     }
     setPhoneStatus("connected");
-    const status = data?.call?.status;
-    if (status === "answered") setCallState("connected");
-    else if (status === "ended" || status === "failed") setCallState("idle");
+    const status = data?.call?.status ?? data?.status;
+    if (status === "answered" || status === "connected") setCallState("connected");
+    else if (status === "ended" || status === "failed" || status === "completed") setCallState("idle");
     else setCallState("ringing");
     return true;
   };
@@ -648,18 +658,34 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   };
 
   const handleDial = async () => {
-    if (phoneStatus !== "connected") return;
-    if (sipBlocked) {
-      notify(ui.sipRequired, "error");
-      return;
-    }
+    if (phoneStatus !== "connected" && authMode === "demo") return;
     if (role === "SUPERVISOR" && authMode === "demo") {
       notify(ui.supervisorBanner, "info");
     }
 
     if (authMode === "real") {
       if (!activeCampaignId) {
-        notify(ui.noCampaign, "error");
+        // No campaign — place a free outbound via telephony service.
+        const destination = normalizeDestination(lead.phone || manualPhone);
+        if (destination.replace(/\D/g, "").length < 8) {
+          notify(ui.manualDialInvalid, "error");
+          return;
+        }
+        setCallState("dialing");
+        setPhoneStatus("connecting");
+        const res = await fetch("/api/proxy/telephony/test-call", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ destination }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.data) {
+          notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
+          setCallState("idle");
+          setPhoneStatus("connected");
+          return;
+        }
+        applyDialResponse(json.data);
         return;
       }
       setCallState("dialing");
@@ -693,12 +719,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     if (agentPaused) {
       throw new Error("paused");
     }
-    if (sipBlocked) {
-      notify(ui.sipRequired, "error");
-      throw new Error("sip_blocked");
-    }
     const raw = (phoneOverride ?? manualPhone).trim();
-    const digits = raw.replace(/\D/g, "");
+    const destination = normalizeDestination(raw);
+    const digits = destination.replace(/\D/g, "");
     if (digits.length < 8) {
       notify(ui.manualDialInvalid, "error");
       throw new Error("invalid_phone");
@@ -706,43 +729,59 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
     setLead((prev) => ({
       ...prev,
-      phone: raw,
+      phone: destination,
     }));
-    setManualPhone(raw);
+    setManualPhone(destination);
 
     if (authMode === "real") {
-      if (!activeCampaignId) {
-        notify(ui.noCampaign, "error");
-        throw new Error("no_campaign");
-      }
       setCallState("dialing");
       setPhoneStatus("connecting");
-      const res = await fetch("/api/proxy/dialer/manual-dial", {
+      if (activeCampaignId) {
+        const res = await fetch("/api/proxy/dialer/manual-dial", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            campaignId: activeCampaignId,
+            phone: destination,
+            leadId:
+              lead.id &&
+              !String(lead.id).startsWith("demo") &&
+              !String(lead.id).startsWith("manual-")
+                ? lead.id
+                : undefined,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          notify(json?.error?.message ?? ui.phoneError, "error");
+          setCallState("idle");
+          setPhoneStatus("connected");
+          throw new Error("dial_failed");
+        }
+        if (!applyDialResponse(json.data ?? {})) throw new Error("blocked");
+        return;
+      }
+
+      const res = await fetch("/api/proxy/telephony/test-call", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          campaignId: activeCampaignId,
-          phone: raw,
-          leadId: lead.id && !String(lead.id).startsWith("demo") && !String(lead.id).startsWith("manual-")
-            ? lead.id
-            : undefined,
-        }),
+        body: JSON.stringify({ destination }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        notify(json?.error?.message ?? ui.phoneError, "error");
+      if (!res.ok || !json?.data) {
+        notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
         setCallState("idle");
         setPhoneStatus("connected");
         throw new Error("dial_failed");
       }
-      if (!applyDialResponse(json.data ?? {})) throw new Error("blocked");
+      if (!applyDialResponse(json.data)) throw new Error("blocked");
       return;
     }
 
     setLead((prev) => ({
       ...prev,
       id: String(prev.id).startsWith("manual-") ? prev.id : `manual-${Date.now()}`,
-      phone: raw,
+      phone: destination,
       firstName: prev.company ? prev.firstName : "Manual",
       lastName: prev.company ? prev.lastName : "Dial",
       company: prev.company ?? ui.manualDialTitle,
@@ -753,6 +792,16 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const handleHangup = () => {
     const isActive =
       callState === "connected" || callState === "ringing" || callState === "dialing";
+    if (authMode === "real" && currentCallId) {
+      void fetch(`/api/proxy/telephony/test-call/${encodeURIComponent(currentCallId)}/hangup`, {
+        method: "POST",
+      }).catch(() => undefined);
+      void fetch("/api/proxy/calls/hangup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callId: currentCallId }),
+      }).catch(() => undefined);
+    }
     if (isActive) {
       setCallState("ending");
       window.setTimeout(() => {
@@ -940,7 +989,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     type="button"
                     className={`${styles.callButtonPrimary} ${styles.dial} ${styles.queueDialBtn}`}
                     onClick={() => void handleDial()}
-                    disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}
+                    disabled={
+                      (phoneStatus !== "connected" && authMode === "demo") || agentPaused
+                    }
                   >
                     <IconPhone className={styles.btnIcon} />
                     <span>{ui.dialNext}</span>
@@ -951,7 +1002,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     <ManualDialPad
                       testId={AGENT_CRITICAL_UI.manualDial}
                       value={manualPhone}
-                      disabled={phoneStatus !== "connected" || sipBlocked}
+                      disabled={phoneStatus !== "connected" && authMode === "demo"}
                       onChange={(value) => {
                         setManualPhone(value);
                         setLead((prev) => ({ ...prev, phone: value }));
