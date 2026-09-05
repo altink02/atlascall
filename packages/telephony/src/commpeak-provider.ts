@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+import type {
+  CallOutcome,
+  PlaceCallInput,
+  PlaceCallResult,
+  TelephonyHealth,
+  TelephonyProvider,
+} from "./types.js";
+import type {
+  MakeCallResult,
+  SipCallPhase,
+  SipProviderConfig,
+  SipTrunkProvider,
+  SipUaClient,
+} from "./sip-types.js";
+import { safeSipLogMessage, validateE164 } from "./sip-types.js";
+import { UdpSipUaClient } from "./udp-sip-ua.js";
+
+type TrackedCall = {
+  callId: string;
+  destination: string;
+  phase: SipCallPhase;
+  detail?: string;
+  startedAt: number;
+  answeredAt?: number;
+  endedAt?: number;
+};
+
+const phaseToOutcome: Record<SipCallPhase, CallOutcome> = {
+  initiating: "ringing",
+  ringing: "ringing",
+  answered: "answered",
+  ended: "hangup",
+  failed: "failed",
+};
+
+/**
+ * CommPeak SIP trunk provider.
+ * Implements TelephonyProvider for the dialer + SipTrunkProvider for test-call APIs.
+ */
+export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
+  readonly name = "commpeak";
+  private registered = false;
+  private readonly calls = new Map<string, TrackedCall>();
+  private readonly ua: SipUaClient;
+
+  constructor(
+    private readonly config: SipProviderConfig,
+    ua?: SipUaClient,
+  ) {
+    this.ua = ua ?? new UdpSipUaClient(config);
+    this.ua.onEvent((event) => {
+      if (event.type === "registered") {
+        this.registered = true;
+        this.log("registration success");
+      }
+      if (event.type === "registration_failed") {
+        this.registered = false;
+        this.log(`registration failure: ${event.code ?? ""} ${event.reason}`);
+      }
+      if (event.type === "invite_sent") {
+        this.log(`outbound INVITE callId=${event.callId} to=${event.destination}`);
+      }
+      if (event.type === "response") {
+        this.log(`SIP response callId=${event.callId} ${event.code} ${event.reason}`);
+      }
+      if (event.type === "call_state") {
+        const call = this.calls.get(event.callId);
+        if (!call) return;
+        call.phase = event.phase;
+        if (event.detail) call.detail = event.detail;
+        if (event.phase === "answered") call.answeredAt = Date.now();
+        if (event.phase === "ended" || event.phase === "failed") {
+          call.endedAt = Date.now();
+          const durationSec = Math.round(((call.endedAt ?? Date.now()) - call.startedAt) / 1000);
+          this.log(
+            `call ${event.phase} callId=${event.callId} durationSec=${durationSec}` +
+              (event.detail ? ` reason=${event.detail}` : ""),
+          );
+        }
+      }
+    });
+  }
+
+  private log(message: string): void {
+    console.info(`[telephony:commpeak] ${safeSipLogMessage(message)}`);
+  }
+
+  async connect(): Promise<void> {
+    await this.ua.start();
+    await this.register();
+  }
+
+  async disconnect(): Promise<void> {
+    for (const [callId, call] of this.calls) {
+      if (call.phase === "answered" || call.phase === "ringing" || call.phase === "initiating") {
+        await this.hangup(callId).catch(() => undefined);
+      }
+    }
+    await this.ua.stop();
+    this.registered = false;
+  }
+
+  async register(): Promise<void> {
+    await this.ua.register();
+    this.registered = true;
+  }
+
+  async healthCheck(): Promise<TelephonyHealth> {
+    if (!this.registered) {
+      return {
+        status: "unhealthy",
+        checkedAt: new Date().toISOString(),
+        details: "CommPeak SIP not registered",
+      };
+    }
+    return {
+      status: "healthy",
+      checkedAt: new Date().toISOString(),
+      details: `CommPeak SIP registered @ ${this.config.domain}:${this.config.port}/${this.config.transport}`,
+    };
+  }
+
+  private activeCallCount(): number {
+    return [...this.calls.values()].filter(
+      (c) => c.phase === "initiating" || c.phase === "ringing" || c.phase === "answered",
+    ).length;
+  }
+
+  async makeCall(destinationNumber: string): Promise<MakeCallResult> {
+    const destination = validateE164(destinationNumber);
+    if (!this.registered) {
+      throw new Error("SIP_NOT_REGISTERED: call register() before makeCall()");
+    }
+    if (this.activeCallCount() >= this.config.channelLimit) {
+      throw new Error(
+        `SIP_CHANNEL_LIMIT: max concurrent calls is ${this.config.channelLimit}`,
+      );
+    }
+
+    const callId = randomUUID();
+    this.calls.set(callId, {
+      callId,
+      destination,
+      phase: "initiating",
+      startedAt: Date.now(),
+    });
+    this.log(`call start callId=${callId} to=${destination}`);
+
+    try {
+      await this.ua.invite(destination, callId);
+      const phase = this.calls.get(callId)?.phase ?? "initiating";
+      const detail = this.calls.get(callId)?.detail;
+      return detail ? { callId, status: phase, detail } : { callId, status: phase };
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      const call = this.calls.get(callId);
+      if (call) {
+        call.phase = "failed";
+        call.detail = detail;
+        call.endedAt = Date.now();
+      }
+      this.log(`call failed callId=${callId} reason=${detail}`);
+      return { callId, status: "failed", detail };
+    }
+  }
+
+  async hangup(callId: string): Promise<void> {
+    const call = this.calls.get(callId);
+    if (!call) throw new Error(`Unknown call: ${callId}`);
+    await this.ua.bye(callId);
+    call.phase = "ended";
+    call.endedAt = Date.now();
+    const durationSec = Math.round((call.endedAt - call.startedAt) / 1000);
+    this.log(`call end callId=${callId} durationSec=${durationSec}`);
+  }
+
+  async getSipCallStatus(callId: string): Promise<SipCallPhase> {
+    const call = this.calls.get(callId);
+    if (!call) throw new Error(`Unknown call: ${callId}`);
+    return call.phase;
+  }
+
+  async placeCall(input: PlaceCallInput): Promise<PlaceCallResult> {
+    const result = await this.makeCall(input.toNumber);
+    return {
+      callId: input.callId,
+      providerCallId: result.callId,
+      status: phaseToOutcome[result.status],
+    };
+  }
+
+  async hangupCall(providerCallId: string): Promise<void> {
+    await this.hangup(providerCallId);
+  }
+
+  async getCallStatus(providerCallId: string): Promise<CallOutcome> {
+    return phaseToOutcome[await this.getSipCallStatus(providerCallId)];
+  }
+}

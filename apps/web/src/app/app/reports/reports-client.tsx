@@ -122,9 +122,9 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
               </thead>
               <tbody>
                 {[
-                  { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@atlascall.com", last: "2026-08-27 08:00", next: "2026-08-29 08:00" },
-                  { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
-                  { name: "Compliance Report", freq: "Weekly (Mon)", recipients: "compliance@atlascall.com", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
+                  { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@chezrelaisak.online", last: "2026-08-27 08:00", next: "2026-08-29 08:00" },
+                  { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@chezrelaisak.online", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
+                  { name: "Compliance Report", freq: "Weekly (Mon)", recipients: "compliance@chezrelaisak.online", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
                 ].map((r) => (
                   <tr key={r.name}>
                     <td className={styles.tdStrong}>{r.name}</td>

@@ -245,9 +245,10 @@
 .detail {
   border: 1px solid var(--line);
   border-radius: 0.85rem;
-  background: color-mix(in srgb, var(--panel) 78%, transparent);
-  overflow: hidden;
+  background: var(--panel);
+  overflow: visible;
   min-height: 420px;
+  scroll-margin-top: 5rem;
 }
 
 .detailHead {
@@ -308,28 +309,28 @@
 .chipErr {
   display: inline-flex;
   padding: 0.2rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   font-size: 0.72rem;
   font-weight: 600;
   border: 1px solid var(--line);
 }
 
 .chipOk {
-  color: #86efac;
-  border-color: color-mix(in srgb, var(--success) 40%, var(--line));
-  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: color-mix(in srgb, var(--success) 78%, #052e16);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--line));
+  background: var(--success-soft);
 }
 
 .chipWarn {
-  color: #fcd34d;
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: color-mix(in srgb, var(--warn) 78%, #451a03);
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: var(--warn-soft);
 }
 
 .chipErr {
-  color: #fca5a5;
-  border-color: color-mix(in srgb, var(--error) 40%, var(--line));
-  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: color-mix(in srgb, var(--error) 78%, #450a0a);
+  border-color: color-mix(in srgb, var(--error) 35%, var(--line));
+  background: var(--danger-soft);
 }
 
 .docsLink {
@@ -547,21 +548,21 @@
 }
 
 .toastOk {
-  background: color-mix(in srgb, var(--success) 12%, transparent);
+  background: var(--success-soft);
   border: 1px solid color-mix(in srgb, var(--success) 35%, var(--line));
-  color: #86efac;
+  color: color-mix(in srgb, var(--success) 82%, #052e16);
 }
 
 .toastErr {
-  background: color-mix(in srgb, var(--error) 12%, transparent);
+  background: var(--danger-soft);
   border: 1px solid color-mix(in srgb, var(--error) 35%, var(--line));
-  color: #fca5a5;
+  color: color-mix(in srgb, var(--error) 82%, #450a0a);
 }
 
 .toastInfo {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--info-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  color: color-mix(in srgb, var(--accent) 70%, #fff);
+  color: color-mix(in srgb, var(--accent) 82%, #0c1a3a);
 }
 
 .fine {

@@ -47,12 +47,19 @@ export class BillingService {
   }
 
   telephonyConfigured(): boolean {
-    const provider = process.env.TELEPHONY_PROVIDER ?? "mock";
+    const provider = (
+      process.env.SIP_PROVIDER ??
+      process.env.TELEPHONY_PROVIDER ??
+      "mock"
+    ).toLowerCase();
     if (provider === "twilio") {
       return Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
     }
     if (provider === "telnyx") {
       return Boolean(process.env.TELNYX_API_KEY);
+    }
+    if (provider === "commpeak") {
+      return Boolean(process.env.SIP_USERNAME && process.env.SIP_PASSWORD);
     }
     return false;
   }

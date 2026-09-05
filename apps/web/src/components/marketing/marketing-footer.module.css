@@ -66,6 +66,39 @@
   font-size: 0.75rem;
 }
 
+.social {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: var(--space-3);
+}
+
+.socialLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--brand-warm) 22%, var(--border));
+  background: color-mix(in srgb, var(--brand-warm) 8%, transparent);
+  color: var(--fg-muted);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.socialLink:hover {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--brand-warm) 45%, var(--border));
+  background: color-mix(in srgb, var(--brand-warm) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.socialLink:focus-visible {
+  outline: 2px solid var(--brand-warm);
+  outline-offset: 2px;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

@@ -7,6 +7,14 @@ import { SafeExternalLink } from "@/components/safe-external-link";
 import { INTEGRATION_DOCS_URLS } from "@/lib/integration-docs";
 import styles from "./integrations.module.css";
 import type { Dictionary } from "@/i18n/types";
+import type { AuthMode } from "@/auth/session-config";
+import {
+  demoIntegrationCatalog,
+  readDemoIntegrationConfigs,
+  testDemoIntegration,
+  upsertDemoIntegration,
+} from "@/demo/integrations-store";
+import { SipTestCallPanel } from "./sip-test-call";
 
 type Field = {
   key: string;
@@ -53,7 +61,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   email: "✉",
 };
 
-type Props = { dict: Dictionary };
+type Props = { dict: Dictionary; authMode?: AuthMode };
 
 function defaultSettings(def: Definition): Record<string, string | boolean> {
   const settings: Record<string, string | boolean> = {};
@@ -65,7 +73,8 @@ function defaultSettings(def: Definition): Record<string, string | boolean> {
   return settings;
 }
 
-export function IntegrationsClient({ dict }: Props) {
+export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
+  const isLive = authMode === "real";
   const [catalog, setCatalog] = useState<Definition[]>([]);
   const [configs, setConfigs] = useState<Config[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -100,26 +109,56 @@ export function IntegrationsClient({ dict }: Props) {
     [dict],
   );
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     setError("");
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     try {
+      if (!isLive) {
+        const nextCatalog = demoIntegrationCatalog() as Definition[];
+        const nextConfigs = readDemoIntegrationConfigs() as Config[];
+        setCatalog(nextCatalog);
+        setConfigs(nextConfigs);
+        setSelectedId((prev) => {
+          if (prev && nextCatalog.some((d) => d.id === prev)) return prev;
+          return nextCatalog[0]?.id || "";
+        });
+        return;
+      }
       const [cRes, iRes] = await Promise.all([
         fetch(`${API}/admin/integrations/catalog`, { cache: "no-store" }),
         fetch(`${API}/admin/integrations`, { cache: "no-store" }),
       ]);
       if (!cRes.ok || !iRes.ok) throw new Error("API down");
-      const cJson = (await cRes.json()) as { integrations: Definition[] };
-      const iJson = (await iRes.json()) as { items: Config[] };
-      setCatalog(cJson.integrations);
-      setConfigs(iJson.items);
-      setSelectedId((prev) => prev || cJson.integrations[0]?.id || "");
+      const cJson = (await cRes.json()) as {
+        integrations?: Definition[];
+        data?: { integrations?: Definition[] } | Definition[];
+      };
+      const iJson = (await iRes.json()) as {
+        items?: Config[];
+        data?: { items?: Config[] } | Config[];
+      };
+      const nextCatalog =
+        cJson.integrations ??
+        (Array.isArray(cJson.data) ? cJson.data : cJson.data?.integrations);
+      const nextConfigs =
+        iJson.items ??
+        (Array.isArray(iJson.data) ? iJson.data : iJson.data?.items);
+      // Never wipe a working UI with [] if the payload shape is unexpected.
+      if (!Array.isArray(nextCatalog) || !Array.isArray(nextConfigs)) {
+        throw new Error("API down");
+      }
+      setCatalog(nextCatalog);
+      setConfigs(nextConfigs);
+      setSelectedId((prev) => {
+        if (prev && nextCatalog.some((d) => d.id === prev)) return prev;
+        return nextCatalog[0]?.id || "";
+      });
     } catch {
       setError(dict.integrations.apiDown.replace("{url}", "API (port 4000)"));
     } finally {
       setLoading(false);
     }
-  }, [dict]);
+  }, [dict.integrations.apiDown, isLive]);
 
   useEffect(() => {
     void load();
@@ -146,6 +185,17 @@ export function IntegrationsClient({ dict }: Props) {
     setFormSecrets({});
     setMessage("");
   }, [selectedDef, selectedCfg]);
+
+  const selectProvider = useCallback((id: string) => {
+    setSelectedId(id);
+    // On stacked (mobile) layout, bring the detail panel into view.
+    window.requestAnimationFrame(() => {
+      document.getElementById("integration-detail")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  }, []);
 
   const filteredCatalog = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -179,6 +229,19 @@ export function IntegrationsClient({ dict }: Props) {
       for (const [k, v] of Object.entries(formSecrets)) {
         if (v.trim()) secrets[k] = v.trim();
       }
+      if (!isLive) {
+        upsertDemoIntegration({
+          definitionId: selectedDef.id,
+          enabled,
+          settings: formSettings,
+          ...(Object.keys(secrets).length ? { secrets } : {}),
+        });
+        setMessageKind("ok");
+        setMessage(dict.integrations.saved);
+        setFormSecrets({});
+        await load({ silent: true });
+        return;
+      }
       const res = await fetch(`${API}/admin/integrations/${selectedDef.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -192,7 +255,7 @@ export function IntegrationsClient({ dict }: Props) {
       setMessageKind("ok");
       setMessage(dict.integrations.saved);
       setFormSecrets({});
-      await load();
+      await load({ silent: true });
     } catch {
       setMessageKind("err");
       setMessage(dict.integrations.saveFailed);
@@ -206,13 +269,20 @@ export function IntegrationsClient({ dict }: Props) {
     setBusy(true);
     setMessage("");
     try {
+      if (!isLive) {
+        const result = testDemoIntegration(selectedDef.id);
+        setMessageKind(result.ok ? "ok" : "err");
+        setMessage(result.detail);
+        await load({ silent: true });
+        return;
+      }
       const res = await fetch(`${API}/admin/integrations/${selectedDef.id}/test`, {
         method: "POST",
       });
       const json = (await res.json()) as { ok: boolean; detail: string };
       setMessageKind(json.ok ? "ok" : "err");
       setMessage(json.detail);
-      await load();
+      await load({ silent: true });
     } catch {
       setMessageKind("err");
       setMessage(dict.integrations.testFailed);
@@ -260,6 +330,8 @@ export function IntegrationsClient({ dict }: Props) {
 
       {error ? <p className={styles.warn}>{error}</p> : null}
 
+      <SipTestCallPanel />
+
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
           <div className={styles.searchWrap}>
@@ -272,7 +344,7 @@ export function IntegrationsClient({ dict }: Props) {
               aria-label="Search integrations"
             />
           </div>
-          {loading ? (
+          {loading && catalog.length === 0 ? (
             <p className={styles.loadingHint}>Loading catalog…</p>
           ) : (
             categories.map((cat) => {
@@ -293,7 +365,7 @@ export function IntegrationsClient({ dict }: Props) {
                           <button
                             type="button"
                             className={active ? styles.activeItem : styles.item}
-                            onClick={() => setSelectedId(d.id)}
+                            onClick={() => selectProvider(d.id)}
                             aria-current={active ? "true" : undefined}
                           >
                             <span className={styles.itemName}>{d.name}</span>
@@ -310,7 +382,7 @@ export function IntegrationsClient({ dict }: Props) {
           )}
         </aside>
 
-        <section className={styles.detail}>
+        <section className={styles.detail} id="integration-detail" aria-live="polite">
           {selectedDef ? (
             <>
               <header className={styles.detailHead}>

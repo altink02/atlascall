@@ -64,7 +64,7 @@ export const CAMPAIGN_SCRIPT: CampaignScript = {
       id: "opening",
       title: "Opening",
       content:
-        "Bonjour {{first_name}}, je m'appelle {{agent_name}} de AtlasCall. J'ai remarqué que {{company}} est basé à Paris — avez-vous un moment pour discuter de vos besoins en solutions de communication ?",
+        "Bonjour {{first_name}}, je m'appelle {{agent_name}} de ChezRelais AK. J'ai remarqué que {{company}} est basé à Paris — avez-vous un moment pour discuter de vos besoins en solutions de communication ?",
     },
     {
       id: "discovery",
@@ -94,7 +94,7 @@ export const CAMPAIGN_SCRIPT: CampaignScript = {
       id: "compliance",
       title: "Compliance Statement",
       content:
-        "Ce appel est enregistré pour des fins de qualité et formation. Conformément au RGPD, vous pouvez exercer votre droit d'accès, de rectification et d'effacement en contactant privacy@atlascall.com. Vous pouvez vous opposer à ce traitement à tout moment.",
+        "Ce appel est enregistré pour des fins de qualité et formation. Conformément au RGPD, vous pouvez exercer votre droit d'accès, de rectification et d'effacement en contactant privacy@chezrelaisak.online. Vous pouvez vous opposer à ce traitement à tout moment.",
     },
   ],
 };

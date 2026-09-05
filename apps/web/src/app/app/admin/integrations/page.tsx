@@ -5,14 +5,14 @@ import { can } from "@atlascall/rbac";
 import { IntegrationsClient } from "./integrations-client";
 
 export default async function IntegrationsAdminPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { dict, role, authMode } = await getAppContext();
   if (!can(role, "platform.integrations.manage")) {
     redirect("/app");
   }
 
   return (
     <AppShell active="/app/admin/integrations">
-      <IntegrationsClient dict={dict} />
+      <IntegrationsClient dict={dict} authMode={authMode} />
     </AppShell>
   );
 }

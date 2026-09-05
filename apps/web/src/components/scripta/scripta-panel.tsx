@@ -178,7 +178,7 @@ export function ScriptaPanel({
     lastName: lead.lastName,
     company: lead.company ?? "",
     agentName,
-    productName: "AtlasCall",
+    productName: "ChezRelais AK",
   };
 
   const sections =

@@ -48,8 +48,8 @@ export function ScriptsClient({ dict, authMode }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadScripts = useCallback(async () => {
-    setLoading(true);
+  const loadScripts = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError(null);
     if (authMode === "real") {
       try {
@@ -148,7 +148,7 @@ export function ScriptsClient({ dict, authMode }: Props) {
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json?.error?.message ?? "Save failed");
-        await loadScripts();
+        await loadScripts({ silent: true });
         setStatus("saved");
         setIsCreating(false);
         setSelectedId(json.data?.id ?? null);
@@ -195,7 +195,7 @@ export function ScriptsClient({ dict, authMode }: Props) {
     if (!selected || !confirm(sp.deleteConfirm)) return;
     if (authMode === "real") {
       await fetch(`/api/proxy/scripts/${selected.id}`, { method: "DELETE" });
-      await loadScripts();
+      await loadScripts({ silent: true });
     } else {
       const next = scripts.filter((s) => s.id !== selected.id);
       setScripts(next);
@@ -291,7 +291,7 @@ export function ScriptsClient({ dict, authMode }: Props) {
 
       <div className={styles.content}>
         <div className={styles.scriptList}>
-          {loading ? (
+          {loading && scripts.length === 0 ? (
             <p className={styles.emptyState}>{sp.loading}</p>
           ) : filtered.length === 0 ? (
             <div className={styles.emptyState}>

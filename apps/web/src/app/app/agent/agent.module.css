@@ -460,21 +460,22 @@
 
 .badge.priority_high,
 .badge.priority_urgent {
-  border-color: color-mix(in srgb, var(--error) 50%, var(--line));
-  color: #fca5a5;
-  background: color-mix(in srgb, var(--error) 10%, transparent);
+  border-color: color-mix(in srgb, var(--error) 40%, var(--line));
+  color: color-mix(in srgb, var(--error) 82%, #450a0a);
+  background: var(--danger-soft);
 }
 
 .badge.status_interested,
 .badge.consent_granted {
-  border-color: color-mix(in srgb, var(--success) 50%, var(--line));
-  color: #86efac;
-  background: color-mix(in srgb, var(--success) 10%, transparent);
+  border-color: color-mix(in srgb, var(--success) 40%, var(--line));
+  color: color-mix(in srgb, var(--success) 82%, #052e16);
+  background: var(--success-soft);
 }
 
 .badge.status_callback {
-  border-color: color-mix(in srgb, #60a5fa 50%, var(--line));
-  color: #93c5fd;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  color: color-mix(in srgb, var(--accent) 82%, #0c1a3a);
+  background: var(--info-soft);
 }
 
 .badge.status_new {

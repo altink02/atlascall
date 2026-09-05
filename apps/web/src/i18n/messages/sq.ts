@@ -224,7 +224,7 @@ const sq = {
     featureSupervisionBody: "Wallboard në kohë reale dhe regjistrime.",
     numbersTitle: "Numra VoIP të përfshirë",
     numbersLead:
-      "Aktivizo numra gjeografikë nga katalogu AtlasCall. Operatorët realë lidhen më vonë.",
+      "Aktivizo numra gjeografikë nga katalogu ChezRelais AK. Operatorët realë lidhen më vonë.",
     numbersFine:
       "CLI celular i bllokuar. Demo përfshin një numër test të paguar për UI.",
     pricingTitle: "Abonimet",
@@ -235,7 +235,7 @@ const sq = {
     customerArea: "Hapësira e klientit",
     faqTitle: "Pyetje të shpeshta",
     faqLead: "Përgjigje para se të filloni thirrjet.",
-    tutorialTitle: "Si funksionon AtlasCall",
+    tutorialTitle: "Si funksionon ChezRelais AK",
     tutorialLead: "Katër hapa nga regjistrimi te thirrja e parë dalëse.",
     tutorialSteps: [
       { title: "Krijo llogarinë", body: "Regjistro biznesin, zgjidh planin dhe verifiko të dhënat." },
@@ -246,7 +246,7 @@ const sq = {
     faqItems: [
       { q: "A duhet të paguaj?", a: "Po. Thirrjet dalëse, agjentët dhe numrat kërkojnë abonim aktiv. Demo UI është falas." },
       { q: "Çfarë aksesi marr pas regjistrimit?", a: "Bëhesh Admin Tenant. Fton supervisorë dhe agjentë, menaxhon fushata dhe faturimin." },
-      { q: "Kush është admin i platformës?", a: "Admin AtlasCall menaxhon sistemin, supportin dhe tenantët. Të dhënat tuaja mbeten të izoluara." },
+      { q: "Kush është admin i platformës?", a: "Admin ChezRelais AK menaxhon sistemin, supportin dhe tenantët. Të dhënat tuaja mbeten të izoluara." },
       { q: "A mund ta provoj pa paguar?", a: "Po — modaliteti Demo me thirrje të simuluara." },
       { q: "Çfarë informacioni kërkohet?", a: "Emri i kompanisë, licenca, ID e pronarit dhe kontaktet." },
     ],
@@ -259,6 +259,7 @@ const sq = {
     supportEmail: "admin@chezrelaisak.online",
     supportCtaLogin: "Hyr si klient → Mbështetje",
     supportCtaDemo: "Provo demon",
+    socialFollow: "Ndiq ChezRelais AK",
     heroChecks: [
       "Pa kartë krediti në modalitetin demo",
       "Përputhshmëri GDPR e integruar",
@@ -288,14 +289,14 @@ const sq = {
       "Faturim & vende",
     ],
     testimonialsBadge: "Histori klientësh",
-    testimonialsTitle: "Ekipet që kaluan në AtlasCall",
-    testimonialsLead: "Ekipet e shitjeve dhe qendrat e thirrjeve në Evropë zëvendësojnë mjetet e shpërndara me AtlasCall.",
+    testimonialsTitle: "Ekipet që kaluan në ChezRelais AK",
+    testimonialsLead: "Ekipet e shitjeve dhe qendrat e thirrjeve në Evropë zëvendësojnë mjetet e shpërndara me ChezRelais AK.",
     testimonials: [
       { quote: "Zëvendësuam tre mjete me një hyrje. Agjentët qëndrojnë në skript.", name: "Sophie Martin", role: "Drejtore shitjesh", company: "DialEurope" },
       { quote: "Kontrollet e përputhshmërisë para çdo thirrjeje na shpëtuan nga gabime të kushtueshme.", name: "Marco Bianchi", role: "Shef operacionesh", company: "LeadMax" },
       { quote: "Mur live plus regjistrime — supervisorët stërvitin në kohë reale.", name: "Elena Kovač", role: "Menaxhere call center", company: "GrowthLine" },
     ],
-    whyBadge: "Pse AtlasCall",
+    whyBadge: "Pse ChezRelais AK",
     whyTitle: "Ndërtuar për shitjet dalëse evropiane",
     whyItems: [
       { title: "Përputhshmëria para thirrjes", body: "Oraret, pëlqimi dhe listat e bllokimit zbatohen para çdo përpjekje dalëse." },
@@ -434,7 +435,7 @@ const sq = {
   health: {
     title: "Statusi i sistemit",
     unreachable:
-      "API nuk arrihet te {url}. Nise me `pnpm --filter @atlascall/api dev`.",
+      "API nuk arrihet te {url}. Nise me `pnpm --filter @ChezRelais AK/api dev`.",
     overall: "Gjithsej: {status} · v{version}",
   },
   app: {
@@ -522,7 +523,7 @@ const sq = {
     statConfigured: "Të konfiguruar",
     statPending: "Adapterë në pritje",
     apiDown:
-      "Nuk arrihet API ({url}). Nise: pnpm --filter @atlascall/api dev",
+      "Nuk arrihet API ({url}). Nise: pnpm --filter @ChezRelais AK/api dev",
     adapterPending:
       "Adapteri live nuk është lidhur — kredencialet mund të ruhen tani.",
     alreadyStored: " · e ruajtur",
@@ -1084,7 +1085,7 @@ const sq = {
     },
     support: {
       title: "Suporti",
-      purpose: "Dërgoni mesazhe te suporti i platformës AtlasCall për faturim, telefoni ose llogari.",
+      purpose: "Dërgoni mesazhe te suporti i platformës ChezRelais AK për faturim, telefoni ose llogari.",
       who: "Adminët dhe supervizorët hapin tiketa. Super adminët përgjigjen nga /platform.",
       workflow: [
         "Krijoni një tiketë me subjekt dhe mesazh.",

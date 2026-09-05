@@ -291,6 +291,7 @@ export default async function HomePage() {
         systemStatus={dict.home.systemStatus}
         login={dict.login.submit}
         register={dict.signup.createAccount}
+        socialLabel={dict.home.socialFollow}
       />
     </div>
   );

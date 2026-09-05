@@ -159,27 +159,27 @@
 .chipActive {
   display: inline-flex;
   padding: 0.15rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #86efac;
-  border: 1px solid color-mix(in srgb, var(--success) 40%, var(--line));
-  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: color-mix(in srgb, var(--success) 78%, #052e16);
+  border: 1px solid color-mix(in srgb, var(--success) 35%, var(--line));
+  background: var(--success-soft);
 }
 
 .chipPending {
   display: inline-flex;
   padding: 0.15rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #fcd34d;
-  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: color-mix(in srgb, var(--warn) 78%, #451a03);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: var(--warn-soft);
 }
 
 .chipIdle {
@@ -320,9 +320,21 @@
   border: 1px solid var(--line);
 }
 
-.badgeAvailable { color: #86efac; border-color: color-mix(in srgb, var(--success) 45%, var(--line)); }
-.badgeAssigned { color: #93c5fd; border-color: color-mix(in srgb, #60a5fa 45%, var(--line)); }
-.badgeDemo { color: #c4b5fd; border-color: color-mix(in srgb, #a78bfa 45%, var(--line)); }
+.badgeAvailable {
+  color: color-mix(in srgb, var(--success) 78%, #052e16);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--line));
+  background: var(--success-soft);
+}
+.badgeAssigned {
+  color: color-mix(in srgb, var(--accent) 78%, #0c1a3a);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--info-soft);
+}
+.badgeDemo {
+  color: color-mix(in srgb, #7c3aed 70%, #1e1b4b);
+  border-color: color-mix(in srgb, #7c3aed 30%, var(--line));
+  background: color-mix(in srgb, #7c3aed 10%, transparent);
+}
 
 .rowActions {
   display: flex;
@@ -347,15 +359,15 @@
 
 .toastOk {
   border: 1px solid color-mix(in srgb, var(--success) 35%, var(--line));
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-  color: #86efac;
+  background: var(--success-soft);
+  color: color-mix(in srgb, var(--success) 82%, #052e16);
 }
 
 .toastErr,
 .warn {
   border: 1px solid color-mix(in srgb, var(--error) 35%, var(--line));
-  background: color-mix(in srgb, var(--error) 10%, transparent);
-  color: #fca5a5;
+  background: var(--danger-soft);
+  color: color-mix(in srgb, var(--error) 82%, #450a0a);
 }
 
 .sipPanel {

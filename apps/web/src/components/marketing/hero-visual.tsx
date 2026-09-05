@@ -9,7 +9,7 @@ export function HeroVisual() {
           <span className={styles.heroMockupDot} data-tone="red" />
           <span className={styles.heroMockupDot} data-tone="yellow" />
           <span className={styles.heroMockupDot} data-tone="green" />
-          <span className={styles.heroMockupUrl}>app.atlascall.io/agent</span>
+          <span className={styles.heroMockupUrl}>chezrelaisak.online/app/agent</span>
         </div>
         <div className={styles.heroMockupBody}>
           <aside className={styles.heroMockupSidebar}>

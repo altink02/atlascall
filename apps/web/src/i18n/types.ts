@@ -312,6 +312,7 @@ export type Dictionary = {
     supportEmail: string;
     supportCtaLogin: string;
     supportCtaDemo: string;
+    socialFollow: string;
     heroChecks: string[];
     statsTitle: string;
     stats: { value: string; label: string }[];

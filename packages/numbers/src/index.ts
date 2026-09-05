@@ -55,36 +55,48 @@ export interface NumberProvider {
   healthCheck(): Promise<{ ok: boolean; detail: string }>;
 }
 
-/** Fixed demo DID — looks "paid/active" so users can tour autodialer UI. */
+/** Fixed demo DID — only used when ALLOW_DEMO_NUMBERS=true (never in real app mode). */
 export const DEMO_PAID_NUMBER_ID = "did_demo_paid_test";
 export const DEMO_PAID_E164 = "+33184990042";
 export const DEMO_ORG_ID = "org_demo";
 
+export type MockNumberProviderOptions = {
+  /** When false, catalog has no demoPaid DID and no fake FR stock for “live” apps. */
+  includeDemoNumbers?: boolean;
+};
+
 /** In-memory FR geographic catalog for demos and CI. */
 export class MockNumberProvider implements NumberProvider {
   readonly name = "mock";
-  private readonly stock: DidNumber[] = [
-    {
-      id: DEMO_PAID_NUMBER_ID,
-      e164: DEMO_PAID_E164,
-      country: "FR",
-      kind: "geographic",
-      regionLabel: "Île-de-France",
-      status: "assigned",
-      organizationId: DEMO_ORG_ID,
-      monthlyPriceCents: 0,
-      provider: "mock",
-      providerNumberId: DEMO_PAID_NUMBER_ID,
-      demoPaid: true,
-      label: "Demo paid test number",
-    },
-    mk("did_paris_1", "+33170000001", "Île-de-France", 500),
-    mk("did_paris_2", "+33170000002", "Île-de-France", 500),
-    mk("did_lyon_1", "+33478000001", "Auvergne-Rhône-Alpes", 500),
-    mk("did_nantes_1", "+33240000001", "Pays de la Loire", 500),
-    mk("did_lille_1", "+33320000001", "Hauts-de-France", 500),
-  ];
+  private readonly stock: DidNumber[];
 
+  constructor(options: MockNumberProviderOptions = {}) {
+    const includeDemo = options.includeDemoNumbers !== false;
+    const demo: DidNumber[] = includeDemo
+      ? [
+          {
+            id: DEMO_PAID_NUMBER_ID,
+            e164: DEMO_PAID_E164,
+            country: "FR",
+            kind: "geographic",
+            regionLabel: "Île-de-France",
+            status: "assigned",
+            organizationId: DEMO_ORG_ID,
+            monthlyPriceCents: 0,
+            provider: "mock",
+            providerNumberId: DEMO_PAID_NUMBER_ID,
+            demoPaid: true,
+            label: "Demo paid test number",
+          },
+          mk("did_paris_1", "+33170000001", "Île-de-France", 500),
+          mk("did_paris_2", "+33170000002", "Île-de-France", 500),
+          mk("did_lyon_1", "+33478000001", "Auvergne-Rhône-Alpes", 500),
+          mk("did_nantes_1", "+33240000001", "Pays de la Loire", 500),
+          mk("did_lille_1", "+33320000001", "Hauts-de-France", 500),
+        ]
+      : [];
+    this.stock = demo;
+  }
   async search(input: SearchNumbersInput): Promise<DidNumber[]> {
     const limit = input.limit ?? 20;
     return this.stock

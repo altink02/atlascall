@@ -59,9 +59,9 @@ export function NumbersClient({ dict, authMode }: Props) {
   const [showPorting, setShowPorting] = useState(false);
   const [portNumber, setPortNumber] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     setError("");
+    if (!opts?.silent) setLoading(true);
     if (!isLive) {
       setCatalog(DEMO_NUMBERS_CATALOG);
       setAssigned(DEMO_NUMBERS_ASSIGNED);
@@ -69,6 +69,10 @@ export function NumbersClient({ dict, authMode }: Props) {
       setLoading(false);
       return;
     }
+    // Real app: never seed demo numbers into state.
+    setCatalog([]);
+    setAssigned([]);
+    setProviders([]);
     try {
       const [catRes, asnRes, provRes] = await Promise.all([
         fetch(`${API}/numbers/catalog?country=FR`, { cache: "no-store" }),
@@ -79,8 +83,10 @@ export function NumbersClient({ dict, authMode }: Props) {
       const catJson = (await catRes.json()) as { numbers: DidNumber[]; readiness?: ProviderReadiness[] };
       const asnJson = (await asnRes.json()) as { numbers: DidNumber[] };
       const provJson = (await provRes.json()) as { items: ProviderReadiness[] };
-      setCatalog(catJson.numbers);
-      setAssigned(asnJson.numbers);
+      const stripDemo = <T extends { demoPaid?: boolean; id?: string }>(list: T[]) =>
+        list.filter((n) => !n.demoPaid && n.id !== "did_demo_paid_test");
+      setCatalog(stripDemo(catJson.numbers));
+      setAssigned(stripDemo(asnJson.numbers));
       setProviders(provJson.items.length ? provJson.items : catJson.readiness ?? []);
     } catch {
       setError(np.apiDown);
@@ -142,7 +148,7 @@ export function NumbersClient({ dict, authMode }: Props) {
       }
       setMessageOk(true);
       setMessage(np.purchased);
-      await load();
+      await load({ silent: true });
       setTab("mine");
     } catch (e) {
       setMessageOk(false);
@@ -175,7 +181,7 @@ export function NumbersClient({ dict, authMode }: Props) {
       if (!res.ok) throw new Error("Release failed");
       setMessageOk(true);
       setMessage(np.released);
-      await load();
+      await load({ silent: true });
     } catch {
       setMessageOk(false);
       setMessage(np.releaseFailed);
@@ -295,7 +301,7 @@ export function NumbersClient({ dict, authMode }: Props) {
       </div>
 
       <div className={styles.tableWrap}>
-        {loading ? (
+        {loading && filtered.length === 0 ? (
           <p className={styles.empty}>{np.loading}</p>
         ) : filtered.length === 0 ? (
           <p className={styles.empty}>{tab === "mine" ? np.emptyMine : np.emptyCatalog}</p>
@@ -384,7 +390,7 @@ export function NumbersClient({ dict, authMode }: Props) {
         <div className={styles.sipGrid}>
           <div>
             <span className={styles.sipLabel}>{np.sipServer}</span>
-            <p className={styles.sipValue}>sip.atlascall.io</p>
+            <p className={styles.sipValue}>sip.chezrelaisak.online</p>
           </div>
           <div>
             <span className={styles.sipLabel}>{np.sipPort}</span>

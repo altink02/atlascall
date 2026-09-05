@@ -7,5 +7,22 @@ export type {
   AgentPresence,
   SimulatedOutcome,
 } from "./types.js";
+export type {
+  SipCallPhase,
+  SipProviderConfig,
+  SipTransport,
+  SipTrunkProvider,
+  MakeCallResult,
+  SipUaClient,
+  SipUaEvent,
+} from "./sip-types.js";
+export {
+  validateE164,
+  loadSipProviderConfig,
+  safeSipLogMessage,
+} from "./sip-types.js";
 export { MockTelephonyProvider } from "./mock-provider.js";
 export { TwilioTelephonyProvider } from "./twilio-provider.js";
+export { CommPeakProvider } from "./commpeak-provider.js";
+export { FakeSipUaClient } from "./fake-sip-ua.js";
+export { UdpSipUaClient } from "./udp-sip-ua.js";

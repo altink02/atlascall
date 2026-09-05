@@ -34,9 +34,9 @@ Total files: **159**
 - [ ] `apps/web/src/app/api/recordings/[id]/stream/route.ts`
 - [ ] `apps/web/src/app/api/role/route.ts`
 - [ ] `apps/web/src/app/api/telephony/sip-config/route.ts`
-- [ ] `apps/web/src/app/app/admin/integrations/integrations-client.tsx`
-- [ ] `apps/web/src/app/app/admin/integrations/integrations.module.css`
-- [ ] `apps/web/src/app/app/admin/integrations/page.tsx`
+- [x] `apps/web/src/app/app/admin/integrations/integrations-client.tsx`
+- [x] `apps/web/src/app/app/admin/integrations/integrations.module.css`
+- [x] `apps/web/src/app/app/admin/integrations/page.tsx`
 - [x] `apps/web/src/app/app/agent/agent-client.tsx`
 - [x] `apps/web/src/app/app/agent/agent-critical-ui.test.ts`
 - [x] `apps/web/src/app/app/agent/agent.module.css`

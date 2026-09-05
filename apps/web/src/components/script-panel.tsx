@@ -21,7 +21,7 @@ function replaceVariables(text: string, lead: CurrentLead): string {
     last_name: lead.lastName,
     company: lead.company || "votre entreprise",
     agent_name: "Agent",
-    product_name: "AtlasCall",
+    product_name: "ChezRelais AK",
   };
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => map[key] ?? `{{${key}}}`);
 }

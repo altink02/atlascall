@@ -81,6 +81,7 @@ export default async function PublicSupportPage() {
         systemStatus={dict.home.systemStatus}
         login={dict.login.submit}
         register={dict.signup.createAccount}
+        socialLabel={dict.home.socialFollow}
       />
     </div>
   );

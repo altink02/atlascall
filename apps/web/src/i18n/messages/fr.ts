@@ -224,7 +224,7 @@ const fr = {
     featureSupervisionBody: "Wallboard temps réel et enregistrements.",
     numbersTitle: "Numéros VoIP inclus",
     numbersLead:
-      "Activez des numéros via le catalogue AtlasCall. Les opérateurs réels se branchent plus tard.",
+      "Activez des numéros via le catalogue ChezRelais AK. Les opérateurs réels se branchent plus tard.",
     numbersFine:
       "CLI mobile bloqué. La démo inclut un numéro test payé pour parcourir l’UI.",
     pricingTitle: "Abonnements",
@@ -235,7 +235,7 @@ const fr = {
     customerArea: "Espace client",
     faqTitle: "Questions fréquentes",
     faqLead: "Réponses avant de démarrer vos appels.",
-    tutorialTitle: "Comment fonctionne AtlasCall",
+    tutorialTitle: "Comment fonctionne ChezRelais AK",
     tutorialLead: "Quatre étapes de l'inscription au premier appel sortant.",
     tutorialSteps: [
       { title: "Créer votre compte", body: "Inscrivez votre entreprise, choisissez une offre et vérifiez vos informations." },
@@ -244,9 +244,9 @@ const fr = {
       { title: "Lancer les appels", body: "Les agents utilisent le poste pour appeler, qualifier et planifier des rappels." },
     ],
     faqItems: [
-      { q: "Dois-je payer pour utiliser AtlasCall ?", a: "Oui. Les appels sortants, agents et numéros nécessitent un abonnement actif. La démo UI est gratuite." },
+      { q: "Dois-je payer pour utiliser ChezRelais AK ?", a: "Oui. Les appels sortants, agents et numéros nécessitent un abonnement actif. La démo UI est gratuite." },
       { q: "Quel accès après inscription ?", a: "Vous devenez Admin Tenant. Vous invitez superviseurs et agents, gérez campagnes et facturation." },
-      { q: "Qui est l'administrateur plateforme ?", a: "L'admin AtlasCall gère le système, le support et les tenants. Vos données restent isolées." },
+      { q: "Qui est l'administrateur plateforme ?", a: "L'admin ChezRelais AK gère le système, le support et les tenants. Vos données restent isolées." },
       { q: "Puis-je essayer avant de payer ?", a: "Oui — mode Démo avec appels simulés, sans opérateur." },
       { q: "Quelles infos entreprise sont requises ?", a: "Raison sociale, numéro d'immatriculation, pièce d'identité du responsable et coordonnées." },
     ],
@@ -259,6 +259,7 @@ const fr = {
     supportEmail: "admin@chezrelaisak.online",
     supportCtaLogin: "Connexion client → Support",
     supportCtaDemo: "Essayer la démo",
+    socialFollow: "Suivre ChezRelais AK",
     heroChecks: [
       "Sans carte bancaire en mode démo",
       "Conformité RGPD intégrée",
@@ -288,14 +289,14 @@ const fr = {
       "Facturation et sièges",
     ],
     testimonialsBadge: "Témoignages",
-    testimonialsTitle: "Les équipes qui ont choisi AtlasCall",
-    testimonialsLead: "Centres d'appels et équipes commerciales en Europe unifient leurs outils avec AtlasCall.",
+    testimonialsTitle: "Les équipes qui ont choisi ChezRelais AK",
+    testimonialsLead: "Centres d'appels et équipes commerciales en Europe unifient leurs outils avec ChezRelais AK.",
     testimonials: [
       { quote: "Trois outils remplacés par une seule connexion. Les agents restent enfin sur le script.", name: "Sophie Martin", role: "Directrice commerciale", company: "DialEurope" },
       { quote: "Les contrôles conformité avant chaque appel nous ont évité des erreurs coûteuses.", name: "Marco Bianchi", role: "Responsable opérations", company: "LeadMax" },
       { quote: "Mur live et enregistrements — les superviseurs coachent en temps réel.", name: "Elena Kovač", role: "Responsable centre d'appels", company: "GrowthLine" },
     ],
-    whyBadge: "Pourquoi AtlasCall",
+    whyBadge: "Pourquoi ChezRelais AK",
     whyTitle: "Conçu pour la vente sortante en Europe",
     whyItems: [
       { title: "Conformité avant l'appel", body: "Horaires, consentement et listes de suppression appliqués avant chaque tentative." },
@@ -434,7 +435,7 @@ const fr = {
   health: {
     title: "Statut système",
     unreachable:
-      "API inaccessible à {url}. Démarrez avec `pnpm --filter @atlascall/api dev`.",
+      "API inaccessible à {url}. Démarrez avec `pnpm --filter @ChezRelais AK/api dev`.",
     overall: "Global : {status} · v{version}",
   },
   app: {
@@ -522,7 +523,7 @@ const fr = {
     statConfigured: "Configurés",
     statPending: "Adaptateurs en attente",
     apiDown:
-      "Impossible de joindre l’API ({url}). Démarrez : pnpm --filter @atlascall/api dev",
+      "Impossible de joindre l’API ({url}). Démarrez : pnpm --filter @ChezRelais AK/api dev",
     adapterPending:
       "Adaptateur live pas encore branché — les identifiants peuvent déjà être enregistrés.",
     alreadyStored: " · déjà enregistré",
@@ -1084,7 +1085,7 @@ const fr = {
     },
     support: {
       title: "Support",
-      purpose: "Envoyer des messages au support AtlasCall pour la facturation, la téléphonie ou le compte.",
+      purpose: "Envoyer des messages au support ChezRelais AK pour la facturation, la téléphonie ou le compte.",
       who: "Admins et superviseurs ouvrent des tickets. Les super admins répondent depuis /platform.",
       workflow: [
         "Créez un ticket avec sujet et message.",

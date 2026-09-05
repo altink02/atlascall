@@ -83,6 +83,9 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("dialer/")) {
     return can(role, "agent.autodial") || can(role, "agent.desktop") || can(role, "tenant.campaigns.manage");
   }
+  if (path.startsWith("telephony/")) {
+    return can(role, "platform.integrations.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
   if (path.startsWith("live/")) {
     return can(role, "ops.live.view");
   }

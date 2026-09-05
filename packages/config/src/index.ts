@@ -10,7 +10,22 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
-  TELEPHONY_PROVIDER: z.enum(["mock", "asterisk", "vicidial"]).default("mock"),
+  TELEPHONY_PROVIDER: z
+    .enum(["mock", "asterisk", "vicidial", "twilio", "telnyx", "commpeak"])
+    .default("mock"),
+  SIP_PROVIDER: z.string().optional(),
+  SIP_USERNAME: z.string().optional(),
+  SIP_PASSWORD: z.string().optional(),
+  SIP_DOMAIN: z.string().optional(),
+  SIP_PORT: z.string().optional(),
+  SIP_TRANSPORT: z.string().optional(),
+  SIP_CHANNEL_LIMIT: z.string().optional(),
+  SIP_WS_URL: z.string().optional(),
+  SIP_CALLER_ID: z.string().optional(),
+  ALLOW_DEMO_NUMBERS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   ASTERISK_ARI_URL: z.string().optional(),
   ASTERISK_ARI_USER: z.string().optional(),
   ASTERISK_ARI_PASSWORD: z.string().optional(),

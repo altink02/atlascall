@@ -224,7 +224,7 @@ const en = {
     featureSupervisionBody: "Live wallboard and recordings.",
     numbersTitle: "VoIP numbers included",
     numbersLead:
-      "Activate geographic numbers from the AtlasCall catalog. Real carriers plug in later behind the same API.",
+      "Activate geographic numbers from the ChezRelais AK catalog. Real carriers plug in later behind the same API.",
     numbersFine:
       "Mobile CLI blocked by default. Demo includes a paid test number for UI walkthroughs.",
     pricingTitle: "Subscriptions",
@@ -235,7 +235,7 @@ const en = {
     customerArea: "Customer area",
     faqTitle: "Frequently asked questions",
     faqLead: "Common questions before you start calling.",
-    tutorialTitle: "How AtlasCall works",
+    tutorialTitle: "How ChezRelais AK works",
     tutorialLead: "Four steps from signup to your first outbound call.",
     tutorialSteps: [
       { title: "Create your account", body: "Register your business, choose a plan, and verify your company details." },
@@ -244,9 +244,9 @@ const en = {
       { title: "Start calling", body: "Agents use the desktop to dial, disposition calls, and schedule callbacks." },
     ],
     faqItems: [
-      { q: "Do I need to pay to use AtlasCall?", a: "Yes. Outbound calling, agents, and numbers require an active subscription. You can explore the full UI in demo mode for free." },
+      { q: "Do I need to pay to use ChezRelais AK?", a: "Yes. Outbound calling, agents, and numbers require an active subscription. You can explore the full UI in demo mode for free." },
       { q: "What access do I get after registering?", a: "You become Tenant Admin for your organization. You can invite supervisors and agents, manage campaigns, and configure billing." },
-      { q: "Who is the platform administrator?", a: "AtlasCall platform admin manages the overall system, support tickets, and tenant provisioning. Your tenant data stays isolated." },
+      { q: "Who is the platform administrator?", a: "ChezRelais AK platform admin manages the overall system, support tickets, and tenant provisioning. Your tenant data stays isolated." },
       { q: "Can I try before paying?", a: "Yes — use Try Demo to explore every screen with simulated calls. No carrier charges in demo mode." },
       { q: "What business information is required?", a: "Company name, business license/registration number, owner ID, and contact details for compliance and verification." },
     ],
@@ -259,6 +259,7 @@ const en = {
     supportEmail: "admin@chezrelaisak.online",
     supportCtaLogin: "Customer login → Support",
     supportCtaDemo: "Try demo first",
+    socialFollow: "Follow ChezRelais AK",
     heroChecks: [
       "No credit card for demo mode",
       "GDPR-ready compliance built in",
@@ -288,14 +289,14 @@ const en = {
       "Billing & seat management",
     ],
     testimonialsBadge: "Customer stories",
-    testimonialsTitle: "Teams that switched to AtlasCall",
-    testimonialsLead: "Outbound sales and call centers across Europe use AtlasCall to replace fragmented tools.",
+    testimonialsTitle: "Teams that switched to ChezRelais AK",
+    testimonialsLead: "Outbound sales and call centers across Europe use ChezRelais AK to replace fragmented tools.",
     testimonials: [
       { quote: "We replaced three tools with one login. Agents finally stay on script.", name: "Sophie Martin", role: "Sales Director", company: "DialEurope" },
       { quote: "Compliance checks before every dial saved us from costly mistakes.", name: "Marco Bianchi", role: "Operations Lead", company: "LeadMax" },
       { quote: "Live wallboard plus recordings — supervisors actually coach in real time.", name: "Elena Kovač", role: "Call Center Manager", company: "GrowthLine" },
     ],
-    whyBadge: "Why AtlasCall",
+    whyBadge: "Why ChezRelais AK",
     whyTitle: "Built for European outbound sales",
     whyItems: [
       { title: "Compliance-first dialing", body: "Calling hours, consent, and suppression lists enforced before every outbound attempt." },
@@ -434,7 +435,7 @@ const en = {
   health: {
     title: "System status",
     unreachable:
-      "API not reachable at {url}. Start it with `pnpm --filter @atlascall/api dev`.",
+      "API not reachable at {url}. Start it with `pnpm --filter @ChezRelais AK/api dev`.",
     overall: "Overall: {status} · v{version}",
   },
   app: {
@@ -522,7 +523,7 @@ const en = {
     statConfigured: "Configured",
     statPending: "Adapters pending",
     apiDown:
-      "Cannot reach the API ({url}). Start: pnpm --filter @atlascall/api dev",
+      "Cannot reach the API ({url}). Start: pnpm --filter @ChezRelais AK/api dev",
     adapterPending:
       "Live adapter not wired yet — credentials can already be saved.",
     alreadyStored: " · already saved",
@@ -1124,7 +1125,7 @@ const en = {
     },
     support: {
       title: "Support",
-      purpose: "Send messages to AtlasCall platform support about billing, telephony, or account issues.",
+      purpose: "Send messages to ChezRelais AK platform support about billing, telephony, or account issues.",
       who: "Tenant admins and supervisors open tickets. Platform super admins reply from the platform console (not this screen).",
       workflow: [
         "Create a ticket with a subject and message.",

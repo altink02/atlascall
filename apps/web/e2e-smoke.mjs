@@ -23,7 +23,7 @@ page.on("pageerror", (err) => {
 });
 
 const PUBLIC_ROUTES = [
-  ["/", "AtlasCall"],
+  ["/", "ChezRelais"],
   ["/signup", "workspace"],
   ["/health", "status"],
   ["/platform", "Platform"],

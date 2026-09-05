@@ -61,8 +61,8 @@ export function interpolateScript(text: string, ctx: Record<string, string>): st
     company: ctx.company ?? 'your company',
     agent_name: ctx.agentName ?? 'Agent',
     agentName: ctx.agentName ?? 'Agent',
-    product_name: ctx.productName ?? 'AtlasCall',
-    productName: ctx.productName ?? 'AtlasCall',
+    product_name: ctx.productName ?? 'ChezRelais AK',
+    productName: ctx.productName ?? 'ChezRelais AK',
     ...ctx,
   };
   return text.replace(/\{\{(\w+)\}\}/g, (_m, key: string) => map[key] ?? `{{${key}}}`);
@@ -123,7 +123,7 @@ export const DEFAULT_SCRIPTA: ScriptaDoc = {
       id: 'opening',
       title: 'Opening',
       content:
-        "Bonjour {{firstName}}, je m'appelle {{agentName}} de AtlasCall. J'ai remarqué que {{company}} — avez-vous un moment ?",
+        "Bonjour {{firstName}}, je m'appelle {{agentName}} de ChezRelais AK. J'ai remarqué que {{company}} — avez-vous un moment ?",
     },
     {
       id: 'discovery',

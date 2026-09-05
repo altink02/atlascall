@@ -2,6 +2,7 @@ import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/commo
 import { PrismaClient } from "@prisma/client";
 import {
   DEMO_ORG_ID,
+  DEMO_PAID_NUMBER_ID,
   MockNumberProvider,
   type DidNumber,
   type NumberProvider,
@@ -24,9 +25,16 @@ export type NumberProviderReadiness = {
 
 @Injectable()
 export class NumbersService {
-  private readonly mock = new MockNumberProvider();
+  private readonly mock = new MockNumberProvider({
+    includeDemoNumbers: process.env.ALLOW_DEMO_NUMBERS === "true",
+  });
   private readonly store = new IntegrationStore();
 
+  /** Strip any leftover demoPaid rows from API responses (real app never shows them). */
+  private withoutDemo(numbers: DidNumber[]): DidNumber[] {
+    if (process.env.ALLOW_DEMO_NUMBERS === "true") return numbers;
+    return numbers.filter((n) => !n.demoPaid && n.id !== DEMO_PAID_NUMBER_ID);
+  }
   /** Active provider: mock until real adapters read integration store. */
   resolveProvider(): NumberProvider {
     return this.mock;
@@ -69,19 +77,21 @@ export class NumbersService {
   async catalog(country: string, contains?: string) {
     const provider = this.resolveProvider();
     const health = await provider.healthCheck();
-    const numbers = await provider.search({
-      country,
-      kind: "geographic",
-      limit: 50,
-      includeAssigned: true,
-      ...(contains ? { contains } : {}),
-    });
+    const numbers = this.withoutDemo(
+      await provider.search({
+        country,
+        kind: "geographic",
+        limit: 50,
+        includeAssigned: true,
+        ...(contains ? { contains } : {}),
+      }),
+    );
     return { provider: provider.name, health, numbers, readiness: this.providerReadiness() };
   }
 
   async assigned(organizationId: string) {
     const provider = this.resolveProvider();
-    const numbers = await provider.listAssigned(organizationId);
+    const numbers = this.withoutDemo(await provider.listAssigned(organizationId));
     return { organizationId, numbers, provider: provider.name };
   }
 
