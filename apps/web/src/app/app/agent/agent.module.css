@@ -1366,7 +1366,7 @@
 
 .grid3 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(240px, 280px);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr) minmax(230px, 270px);
   gap: 1rem;
   align-items: start;
 }
@@ -1379,7 +1379,28 @@
 }
 
 .grid3Center {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
   min-width: 0;
+}
+
+.stilolapsCard {
+  min-width: 0;
+}
+
+.btnIcon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.callButtonPrimary,
+.callButtonSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 .grid3Side {

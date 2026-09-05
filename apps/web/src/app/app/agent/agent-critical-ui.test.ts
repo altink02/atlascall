@@ -27,6 +27,8 @@ describe("AGENT-critical UI contracts", () => {
     expect(src).toContain("AGENT_CRITICAL_UI.manualDial");
     expect(src).toContain("dialRail");
     expect(src).toContain("ManualDialPad");
+    expect(src).toContain("stilolapsBrand");
+    expect(src).toContain("IconMicOff");
     expect(src).toContain("/api/proxy/dialer/manual-dial");
     expect(src).toContain("showIdleDial");
     expect(src).toContain("sipResult={sipResult}");

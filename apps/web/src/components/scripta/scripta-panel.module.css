@@ -76,6 +76,41 @@
   margin-right: var(--space-2);
 }
 
+.brandStilolaps {
+  color: color-mix(in srgb, var(--call-active, #16a34a) 70%, var(--primary));
+}
+
+.notepad {
+  border-color: color-mix(in srgb, var(--call-active, #16a34a) 28%, var(--border, var(--line)));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #fefce8 55%, var(--surface-2)) 0%, var(--surface-2) 48%),
+    var(--surface-2);
+}
+
+.editHint {
+  margin: 0 0 0.55rem;
+  font-size: var(--text-xs);
+  color: var(--fg-muted, var(--muted));
+  line-height: 1.4;
+}
+
+.editAreaNotepad {
+  min-height: 14rem;
+  padding: 0.85rem 1rem;
+  border-color: color-mix(in srgb, #ca8a04 25%, var(--border, var(--line)));
+  background:
+    repeating-linear-gradient(
+      transparent,
+      transparent 1.55rem,
+      color-mix(in srgb, #ca8a04 14%, transparent) 1.55rem,
+      color-mix(in srgb, #ca8a04 14%, transparent) calc(1.55rem + 1px)
+    ),
+    #fffef8;
+  line-height: 1.55rem;
+  font-family: var(--font-sans, inherit);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, #dc2626 35%, transparent);
+}
+
 .title {
   font-weight: 600;
   font-size: var(--text-sm);

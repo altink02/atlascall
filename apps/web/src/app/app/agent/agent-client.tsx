@@ -19,6 +19,16 @@ import {
   type CurrentLead,
 } from "@/demo/agent-data";
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
+import {
+  IconHold,
+  IconKeypad,
+  IconMic,
+  IconMicOff,
+  IconPhone,
+  IconPhoneOff,
+  IconPlay,
+  IconTransfer,
+} from "@/components/softphone/call-control-icons";
 import { SoftphonePanel } from "@/components/softphone/softphone-panel";
 import { ManualDialPad } from "@/components/softphone/manual-dial-pad";
 import { demoPersonaForRole } from "@/lib/demo-persona";
@@ -169,32 +179,46 @@ function CallControls({
             type="button"
             disabled={callState === "ending"}
           >
-            {primaryLabel}
+            {callState === "idle" ? <IconPhone className={styles.btnIcon} /> : <IconPhoneOff className={styles.btnIcon} />}
+            <span>{primaryLabel}</span>
           </button>
           <div className={styles.callButtonRow}>
-            {[
-              { label: muted ? ui.unmute : ui.mute, icon: "M", active: muted, action: onMute, disabled: !isOnCall },
-              {
-                label: callState === "on_hold" ? ui.resume : ui.hold,
-                icon: "H",
-                active: callState === "on_hold",
-                action: onHold,
-                disabled: callState !== "connected" && callState !== "on_hold",
-              },
-              { label: ui.transfer, icon: "T", active: false, action: onTransfer, disabled: callState !== "connected" },
-              { label: ui.dtmf, icon: "#", active: false, action: onDtmf, disabled: callState !== "connected" },
-            ].map(({ label, icon, active, action, disabled }) => (
-              <button
-                key={label}
-                className={`${styles.callButtonSecondary}${active ? " " + styles.active : ""}`}
-                onClick={action}
-                type="button"
-                disabled={disabled}
-              >
-                <span className={styles.callButtonIcon}>{icon}</span>
-                <span>{label}</span>
-              </button>
-            ))}
+            <button
+              className={`${styles.callButtonSecondary}${muted ? " " + styles.active : ""}`}
+              onClick={onMute}
+              type="button"
+              disabled={!isOnCall}
+            >
+              {muted ? <IconMicOff className={styles.btnIcon} /> : <IconMic className={styles.btnIcon} />}
+              <span>{muted ? ui.unmute : ui.mute}</span>
+            </button>
+            <button
+              className={`${styles.callButtonSecondary}${callState === "on_hold" ? " " + styles.active : ""}`}
+              onClick={onHold}
+              type="button"
+              disabled={callState !== "connected" && callState !== "on_hold"}
+            >
+              {callState === "on_hold" ? <IconPlay className={styles.btnIcon} /> : <IconHold className={styles.btnIcon} />}
+              <span>{callState === "on_hold" ? ui.resume : ui.hold}</span>
+            </button>
+            <button
+              className={styles.callButtonSecondary}
+              onClick={onTransfer}
+              type="button"
+              disabled={callState !== "connected"}
+            >
+              <IconTransfer className={styles.btnIcon} />
+              <span>{ui.transfer}</span>
+            </button>
+            <button
+              className={styles.callButtonSecondary}
+              onClick={onDtmf}
+              type="button"
+              disabled={callState !== "connected"}
+            >
+              <IconKeypad className={styles.btnIcon} />
+              <span>{ui.dtmf}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -917,7 +941,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     onClick={() => void handleDial()}
                     disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}
                   >
-                    {ui.dialNext}
+                    <IconPhone className={styles.btnIcon} />
+                    <span>{ui.dialNext}</span>
                   </button>
                 </div>
                 {!agentPaused ? (
@@ -954,9 +979,18 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     <span className={styles.stickyCallMeta}>{leadDisplayName} · {lead.company ?? ""} · {lead.phone}</span>
                     <span className={styles.callTimer}>{formatDuration(callSeconds)}</span>
                     <div className={styles.callButtonRow}>
-                      <button type="button" className={styles.callButtonSecondary} onClick={() => setMuted(!muted)} disabled={callState !== "connected" && callState !== "on_hold"}>{muted ? ui.unmute : ui.mute}</button>
-                      <button type="button" className={styles.callButtonSecondary} onClick={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")} disabled={callState !== "connected" && callState !== "on_hold"}>{callState === "on_hold" ? ui.resume : ui.hold}</button>
-                      <button type="button" className={`${styles.callButtonPrimary} ${styles.hangup}`} onClick={handleHangup}>{ui.endCall}</button>
+                      <button type="button" className={styles.callButtonSecondary} onClick={() => setMuted(!muted)} disabled={callState !== "connected" && callState !== "on_hold"}>
+                        {muted ? <IconMicOff className={styles.btnIcon} /> : <IconMic className={styles.btnIcon} />}
+                        <span>{muted ? ui.unmute : ui.mute}</span>
+                      </button>
+                      <button type="button" className={styles.callButtonSecondary} onClick={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")} disabled={callState !== "connected" && callState !== "on_hold"}>
+                        {callState === "on_hold" ? <IconPlay className={styles.btnIcon} /> : <IconHold className={styles.btnIcon} />}
+                        <span>{callState === "on_hold" ? ui.resume : ui.hold}</span>
+                      </button>
+                      <button type="button" className={`${styles.callButtonPrimary} ${styles.hangup}`} onClick={handleHangup}>
+                        <IconPhoneOff className={styles.btnIcon} />
+                        <span>{ui.endCall}</span>
+                      </button>
                     </div>
                   </>
                 ) : (
@@ -1207,36 +1241,39 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
           {isAgentRole ? (
             <div className={styles.grid3Center}>
-              <div className={styles.card} data-testid={AGENT_CRITICAL_UI.script}>
-                <div className={styles.cardBody} style={{ padding: 0 }}>
-                  <ScriptaPanel
-                    authMode={authMode}
-                    canEdit={canEditScript}
-                    usePersonalCopy={usePersonalCopy}
-                    campaignId={activeCampaignId}
-                    lead={{
-                      firstName: lead.firstName,
-                      lastName: lead.lastName,
-                      company: lead.company,
-                    }}
-                    agentName={persona.name.split(" ")[0] ?? dict.roles.AGENT}
-                    labels={{
-                      empty: dict.scriptsPage.emptyState ?? "",
-                      adminNotes: dict.scriptsPage.notesLabel ?? "",
-                      files: dict.scriptsPage.filesLabel ?? "",
-                      save: dict.common.save,
-                      saved: dict.scriptsPage.saved ?? dict.common.save,
-                      objectionHandlers: ui.objectionHandlers,
-                    }}
-                  />
-                </div>
+              <div className={styles.stilolapsCard} data-testid={AGENT_CRITICAL_UI.script}>
+                <ScriptaPanel
+                  authMode={authMode}
+                  canEdit={canEditScript}
+                  usePersonalCopy={usePersonalCopy}
+                  notepadMode={usePersonalCopy}
+                  campaignId={activeCampaignId}
+                  lead={{
+                    firstName: lead.firstName,
+                    lastName: lead.lastName,
+                    company: lead.company,
+                  }}
+                  agentName={persona.name.split(" ")[0] ?? dict.roles.AGENT}
+                  labels={{
+                    empty: dict.scriptsPage.emptyState ?? "",
+                    adminNotes: dict.scriptsPage.notesLabel ?? "",
+                    files: dict.scriptsPage.filesLabel ?? "",
+                    save: dict.common.save,
+                    saved: dict.scriptsPage.saved ?? dict.common.save,
+                    objectionHandlers: ui.objectionHandlers,
+                    brand: ui.stilolapsBrand,
+                    edit: ui.stilolapsEdit,
+                    editHint: ui.stilolapsHint,
+                  }}
+                />
               </div>
+              {agentPhase !== "ready" ? (
               <SoftphonePanel
                 phoneNumber={lead.phone}
                 leadName={leadDisplayName}
                 authMode={authMode}
                 numberEditable={false}
-                showIdleDial={agentPhase !== "ready"}
+                showIdleDial={false}
                 onDialIntent={() => handleManualDial(lead.phone, { skipLocalSim: true })}
                 onCallStart={() => {
                   if (callState === "idle") setCallState("dialing");
@@ -1272,6 +1309,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 numberLabel: ui.phoneLabel,
                 }}
               />
+              ) : null}
             </div>
           ) : null}
 

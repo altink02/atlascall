@@ -9,6 +9,15 @@ import {
   type SipLoadResult,
 } from "@/lib/telephony/sip-client";
 import type { AuthMode } from "@/auth/session-config";
+import {
+  IconHold,
+  IconKeypad,
+  IconMic,
+  IconMicOff,
+  IconPhone,
+  IconPhoneOff,
+  IconPlay,
+} from "@/components/softphone/call-control-icons";
 import styles from "./softphone-panel.module.css";
 
 export type SoftphoneCallState =
@@ -342,7 +351,8 @@ export function SoftphonePanel({
               disabled={disabled || !phoneNumber || realModeBlocked}
               onClick={startCall}
             >
-              {labels.dial}
+              <IconPhone className={styles.actionIcon} />
+              <span>{labels.dial}</span>
             </button>
           ) : (
             <p className={styles.idleHint}>{stateLabel.idle}</p>
@@ -353,18 +363,31 @@ export function SoftphonePanel({
               type="button"
               className={`${styles.iconBtn}${callState === "muted" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "muted" ? "active" : "muted"))}
+              aria-label={labels.mute}
             >
-              {labels.mute}
+              {callState === "muted" ? (
+                <IconMicOff className={styles.actionIcon} />
+              ) : (
+                <IconMic className={styles.actionIcon} />
+              )}
+              <span>{labels.mute}</span>
             </button>
             <button
               type="button"
               className={`${styles.iconBtn}${callState === "on_hold" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "on_hold" ? "active" : "on_hold"))}
+              aria-label={labels.hold}
             >
-              {labels.hold}
+              {callState === "on_hold" ? (
+                <IconPlay className={styles.actionIcon} />
+              ) : (
+                <IconHold className={styles.actionIcon} />
+              )}
+              <span>{labels.hold}</span>
             </button>
             <button type="button" className={styles.hangupBtn} onClick={endCall}>
-              {labels.hangup}
+              <IconPhoneOff className={styles.actionIcon} />
+              <span>{labels.hangup}</span>
             </button>
           </>
         )}
@@ -375,7 +398,7 @@ export function SoftphonePanel({
           aria-expanded={keypadOpen}
           aria-label={labels.keypad ?? "#"}
         >
-          {labels.keypad ?? "#"}
+          <IconKeypad className={styles.actionIcon} />
         </button>
       </div>
 

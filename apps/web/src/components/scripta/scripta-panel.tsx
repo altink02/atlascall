@@ -27,6 +27,10 @@ type Labels = {
   save: string;
   saved: string;
   objectionHandlers?: string;
+  /** Brand chip — Scripta (master) or Stilolaps (agent pad) */
+  brand?: string;
+  edit?: string;
+  editHint?: string;
 };
 
 type Props = {
@@ -38,6 +42,8 @@ type Props = {
   usePersonalCopy?: boolean;
   /** Option D: scope personal copy per campaign */
   campaignId?: string | null;
+  /** Open in notepad edit mode when personal copy is available */
+  notepadMode?: boolean;
   labels: Labels;
 };
 
@@ -48,6 +54,7 @@ export function ScriptaPanel({
   canEdit = false,
   usePersonalCopy = false,
   campaignId = null,
+  notepadMode = false,
   labels,
 }: Props) {
   const { notify } = useToast();
@@ -55,9 +62,11 @@ export function ScriptaPanel({
   const [copyId, setCopyId] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState(true);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(Boolean(notepadMode && canEdit && usePersonalCopy));
   const [draftText, setDraftText] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const brandLabel = labels.brand ?? (usePersonalCopy ? "Stilolaps" : "Scripta");
 
   async function load() {
     if (authMode === "real") {
@@ -183,11 +192,13 @@ export function ScriptaPanel({
   const objectionSections = sections.filter((s) => s.id.startsWith("objection"));
 
   return (
-    <div className={styles.panel}>
+    <div className={`${styles.panel}${notepadMode ? ` ${styles.notepad}` : ""}`}>
       <div className={styles.headerRow}>
         <button type="button" className={styles.header} onClick={() => setExpanded(!expanded)}>
           <div>
-            <span className={styles.brand}>Scripta</span>
+            <span className={`${styles.brand}${usePersonalCopy ? ` ${styles.brandStilolaps}` : ""}`}>
+              {brandLabel}
+            </span>
             <span className={styles.title}>{script.name}</span>
             <span className={styles.version}>v{script.versionNum ?? script.version}</span>
           </div>
@@ -201,20 +212,24 @@ export function ScriptaPanel({
             className={styles.editBtn}
             onClick={() => setEditing((v) => !v)}
           >
-            {editing ? labels.save : "✎"}
+            {editing ? labels.save : (labels.edit ?? "Edit")}
           </button>
         ) : null}
       </div>
 
       {expanded && (
         <div className={styles.body}>
+          {notepadMode && canEdit && labels.editHint ? (
+            <p className={styles.editHint}>{labels.editHint}</p>
+          ) : null}
           {editing && canEdit ? (
             <>
               <textarea
-                className={styles.editArea}
+                className={`${styles.editArea}${notepadMode ? ` ${styles.editAreaNotepad}` : ""}`}
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
-                rows={8}
+                rows={notepadMode ? 12 : 8}
+                aria-label={brandLabel}
               />
               <button type="button" className={styles.saveBtn} disabled={saving} onClick={() => void saveScript()}>
                 {labels.save}

@@ -185,6 +185,10 @@
 .hangupBtn,
 .iconBtn,
 .keypadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.75rem;
@@ -200,6 +204,12 @@
   position: relative;
   z-index: 1;
   -webkit-tap-highlight-color: transparent;
+}
+
+.actionIcon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
 }
 
 .dialBtn {

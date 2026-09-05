@@ -678,6 +678,9 @@ export type Dictionary = {
     talkingPoints: string;
     objectionHandlers: string;
     personalNotes: string;
+    stilolapsBrand: string;
+    stilolapsEdit: string;
+    stilolapsHint: string;
     placeholderScript: string;
     placeholderTalking: string;
     placeholderObjection: string;

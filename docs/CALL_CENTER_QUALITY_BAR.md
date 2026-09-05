@@ -11,7 +11,8 @@ Date: 2026-09-05
 | VICIdial Agent API `external_dial` | Manual outbound is first-class — agents must dial numbers not only hopper leads |
 | VICIdial responsive guides | Never rely on fixed pixel agent UIs — stack call controls / lead / script on phone |
 | Chatwoot / Twenty | Permission-aware nav, unread badges, list+detail without overlapping chrome |
-| Kavkom (pattern bar) | France compliance + role matrix visible before dial — keep that DNA |
+| VICIdial Layout 3 (Wide) | Lead left · script center · disposition right — fewer mixed columns |
+| Softphone icon language | Mute = mic-off, Hold = pause bars, Hangup = phone-off (no letter glyphs) |
 
 ## Agent desktop (non-negotiable)
 
@@ -19,6 +20,8 @@ Date: 2026-09-05
 2. **Queue dial** — Dial next in hopper (`POST /dialer/dial`) — separate compact lane
 3. Autodialer module stays queue/campaign ops; do not collapse it into agent desk
 4. Softphone panel is line/media controls; manual pad owns outbound number entry when Ready
+5. **Stilolaps** — agent personal script notepad (Albanian brand) — editable copy; master Scripta unchanged
+6. Call buttons use SVG icons (mic / mic-off / hold / phone-off)
 
 ## Mobile first-page rules (enforced)
 
