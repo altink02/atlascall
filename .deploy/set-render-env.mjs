@@ -40,7 +40,8 @@ async function main() {
 
   upsert('SEED_ON_START', 'false');
   upsert('APP_NAME', 'ChezRelais AK');
-  upsert('APP_URL', 'https://chezrelaisak.online');
+  // Prefer www — apex 308s to www; keep APP_URL on the canonical host.
+  upsert('APP_URL', 'https://www.chezrelaisak.online');
 
   const generated = ['SESSION_SECRET', 'INTEGRATION_SECRETS_PEPPER', 'HEALTH_INTERNAL_SECRET', 'TELEPHONY_WEBHOOK_SECRET'];
   for (const envKey of generated) {
