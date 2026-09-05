@@ -57,7 +57,7 @@ async function main() {
   upsert('SIP_CALLER_ID', process.env.SIP_CALLER_ID || sipUser);
   upsert('SIP_ACCOUNT_NAME', process.env.SIP_ACCOUNT_NAME || 'testsip');
   upsert('ALLOW_DEMO_NUMBERS', process.env.ALLOW_DEMO_NUMBERS || 'false');
-  upsert('APP_URL', process.env.APP_URL || 'https://chezrelaisak.online');
+  upsert('APP_URL', process.env.APP_URL || 'https://www.chezrelaisak.online');
   upsert('APP_NAME', process.env.APP_NAME || 'ChezRelais AK');
 
   const payload = [...byKey.values()];

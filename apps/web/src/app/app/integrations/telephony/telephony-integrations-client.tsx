@@ -23,6 +23,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
   const [items, setItems] = useState<IntegrationItem[]>([]);
   const [loading, setLoading] = useState(isLive);
   const [error, setError] = useState("");
+  const [sipHealth, setSipHealth] = useState<string>("");
   const [integrationId, setIntegrationId] = useState("");
 
   const sipItems = useMemo(
@@ -49,6 +50,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
     }
     setLoading(true);
     setError("");
+    setSipHealth("");
     try {
       const res = await fetch("/api/proxy/admin/integrations", { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -57,6 +59,20 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
       setItems(list);
       const first = list.find((i) => i.enabled && (i.category === "sip" || i.definitionId?.startsWith("sip.")));
       if (first) setIntegrationId(first.id);
+
+      const healthRes = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
+      if (healthRes.ok) {
+        const healthJson = (await healthRes.json()) as {
+          data?: { ok?: boolean; detail?: string; health?: string };
+        };
+        if (healthJson.data && healthJson.data.ok === false) {
+          setSipHealth(
+            healthJson.data.detail ||
+              healthJson.data.health ||
+              "SIP trunk is not registered. Outbound test calls will fail until CommPeak credentials succeed.",
+          );
+        }
+      }
     } catch {
       setError("Could not load telephony integrations.");
     } finally {
@@ -85,6 +101,12 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
         <p className={shared.bannerDemo}>Demo mode — test calls require a real login.</p>
       ) : null}
       {error ? <p className={shared.bannerLive}>{error}</p> : null}
+      {sipHealth ? (
+        <p className={shared.bannerLive} role="status">
+          SIP health: {sipHealth}. Update SIP_USERNAME / SIP_PASSWORD on the API (Render) — a 401 from
+          CommPeak means wrong credentials, not a UI bug.
+        </p>
+      ) : null}
 
       <section className={shared.panel}>
         <div className={shared.panelHead}>

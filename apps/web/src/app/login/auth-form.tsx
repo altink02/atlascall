@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "@/components/auth/auth-layout.module.css";
 
@@ -36,7 +35,6 @@ export function AuthForm({
   loadingLabel,
   errorExpired,
 }: Props) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(errorExpired ?? null);
@@ -57,8 +55,10 @@ export function AuthForm({
         setError(json?.error?.message ?? json?.message ?? loginFailed);
         return;
       }
-      router.push("/app");
-      router.refresh();
+      // Hard navigation so Set-Cookie is committed before /app RSC auth runs.
+      // Soft router.push/refresh can race and look like "session expired".
+      window.location.assign("/app");
+      return;
     } catch {
       setError(serverUnreachable);
     } finally {
