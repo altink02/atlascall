@@ -13,6 +13,7 @@ import { CallbacksService } from '../callbacks/callbacks.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import {
   DialNextSchema,
+  ManualDialSchema,
   DialerStateSchema,
   CompleteWrapUpSchema,
   SkipLeadSchema,
@@ -20,6 +21,13 @@ import {
 import { resolveCallbackDue } from '../common/callback-time.js';
 
 const prisma = new PrismaClient();
+
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('33') && digits.length === 11) return '+' + digits;
+  if (digits.startsWith('0') && digits.length === 10) return '+33' + digits.slice(1);
+  return phone.startsWith('+') ? phone : '+' + digits;
+}
 
 @Injectable()
 export class DialerService {
@@ -93,24 +101,120 @@ export class DialerService {
     const next = await this.getNextLead(userId, userOrgId, userRole, dto);
     if (!next.lead || !next.campaign) return next;
 
+    return this.placeOutboundCall({
+      userId,
+      userOrgId,
+      userRole,
+      lead: next.lead,
+      campaign: next.campaign,
+      unlockHopperOnFail: true,
+    });
+  }
+
+  /**
+   * Manual / power dial: agent types a number (or picks a known lead) and dials.
+   * Mirrors VICIdial ManualDialer / Agent API external_dial — not hopper-driven.
+   */
+  async manualDial(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const data = ManualDialSchema.parse(dto);
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: data.campaignId },
+      include: { agents: true },
+    });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    if (campaign.state !== 'running') {
+      throw new BadRequestException({ code: 'CAMPAIGN_NOT_RUNNING', message: 'Campaign must be running' });
+    }
+    if (!campaign.agents.some((a) => a.agentId === userId) && userRole === 'AGENT') {
+      throw new ForbiddenException({ code: 'NOT_ASSIGNED', message: 'Not assigned to campaign' });
+    }
+
+    const phoneNormalized = normalizePhone(data.phone);
+    if (phoneNormalized.replace(/\D/g, '').length < 8) {
+      throw new BadRequestException({ code: 'INVALID_PHONE', message: 'Enter a valid phone number' });
+    }
+
+    let lead =
+      data.leadId
+        ? await prisma.lead.findFirst({
+            where: { id: data.leadId, organizationId: userOrgId, deletedAt: null },
+          })
+        : await prisma.lead.findFirst({
+            where: { organizationId: userOrgId, phoneNormalized, deletedAt: null },
+          });
+
+    if (data.leadId && lead && lead.phoneNormalized !== phoneNormalized) {
+      lead = await prisma.lead.update({
+        where: { id: lead.id },
+        data: { phone: data.phone.trim(), phoneNormalized },
+      });
+    }
+
+    if (!lead) {
+      lead = await prisma.lead.create({
+        data: {
+          organizationId: userOrgId,
+          firstName: data.firstName?.trim() || 'Manual',
+          lastName: data.lastName?.trim() || 'Dial',
+          phone: data.phone.trim(),
+          phoneNormalized,
+          country: 'FR',
+          source: 'manual_dial',
+          status: 'new',
+          consentStatus: 'granted',
+          consentSource: 'agent_manual_dial',
+          consentDate: new Date(),
+        },
+      });
+    }
+
+    return this.placeOutboundCall({
+      userId,
+      userOrgId,
+      userRole,
+      lead,
+      campaign,
+      unlockHopperOnFail: false,
+      mode: 'manual',
+    });
+  }
+
+  private async placeOutboundCall(args: {
+    userId: string;
+    userOrgId: string | null;
+    userRole: string;
+    lead: { id: string; phoneNormalized: string };
+    campaign: { id: string; phoneNumberId: string | null; scriptId: string | null };
+    unlockHopperOnFail: boolean;
+    mode?: 'queue' | 'manual';
+  }) {
+    const { userId, userOrgId, userRole, lead, campaign, unlockHopperOnFail } = args;
+
     const health = await this.telephony.provider.healthCheck();
     const telephonyHealthy = health.status === 'healthy' || health.status === 'degraded';
 
     const eligibility = await this.compliance.checkEligibility(
       userOrgId,
       userRole,
-      { leadId: next.lead.id, campaignId: next.campaign.id, agentId: userId },
+      { leadId: lead.id, campaignId: campaign.id, agentId: userId },
       telephonyHealthy,
     );
 
     if (eligibility.decision === 'BLOCKED') {
-      await prisma.dialerHopperEntry.deleteMany({
-        where: { campaignId: next.campaign.id, leadId: next.lead.id },
-      });
+      if (unlockHopperOnFail) {
+        await prisma.dialerHopperEntry.deleteMany({
+          where: { campaignId: campaign.id, leadId: lead.id },
+        });
+      }
       return {
         blocked: true,
         reasons: eligibility.reasons,
-        lead: next.lead,
+        lead,
       };
     }
 
@@ -139,8 +243,8 @@ export class DialerService {
     }
 
     let fromNumber = '+33000000000';
-    if (next.campaign.phoneNumberId) {
-      const did = await prisma.didNumber.findUnique({ where: { id: next.campaign.phoneNumberId } });
+    if (campaign.phoneNumberId) {
+      const did = await prisma.didNumber.findUnique({ where: { id: campaign.phoneNumberId } });
       if (did?.e164) fromNumber = did.e164;
     }
 
@@ -148,15 +252,15 @@ export class DialerService {
     const call = await prisma.call.create({
       data: {
         id: callId,
-        leadId: next.lead.id,
+        leadId: lead.id,
         agentId: userId,
-        campaignId: next.campaign.id,
+        campaignId: campaign.id,
         direction: 'outbound',
         fromNumber,
-        toNumber: next.lead.phoneNormalized,
+        toNumber: lead.phoneNormalized,
         status: 'initiated',
         organizationId: userOrgId,
-        scriptVersion: next.campaign.scriptId ?? null,
+        scriptVersion: campaign.scriptId ?? null,
       },
     });
 
@@ -167,12 +271,12 @@ export class DialerService {
         organizationId: userOrgId!,
         status: 'on_call',
         currentCallId: callId,
-        campaignId: next.campaign.id,
+        campaignId: campaign.id,
       },
       update: {
         status: 'on_call',
         currentCallId: callId,
-        campaignId: next.campaign.id,
+        campaignId: campaign.id,
       },
     });
 
@@ -180,10 +284,10 @@ export class DialerService {
       const result = await this.telephony.provider.placeCall({
         idempotencyKey: `dial-${callId}`,
         callId,
-        leadId: next.lead.id,
-        campaignId: next.campaign.id,
+        leadId: lead.id,
+        campaignId: campaign.id,
         agentId: userId,
-        toNumber: next.lead.phoneNormalized,
+        toNumber: lead.phoneNormalized,
         fromNumber,
       });
 
@@ -206,7 +310,7 @@ export class DialerService {
       });
 
       await prisma.lead.update({
-        where: { id: next.lead.id },
+        where: { id: lead.id },
         data: {
           attemptCount: { increment: 1 },
           lastCallAt: new Date(),
@@ -215,8 +319,9 @@ export class DialerService {
 
       return {
         call: updated,
-        lead: next.lead,
+        lead,
         provider: result,
+        dialMode: args.mode ?? 'queue',
         telephonyMode: process.env.TELEPHONY_PROVIDER ?? 'mock',
       };
     } catch (err) {
@@ -224,10 +329,12 @@ export class DialerService {
         where: { id: callId },
         data: { status: 'failed', endedAt: new Date() },
       });
-      await prisma.dialerHopperEntry.updateMany({
-        where: { campaignId: next.campaign.id, leadId: next.lead.id },
-        data: { lockedByAgent: null, lockedAt: null },
-      });
+      if (unlockHopperOnFail) {
+        await prisma.dialerHopperEntry.updateMany({
+          where: { campaignId: campaign.id, leadId: lead.id },
+          data: { lockedByAgent: null, lockedAt: null },
+        });
+      }
       const message = err instanceof Error ? err.message : 'Telephony error';
       if (message.includes('TELEPHONY_UNHEALTHY') || message.includes('not configured')) {
         throw new ServiceUnavailableException({

@@ -20,6 +20,8 @@ describe("SoftphonePanel real-mode block", () => {
     expect(src).toContain("realModeBlocked");
     expect(src).toContain("allowSoftphoneSimulation(authMode)");
     expect(src).not.toContain("📞");
+    expect(src).toContain("onDialIntent");
+    expect(src).toContain("numberEditable");
     expect(src).toContain("if (allowSimulation) {\n          simulateCall()");
     expect(src).toContain("failClosed");
   });

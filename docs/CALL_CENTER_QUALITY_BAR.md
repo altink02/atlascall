@@ -6,11 +6,19 @@ Date: 2026-09-05
 
 | Source | Lesson for AtlasCall |
 |--------|----------------------|
-| [vic-agent-ui](https://github.com/masterfermin02/vic-agent-ui) | Agent workspace as dedicated screen: status bar, dial, disposition, websocket call state |
+| [vic-agent-ui](https://github.com/masterfermin02/vic-agent-ui) | Agent workspace: status bar, **ManualDialer** (type any number), disposition, websocket call state |
 | [OpDesk](https://github.com/Ibrahimgamal99/OpDesk) | Softphone + live ops + recordings in one modern React shell; pause codes matter |
+| VICIdial Agent API `external_dial` | Manual outbound is first-class — agents must dial numbers not only hopper leads |
 | VICIdial responsive guides | Never rely on fixed pixel agent UIs — stack call controls / lead / script on phone |
 | Chatwoot / Twenty | Permission-aware nav, unread badges, list+detail without overlapping chrome |
 | Kavkom (pattern bar) | France compliance + role matrix visible before dial — keep that DNA |
+
+## Agent desktop (non-negotiable)
+
+1. **Manual dial** — phone input + Dial number on the agent desktop (`POST /dialer/manual-dial`)
+2. **Queue dial** — Dial next in hopper (`POST /dialer/dial`) — separate from manual
+3. Autodialer module stays queue/campaign ops; do not collapse it into agent desk
+4. Softphone number is editable when Ready so agents can correct/override the line
 
 ## Mobile first-page rules (enforced)
 

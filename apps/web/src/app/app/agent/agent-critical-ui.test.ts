@@ -24,6 +24,8 @@ describe("AGENT-critical UI contracts", () => {
     expect(src).toContain("AGENT_CRITICAL_UI.lead");
     expect(src).toContain("AGENT_CRITICAL_UI.script");
     expect(src).toContain("AGENT_CRITICAL_UI.disposition");
+    expect(src).toContain("AGENT_CRITICAL_UI.manualDial");
+    expect(src).toContain("/api/proxy/dialer/manual-dial");
     expect(src).toContain("sipResult={sipResult}");
     expect(src).toContain("sipBlocked");
     expect(src).not.toContain('window.setTimeout(() => setCallState("connected"), 2000)');

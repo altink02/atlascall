@@ -137,6 +137,7 @@ describe("AGENT_CRITICAL_UI", () => {
         "agent-script",
         "agent-disposition",
         "agent-softphone",
+        "agent-manual-dial",
         "agent-bottom-nav",
       ]),
     );

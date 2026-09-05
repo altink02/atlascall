@@ -435,6 +435,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [pauseReason, setPauseReason] = useState<string>("");
   const [sipResult, setSipResult] = useState<SipLoadResult>({ status: "loading", config: null });
   const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
+  const [manualPhone, setManualPhone] = useState(CURRENT_LEAD.phone);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -473,6 +474,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       if (!res.ok) return;
       const json = await res.json();
       if (json.data) setLead(mapApiLead(json.data));
+      if (json.data?.phone) setManualPhone(String(json.data.phone));
     })();
   }, [authMode, searchParams]);
 
@@ -583,6 +585,42 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
   const sipBlocked = isRealModeBlocked(authMode, sipResult);
 
+  const applyDialResponse = (data: {
+    blocked?: boolean;
+    reasons?: string[];
+    call?: { id?: string; status?: string };
+    lead?: Record<string, unknown>;
+  }) => {
+    if (data?.blocked) {
+      notify(data.reasons?.join(", ") ?? "Blocked", "error");
+      setCallState("idle");
+      setPhoneStatus("connected");
+      return false;
+    }
+    setCurrentCallId(data?.call?.id ?? null);
+    if (data?.lead) {
+      const mapped = mapApiLead(data.lead);
+      setLead(mapped);
+      setManualPhone(mapped.phone);
+    }
+    setPhoneStatus("connected");
+    const status = data?.call?.status;
+    if (status === "answered") setCallState("connected");
+    else if (status === "ended" || status === "failed") setCallState("idle");
+    else setCallState("ringing");
+    return true;
+  };
+
+  const simulateLocalDial = () => {
+    setCallState("dialing");
+    setPhoneStatus("connecting");
+    window.setTimeout(() => {
+      setPhoneStatus("connected");
+      setCallState("ringing");
+      window.setTimeout(() => setCallState("connected"), 3000);
+    }, 1500);
+  };
+
   const handleDial = async () => {
     if (phoneStatus !== "connected") return;
     if (sipBlocked) {
@@ -612,30 +650,78 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         setPhoneStatus("connected");
         return;
       }
-      const data = json.data;
-      if (data?.blocked) {
-        notify(data.reasons?.join(", ") ?? "Blocked", "error");
-        setCallState("idle");
-        setPhoneStatus("connected");
-        return;
-      }
-      setCurrentCallId(data?.call?.id ?? null);
-      if (data?.lead) setLead(mapApiLead(data.lead));
-      setPhoneStatus("connected");
-      const status = data?.call?.status;
-      if (status === "answered") setCallState("connected");
-      else if (status === "ended" || status === "failed") setCallState("idle");
-      else setCallState("ringing");
+      applyDialResponse(json.data ?? {});
       return;
     }
 
-    setCallState("dialing");
-    setPhoneStatus("connecting");
-    window.setTimeout(() => {
-      setPhoneStatus("connected");
-      setCallState("ringing");
-      window.setTimeout(() => setCallState("connected"), 3000);
-    }, 1500);
+    simulateLocalDial();
+  };
+
+  const handleManualDial = async (
+    phoneOverride?: string,
+    opts?: { skipLocalSim?: boolean },
+  ) => {
+    if (phoneStatus !== "connected" && authMode === "demo") {
+      throw new Error("phone_disconnected");
+    }
+    if (agentPaused) {
+      throw new Error("paused");
+    }
+    if (sipBlocked) {
+      notify(ui.sipRequired, "error");
+      throw new Error("sip_blocked");
+    }
+    const raw = (phoneOverride ?? manualPhone).trim();
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length < 8) {
+      notify(ui.manualDialInvalid, "error");
+      throw new Error("invalid_phone");
+    }
+
+    setLead((prev) => ({
+      ...prev,
+      phone: raw,
+    }));
+    setManualPhone(raw);
+
+    if (authMode === "real") {
+      if (!activeCampaignId) {
+        notify(ui.noCampaign, "error");
+        throw new Error("no_campaign");
+      }
+      setCallState("dialing");
+      setPhoneStatus("connecting");
+      const res = await fetch("/api/proxy/dialer/manual-dial", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          campaignId: activeCampaignId,
+          phone: raw,
+          leadId: lead.id && !String(lead.id).startsWith("demo") && !String(lead.id).startsWith("manual-")
+            ? lead.id
+            : undefined,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        notify(json?.error?.message ?? ui.phoneError, "error");
+        setCallState("idle");
+        setPhoneStatus("connected");
+        throw new Error("dial_failed");
+      }
+      if (!applyDialResponse(json.data ?? {})) throw new Error("blocked");
+      return;
+    }
+
+    setLead((prev) => ({
+      ...prev,
+      id: String(prev.id).startsWith("manual-") ? prev.id : `manual-${Date.now()}`,
+      phone: raw,
+      firstName: prev.company ? prev.firstName : "Manual",
+      lastName: prev.company ? prev.lastName : "Dial",
+      company: prev.company ?? ui.manualDialTitle,
+    }));
+    if (!opts?.skipLocalSim) simulateLocalDial();
   };
 
   const handleHangup = () => {
@@ -708,10 +794,15 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         e.preventDefault();
         void handleDial();
       }
+      if (e.key === "m" && callState === "idle" && !showDisposition && !agentPaused) {
+        e.preventDefault();
+        const el = document.querySelector<HTMLInputElement>(`[data-testid="${AGENT_CRITICAL_UI.manualDial}"] input`);
+        el?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isAgentRole, callState, showDisposition]);
+  }, [isAgentRole, callState, showDisposition, agentPaused]);
 
   const leadDisplayName = `${lead.firstName} ${lead.lastName}`.trim();
 
@@ -788,7 +879,10 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               {agentPhase === "ready" ? (
                 <>
                   <span className={`${styles.callStatus} ${styles.idle}`}>{ui.ready}</span>
-                  <span className={styles.stickyCallMeta}>{ui.nextInQueue}: {leadDisplayName}</span>
+                  <span className={styles.stickyCallMeta}>
+                    <span className={styles.dialModeTag}>{ui.dialModeQueue}</span>
+                    {ui.nextInQueue}: {leadDisplayName}
+                  </span>
                   <button type="button" className={styles.callButtonPrimary + " " + styles.dial} onClick={() => void handleDial()} disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}>
                     {ui.dialNext}
                   </button>
@@ -796,7 +890,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               ) : agentPhase === "on_call" ? (
                 <>
                   <span className={`${styles.callStatus} ${styles.connected}`}>{ui.connected}</span>
-                  <span className={styles.stickyCallMeta}>{leadDisplayName} · {lead.company ?? ""}</span>
+                  <span className={styles.stickyCallMeta}>{leadDisplayName} · {lead.company ?? ""} · {lead.phone}</span>
                   <span className={styles.callTimer}>{formatDuration(callSeconds)}</span>
                   <div className={styles.callButtonRow}>
                     <button type="button" className={styles.callButtonSecondary} onClick={() => setMuted(!muted)} disabled={callState !== "connected" && callState !== "on_hold"}>{muted ? ui.unmute : ui.mute}</button>
@@ -812,6 +906,46 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 </>
               )}
             </div>
+
+            {agentPhase === "ready" && !agentPaused ? (
+              <form
+                className={styles.manualDial}
+                data-testid={AGENT_CRITICAL_UI.manualDial}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleManualDial().catch(() => undefined);
+                }}
+              >
+                <div className={styles.manualDialHead}>
+                  <span className={styles.dialModeTag}>{ui.dialModeManual}</span>
+                  <strong className={styles.manualDialTitle}>{ui.manualDialTitle}</strong>
+                  <p className={styles.manualDialHint}>{ui.manualDialHint}</p>
+                </div>
+                <div className={styles.manualDialRow}>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    className={styles.manualDialInput}
+                    value={manualPhone}
+                    placeholder={ui.manualDialPlaceholder}
+                    disabled={phoneStatus !== "connected" || sipBlocked}
+                    onChange={(e) => {
+                      setManualPhone(e.target.value);
+                      setLead((prev) => ({ ...prev, phone: e.target.value }));
+                    }}
+                    aria-label={ui.manualDialTitle}
+                  />
+                  <button
+                    type="submit"
+                    className={`${styles.callButtonPrimary} ${styles.dial}`}
+                    disabled={phoneStatus !== "connected" || sipBlocked}
+                  >
+                    {ui.manualDialButton}
+                  </button>
+                </div>
+              </form>
+            ) : null}
           </>
         ) : null}
 
@@ -1079,6 +1213,22 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 phoneNumber={lead.phone}
                 leadName={leadDisplayName}
                 authMode={authMode}
+                numberEditable={agentPhase === "ready"}
+                onPhoneChange={(value) => {
+                  setManualPhone(value);
+                  setLead((prev) => ({ ...prev, phone: value }));
+                }}
+                onDialIntent={() => handleManualDial(lead.phone, { skipLocalSim: true })}
+                onCallStart={() => {
+                  if (callState === "idle") setCallState("dialing");
+                }}
+                onCallEnd={() => {
+                  setCallState("ending");
+                  window.setTimeout(() => {
+                    setCallState("idle");
+                    setShowDisposition(true);
+                  }, 400);
+                }}
                 disabled={phoneStatus !== "connected" && authMode === "demo"}
                 sipResult={sipResult}
                 labels={{
@@ -1089,7 +1239,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                   onHold: ui.onHold,
                   muted: ui.muted,
                   ended: ui.ending,
-                  dial: ui.startCall,
+                  dial: ui.manualDialButton,
                   hangup: ui.endCall,
                   mute: ui.mute,
                   hold: ui.hold,
@@ -1100,6 +1250,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 sipUnauthorized: ui.sipUnauthorized,
                 sipTimeout: ui.sipTimeout,
                 keypad: ui.keypad,
+                numberLabel: ui.phoneLabel,
                 }}
               />
             </div>
@@ -1126,6 +1277,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                   <li><kbd>1</kbd>–<kbd>5</kbd> {ui.shortcutDispo}</li>
                   <li><kbd>Enter</kbd> {ui.shortcutSave}</li>
                   <li><kbd>N</kbd> {ui.shortcutDial}</li>
+                  <li><kbd>M</kbd> {ui.manualDialTitle}</li>
                 </ul>
               </div>
             ) : null}

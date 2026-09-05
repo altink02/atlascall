@@ -4,6 +4,15 @@ export const DialNextSchema = z.object({
   campaignId: z.string(),
 });
 
+/** Agent-initiated outbound to a typed number (VICIdial external_dial / ManualDialer). */
+export const ManualDialSchema = z.object({
+  campaignId: z.string(),
+  phone: z.string().min(3).max(32),
+  leadId: z.string().optional(),
+  firstName: z.string().max(80).optional(),
+  lastName: z.string().max(80).optional(),
+});
+
 export const DialerStateSchema = z.object({
   campaignId: z.string().optional(),
   status: z.enum(['offline', 'ready', 'on_call', 'paused', 'wrap_up']).optional(),

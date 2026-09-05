@@ -58,6 +58,39 @@
   font-variant-numeric: tabular-nums;
 }
 
+.numberEdit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.numberEditLabel {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.numberInput {
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-0, var(--bg));
+  color: var(--fg);
+  padding: 0.4rem 0.65rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  width: min(100%, 16rem);
+}
+
+.numberInput:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
 .badge {
   font-size: 0.62rem;
   font-weight: 700;

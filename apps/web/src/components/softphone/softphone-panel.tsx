@@ -25,6 +25,11 @@ type Props = {
   leadName?: string;
   disabled?: boolean;
   authMode?: AuthMode;
+  /** When true and idle, show an editable number field (manual dial). */
+  numberEditable?: boolean;
+  onPhoneChange?: (value: string) => void;
+  /** Fired before media dial — parent can POST /dialer/manual-dial. */
+  onDialIntent?: () => void | Promise<void>;
   onCallStart?: () => void;
   onCallEnd?: (durationSec: number) => void;
   sipResult?: SipLoadResult;
@@ -47,6 +52,7 @@ type Props = {
     sipUnauthorized?: string;
     sipTimeout?: string;
     keypad?: string;
+    numberLabel?: string;
   };
 };
 
@@ -72,6 +78,9 @@ export function SoftphonePanel({
   leadName,
   disabled,
   authMode = "demo",
+  numberEditable = false,
+  onPhoneChange,
+  onDialIntent,
   onCallStart,
   onCallEnd,
   sipResult,
@@ -214,9 +223,25 @@ export function SoftphonePanel({
 
   const startCall = useCallback(() => {
     if (disabled || !phoneNumber || realModeBlocked) return;
-    if (sipConfig?.configured) void startSipCall();
-    else if (allowSimulation) simulateCall();
-  }, [disabled, phoneNumber, realModeBlocked, sipConfig, startSipCall, simulateCall, allowSimulation]);
+    void (async () => {
+      try {
+        await onDialIntent?.();
+      } catch {
+        return;
+      }
+      if (sipConfig?.configured) void startSipCall();
+      else if (allowSimulation) simulateCall();
+    })();
+  }, [
+    disabled,
+    phoneNumber,
+    realModeBlocked,
+    sipConfig,
+    startSipCall,
+    simulateCall,
+    allowSimulation,
+    onDialIntent,
+  ]);
 
   const endCall = useCallback(() => {
     if (sessionRef.current) {
@@ -267,7 +292,23 @@ export function SoftphonePanel({
       <div className={styles.head}>
         <div>
           <p className={styles.title}>{leadName ?? phoneNumber}</p>
-          <p className={styles.sub}>{phoneNumber}</p>
+          {numberEditable && !onCall ? (
+            <label className={styles.numberEdit}>
+              <span className={styles.numberEditLabel}>{labels.numberLabel ?? labels.dial}</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                className={styles.numberInput}
+                value={phoneNumber}
+                disabled={disabled || realModeBlocked}
+                onChange={(e) => onPhoneChange?.(e.target.value)}
+                aria-label={labels.numberLabel ?? "Phone"}
+              />
+            </label>
+          ) : (
+            <p className={styles.sub}>{phoneNumber}</p>
+          )}
         </div>
         <span className={`${styles.badge}${realModeBlocked ? ` ${styles.badgeWarn}` : ""}`}>
           {badgeLabel}

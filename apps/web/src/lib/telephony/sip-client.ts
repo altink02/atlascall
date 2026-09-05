@@ -107,5 +107,6 @@ export const AGENT_CRITICAL_UI = {
   script: "agent-script",
   disposition: "agent-disposition",
   softphone: "agent-softphone",
+  manualDial: "agent-manual-dial",
   bottomNav: "agent-bottom-nav",
 } as const;

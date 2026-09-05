@@ -740,6 +740,13 @@ export type Dictionary = {
     shortcutDial: string;
     leadTimeline: string;
     dialNext: string;
+    manualDialTitle: string;
+    manualDialHint: string;
+    manualDialPlaceholder: string;
+    manualDialButton: string;
+    manualDialInvalid: string;
+    dialModeQueue: string;
+    dialModeManual: string;
     sipRequired: string;
     sipConfigError: string;
     sipUnauthorized: string;

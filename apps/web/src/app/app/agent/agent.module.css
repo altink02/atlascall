@@ -1185,6 +1185,83 @@
   color: var(--muted);
 }
 
+.dialModeTag {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-secondary);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  vertical-align: middle;
+}
+
+.manualDial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  margin: -0.35rem 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--call-active) 35%, var(--line));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--call-active) 6%, var(--surface-1));
+}
+
+.manualDialHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+}
+
+.manualDialTitle {
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+.manualDialHint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.manualDialRow {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.manualDialInput {
+  flex: 1;
+  min-width: min(100%, 12rem);
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-0, var(--bg));
+  color: var(--fg);
+  padding: 0.45rem 0.75rem;
+  font-size: 1.05rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.manualDialInput:focus {
+  outline: 2px solid color-mix(in srgb, var(--call-active) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.manualDialRow .callButtonPrimary {
+  min-width: 8.5rem;
+  min-height: 2.75rem;
+}
+
 .wrapupHint {
   font-size: 0.8125rem;
   color: var(--muted);

@@ -40,6 +40,16 @@ export class DialerController {
     };
   }
 
+  @Post('manual-dial')
+  @RequirePermissions('agent.autodial', 'agent.desktop')
+  async manualDial(@CurrentUser() user: any, @Body() body: unknown) {
+    return {
+      success: true,
+      data: await this.dialer.manualDial(user.sub, user.orgId, user.role, body),
+      error: null,
+    };
+  }
+
   @Post('wrap-up')
   @RequirePermissions('agent.autodial', 'agent.desktop')
   async wrapUp(@CurrentUser() user: any, @Body() body: unknown) {
