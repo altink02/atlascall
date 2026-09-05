@@ -412,6 +412,18 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
 
     if (input.integrationId && this.integrations) {
       const store = this.integrations.getStore();
+      const trunkOrg = store.getOrganizationId(input.integrationId);
+      if (
+        input.organizationId &&
+        trunkOrg &&
+        trunkOrg !== "" &&
+        trunkOrg !== input.organizationId
+      ) {
+        throw new BadRequestException({
+          code: "INTEGRATION_TENANT_MISMATCH",
+          message: "Selected trunk does not belong to this organization.",
+        });
+      }
       const pub = store.getPublic(input.integrationId);
       const password = store.revealSecret(input.integrationId, "password")
         ?? store.revealSecret(input.integrationId, "apiKey")

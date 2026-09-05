@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import type { AuthMode } from "@/auth/session-config";
@@ -20,14 +20,24 @@ type TeamMember = {
   createdAt?: string;
 };
 
+type OrgUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
 type Props = { authMode: AuthMode; canManage: boolean };
 
 export function TeamsClient({ authMode, canManage }: Props) {
   const isLive = authMode === "real";
   const [teams, setTeams] = useState<Team[]>([]);
+  const [users, setUsers] = useState<OrgUser[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [memberUserId, setMemberUserId] = useState("");
   const [memberRole, setMemberRole] = useState<TeamMember["role"]>("agent");
   const [loading, setLoading] = useState(isLive);
@@ -35,6 +45,27 @@ export function TeamsClient({ authMode, canManage }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [memberSaving, setMemberSaving] = useState(false);
+
+  const userLabel = useCallback(
+    (userId: string) => {
+      const u = users.find((x) => x.id === userId);
+      return u ? `${u.name} (${u.email})` : userId;
+    },
+    [users],
+  );
+
+  async function loadUsers() {
+    if (!isLive || !canManage) return;
+    try {
+      const res = await fetch("/api/proxy/users", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      const list = (json.data ?? []) as OrgUser[];
+      setUsers(list.filter((u) => u.role === "AGENT" || u.role === "SUPERVISOR"));
+    } catch {
+      /* picker falls back to empty */
+    }
+  }
 
   async function load() {
     if (!isLive) {
@@ -61,6 +92,11 @@ export function TeamsClient({ authMode, canManage }: Props) {
           ],
         },
       ]);
+      setUsers([
+        { id: "u_demo_agent_1", name: "Marie Agent", email: "marie@demo", role: "AGENT" },
+        { id: "u_demo_agent_2", name: "Luc Agent", email: "luc@demo", role: "AGENT" },
+        { id: "u_demo_supervisor", name: "Sofia Supervisor", email: "sofia@demo", role: "SUPERVISOR" },
+      ]);
       setLoading(false);
       return;
     }
@@ -71,6 +107,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
       if (!res.ok) throw new Error("Failed to load teams");
       const json = await res.json();
       setTeams(json.data?.teams ?? []);
+      await loadUsers();
     } catch {
       setError("Could not load teams.");
     } finally {
@@ -85,6 +122,8 @@ export function TeamsClient({ authMode, canManage }: Props) {
 
   async function selectTeam(team: Team) {
     setSelectedTeam(team);
+    setEditName(team.name);
+    setEditDescription(team.description ?? "");
     setError(null);
     if (!isLive) return;
 
@@ -94,12 +133,73 @@ export function TeamsClient({ authMode, canManage }: Props) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message ?? "Could not load team members");
       setSelectedTeam(json.data);
+      setEditName(json.data.name);
+      setEditDescription(json.data.description ?? "");
       setTeams((prev) => prev.map((item) => (item.id === team.id ? json.data : item)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load team members.");
     } finally {
       setMembersLoading(false);
     }
+  }
+
+  async function saveTeamMeta(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedTeam || !canManage || !editName.trim()) return;
+    setSaving(true);
+    setError(null);
+    if (!isLive) {
+      const updated = {
+        ...selectedTeam,
+        name: editName.trim(),
+        description: editDescription.trim(),
+      };
+      setSelectedTeam(updated);
+      setTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setSaving(false);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/proxy/teams/${selectedTeam.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          description: editDescription.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Could not update team");
+      setSelectedTeam(json.data);
+      setTeams((prev) => prev.map((t) => (t.id === json.data.id ? json.data : t)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update team.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteTeam() {
+    if (!selectedTeam || !canManage) return;
+    if (!window.confirm(`Delete team “${selectedTeam.name}”?`)) return;
+    setSaving(true);
+    setError(null);
+    if (isLive) {
+      try {
+        const res = await fetch(`/api/proxy/teams/${selectedTeam.id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const json = await res.json();
+          throw new Error(json?.error?.message ?? "Could not delete team");
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not delete team.");
+        setSaving(false);
+        return;
+      }
+    }
+    setTeams((prev) => prev.filter((t) => t.id !== selectedTeam.id));
+    setSelectedTeam(null);
+    setSaving(false);
   }
 
   async function addMember(e: React.FormEvent) {
@@ -217,6 +317,10 @@ export function TeamsClient({ authMode, canManage }: Props) {
     setDescription("");
   }
 
+  const availableUsers = users.filter(
+    (u) => !selectedTeam?.members?.some((m) => m.userId === u.id),
+  );
+
   return (
     <div className={shared.page}>
       <ModulePageHeader
@@ -311,7 +415,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
       {selectedTeam ? (
         <section className={shared.panel}>
           <div className={shared.panelHead}>
-            <span className={shared.panelHeadTitle}>{selectedTeam.name} members</span>
+            <span className={shared.panelHeadTitle}>{selectedTeam.name}</span>
             <button type="button" className={shared.btnGhost} onClick={() => setSelectedTeam(null)}>
               Close
             </button>
@@ -319,18 +423,62 @@ export function TeamsClient({ authMode, canManage }: Props) {
           <div className={shared.panelBody}>
             {canManage ? (
               <form
+                onSubmit={(e) => void saveTeamMeta(e)}
+                style={{ display: "grid", gap: "0.65rem", marginBottom: "1rem", maxWidth: "32rem" }}
+              >
+                <label>
+                  <span className={shared.heroLead}>Name</span>
+                  <input
+                    className={shared.input}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  <span className={shared.heroLead}>Description</span>
+                  <input
+                    className={shared.input}
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                  />
+                </label>
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button type="submit" className={shared.btnPrimary} disabled={saving || !editName.trim()}>
+                    {saving ? "Saving…" : "Save team"}
+                  </button>
+                  <button
+                    type="button"
+                    className={shared.btnDanger}
+                    disabled={saving}
+                    onClick={() => void deleteTeam()}
+                  >
+                    Delete team
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {canManage ? (
+              <form
                 onSubmit={(event) => void addMember(event)}
                 style={{ display: "grid", gap: "0.65rem", marginBottom: "1rem", maxWidth: "32rem" }}
               >
                 <label>
-                  <span className={shared.heroLead}>User ID</span>
-                  <input
-                    className={shared.input}
+                  <span className={shared.heroLead}>Member</span>
+                  <select
+                    className={shared.filterSelect}
                     value={memberUserId}
                     onChange={(event) => setMemberUserId(event.target.value)}
-                    placeholder="User ID"
                     required
-                  />
+                  >
+                    <option value="">Select agent or supervisor…</option>
+                    {availableUsers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} · {u.email} · {u.role}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label>
                   <span className={shared.heroLead}>Team role</span>
@@ -362,7 +510,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
                 <table>
                   <thead>
                     <tr>
-                      <th>User ID</th>
+                      <th>Member</th>
                       <th>Role</th>
                       {canManage ? <th>Actions</th> : null}
                     </tr>
@@ -370,7 +518,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
                   <tbody>
                     {selectedTeam.members?.map((member) => (
                       <tr key={member.id}>
-                        <td>{member.userId}</td>
+                        <td>{userLabel(member.userId)}</td>
                         <td><span className={shared.badgeMuted}>{member.role}</span></td>
                         {canManage ? (
                           <td>

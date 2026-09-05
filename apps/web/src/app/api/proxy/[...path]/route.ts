@@ -30,16 +30,30 @@ function normalizeProxyPath(segments: string[]): string | null {
 
 function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("users")) {
+    if (method === "GET") {
+      return (
+        can(role, "tenant.users.manage") ||
+        can(role, "tenant.teams.manage") ||
+        role === "PLATFORM_SUPER_ADMIN"
+      );
+    }
     return can(role, "tenant.users.manage") || role === "PLATFORM_SUPER_ADMIN";
   }
   if (path.startsWith("admin/integrations")) {
-    if (method === "GET" || /\/test$/.test(path)) {
+    if (method === "GET" || /\/test$/.test(path) || /\/assign$/.test(path)) {
+      if (/\/assign$/.test(path)) {
+        return can(role, "platform.integrations.manage") || role === "PLATFORM_SUPER_ADMIN";
+      }
       return (
         can(role, "platform.integrations.manage") ||
         can(role, "tenant.telephony.manage")
       );
     }
-    return can(role, "platform.integrations.manage");
+    return (
+      can(role, "platform.integrations.manage") ||
+      can(role, "tenant.telephony.manage") ||
+      role === "PLATFORM_SUPER_ADMIN"
+    );
   }
   if (path.startsWith("teams")) {
     if (method === "GET") {

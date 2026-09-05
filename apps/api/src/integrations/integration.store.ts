@@ -166,6 +166,60 @@ export class IntegrationStore {
     return this.toPublic(id, row);
   }
 
+  /** Returns stored org for a config id, or null if the row does not exist. */
+  getOrganizationId(id: string): string | null {
+    const existing = this.read().rows[id];
+    if (!existing) return null;
+    return existing.organizationId ?? "";
+  }
+
+  /**
+   * Copy a platform-global (or source) trunk config onto a tenant so they can dial
+   * with that provider without re-entering SIP secrets in the browser.
+   */
+  async assignToOrganization(input: {
+    definitionId: string;
+    organizationId: string;
+    enabled?: boolean;
+    sourceId?: string;
+  }): Promise<IntegrationConfigPublic> {
+    const organizationId = input.organizationId.trim();
+    if (!organizationId) {
+      throw new Error("organizationId required");
+    }
+    getDefinition(input.definitionId);
+    const store = this.read();
+    const sourceKey =
+      input.sourceId ??
+      rowKey("", input.definitionId);
+    const source =
+      store.rows[sourceKey] ??
+      store.rows[input.definitionId] ??
+      defaultRow(input.definitionId, false, "");
+    const key = rowKey(organizationId, input.definitionId);
+    const row: StoredRow = {
+      definitionId: input.definitionId,
+      organizationId,
+      enabled: input.enabled ?? true,
+      settings: { ...source.settings },
+      sealedSecrets: { ...source.sealedSecrets },
+      updatedAt: new Date().toISOString(),
+      ...(source.lastTestAt !== undefined ? { lastTestAt: source.lastTestAt } : {}),
+      ...(source.lastTestOk !== undefined ? { lastTestOk: source.lastTestOk } : {}),
+      ...(source.lastTestDetail !== undefined ? { lastTestDetail: source.lastTestDetail } : {}),
+    };
+    store.rows[key] = row;
+    this.write(store);
+    await this.persistRow(row);
+    return this.toPublic(key, row);
+  }
+
+  /** List all stored rows (platform admin). */
+  listAllPublic(): IntegrationConfigPublic[] {
+    const store = this.read();
+    return Object.entries(store.rows).map(([id, row]) => this.toPublic(id, row));
+  }
+
   upsert(input: UpsertIntegrationInput): IntegrationConfigPublic {
     const def = getDefinition(input.definitionId);
     const organizationId = input.organizationId ?? "";
@@ -320,6 +374,7 @@ export class IntegrationStore {
       category: def.category,
       enabled: row.enabled,
       status,
+      organizationId: row.organizationId ?? "",
       settings: row.settings,
       secretsConfigured,
       updatedAt: row.updatedAt,

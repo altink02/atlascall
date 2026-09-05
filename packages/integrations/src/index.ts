@@ -49,6 +49,8 @@ export type IntegrationConfigPublic = {
   category: IntegrationCategory;
   enabled: boolean;
   status: IntegrationStatus;
+  /** Tenant org; empty string = platform-global */
+  organizationId: string;
   /** Non-secret settings only */
   settings: Record<string, string | boolean>;
   /** Secret keys present (values never returned) */

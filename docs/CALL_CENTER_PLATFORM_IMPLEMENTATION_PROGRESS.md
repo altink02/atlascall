@@ -42,7 +42,9 @@
 | Low-balance / quota notifications | [x] | In-app + webhook `low_balance` |
 | CDR CSV export | [x] | `GET /reports/export/calls.csv` + Reports UI |
 | Campaign polish | [x] | Agent/supervisor assignment scope; calling hours; no fake predictive |
-| Teams / trunk admin / invoices | [ ] | Next |
+| Teams UX polish | [x] | Member picker, edit/delete; supervisors can list users for picker |
+| Trunk → tenant assign | [x] | Platform Providers assign + dial ownership check; tenant can PUT integrations |
+| Invoices | [ ] | Defer (wallet is source of truth); P2 |
 
 ## Seed accounts (created by `runSeed`)
 

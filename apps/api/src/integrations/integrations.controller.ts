@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Body, Param, UseGuards, Inject } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, Param, Post, Put, UseGuards } from '@nestjs/common';
 import type { UpsertIntegrationInput } from '@atlascall/integrations';
 import { IntegrationsService } from './integrations.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -22,9 +22,10 @@ export class IntegrationsController {
   @Get()
   @RequirePermissions('platform.integrations.manage', 'tenant.telephony.manage')
   list(@CurrentUser() user: { role: string; orgId?: string | null }) {
-    const orgId =
-      user.role === 'PLATFORM_SUPER_ADMIN' ? undefined : user.orgId ?? undefined;
-    return { items: this.integrations.list(orgId) };
+    if (user.role === 'PLATFORM_SUPER_ADMIN') {
+      return { items: this.integrations.listAll() };
+    }
+    return { items: this.integrations.list(user.orgId ?? undefined) };
   }
 
   @Get(":id")
@@ -41,8 +42,15 @@ export class IntegrationsController {
     @CurrentUser() user: { role: string; orgId?: string | null },
   ) {
     const organizationId =
-      body.organizationId ??
-      (user.role === 'PLATFORM_SUPER_ADMIN' ? "" : user.orgId ?? "");
+      user.role === 'PLATFORM_SUPER_ADMIN'
+        ? (body.organizationId ?? "")
+        : (user.orgId ?? "");
+    if (user.role !== 'PLATFORM_SUPER_ADMIN' && body.organizationId && body.organizationId !== user.orgId) {
+      throw new BadRequestException({
+        code: 'FORBIDDEN',
+        message: 'Cannot write integrations for another organization.',
+      });
+    }
     return this.integrations.upsert({
       definitionId: id.includes("__") ? id.split("__").slice(1).join("__") : id,
       enabled: body.enabled ?? false,
@@ -50,6 +58,29 @@ export class IntegrationsController {
       ...(body.secrets ? { secrets: body.secrets } : {}),
       organizationId,
     });
+  }
+
+  /** Platform: clone global SIP/trunk config onto a tenant. */
+  @Post(":id/assign")
+  @RequirePermissions('platform.integrations.manage')
+  async assign(
+    @Param("id") id: string,
+    @Body() body: { organizationId?: string; enabled?: boolean },
+  ) {
+    const organizationId = body.organizationId?.trim();
+    if (!organizationId) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'organizationId is required',
+      });
+    }
+    const definitionId = id.includes("__") ? id.split("__").slice(1).join("__") : id;
+    const item = await this.integrations.assignTrunk(
+      organizationId,
+      definitionId,
+      body.enabled ?? true,
+    );
+    return { success: true, data: item, error: null };
   }
 
   @Post(":id/test")

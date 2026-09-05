@@ -170,6 +170,10 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [providers, setProviders] = useState<ProviderDefinition[]>([]);
+  const [assignedTrunks, setAssignedTrunks] = useState<
+    Array<{ id: string; definitionId: string; organizationId: string; enabled: boolean; status: string }>
+  >([]);
+  const [trunkAssign, setTrunkAssign] = useState({ organizationId: "", definitionId: "sip.commpeak" });
   const [health, setHealth] = useState<SystemHealth | null>(null);
 
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -274,15 +278,41 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const loadProviders = useCallback(async () => {
     if (!isReal) {
       setProviders([]);
+      setAssignedTrunks([]);
       return;
     }
-    const res = await fetch(`${API}/admin/integrations/catalog`, { cache: "no-store" });
-    if (!res.ok) throw new Error("load providers");
-    const json = (await res.json()) as {
+    const [catalogRes, listRes] = await Promise.all([
+      fetch(`${API}/admin/integrations/catalog`, { cache: "no-store" }),
+      fetch(`${API}/admin/integrations`, { cache: "no-store" }),
+    ]);
+    if (!catalogRes.ok) throw new Error("load providers");
+    const catalogJson = (await catalogRes.json()) as {
       integrations?: ProviderDefinition[];
       data?: { integrations?: ProviderDefinition[] };
     };
-    setProviders(json.integrations ?? json.data?.integrations ?? []);
+    setProviders(catalogJson.integrations ?? catalogJson.data?.integrations ?? []);
+    if (listRes.ok) {
+      const listJson = (await listRes.json()) as {
+        items?: Array<{
+          id: string;
+          definitionId: string;
+          organizationId?: string;
+          enabled: boolean;
+          status: string;
+        }>;
+      };
+      setAssignedTrunks(
+        (listJson.items ?? [])
+          .filter((i) => Boolean(i.organizationId) && i.definitionId.startsWith("sip."))
+          .map((i) => ({
+            id: i.id,
+            definitionId: i.definitionId,
+            organizationId: i.organizationId ?? "",
+            enabled: i.enabled,
+            status: i.status,
+          })),
+      );
+    }
   }, [isReal]);
 
   const loadHealth = useCallback(async () => {
@@ -361,10 +391,13 @@ export function PlatformConsole({ dict, authMode }: Props) {
     if (tab === "profile") void loadProfile();
     if (tab === "audit") void loadAudit();
     if (tab === "support") void loadSupport();
-    if (tab === "providers") void loadProviders();
+    if (tab === "providers") {
+      void loadProviders();
+      void loadOrgs();
+    }
     if (tab === "health") void loadHealth();
     if (tab === "rates") void loadRates();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates]);
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadHealth, loadOverview, loadRates, loadOrgs]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -1319,9 +1352,105 @@ export function PlatformConsole({ dict, authMode }: Props) {
           </div>
           <div className={shared.panelBody}>
             <p className={styles.muted}>
-              Available integration adapters. “Adapter pending” means configuration can be stored,
-              but live provider operations are not implemented.
+              Available integration adapters. Assign a SIP trunk to a customer to clone platform
+              credentials into that tenant (secrets stay server-side).
             </p>
+
+            {isReal ? (
+              <form
+                style={{ display: "grid", gap: "0.65rem", maxWidth: "28rem", marginBottom: "1.25rem" }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void (async () => {
+                    if (!trunkAssign.organizationId || !trunkAssign.definitionId) return;
+                    setError("");
+                    setMessage("");
+                    const res = await fetch(
+                      `${API}/admin/integrations/${encodeURIComponent(trunkAssign.definitionId)}/assign`,
+                      {
+                        method: "POST",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({
+                          organizationId: trunkAssign.organizationId,
+                          enabled: true,
+                        }),
+                      },
+                    );
+                    if (!res.ok) {
+                      const json = await res.json().catch(() => null);
+                      setError(json?.error?.message ?? "Trunk assign failed");
+                      return;
+                    }
+                    setMessage("SIP trunk assigned to customer.");
+                    await loadProviders();
+                  })();
+                }}
+              >
+                <label>
+                  <span className={styles.muted}>Customer</span>
+                  <select
+                    className={shared.input}
+                    value={trunkAssign.organizationId}
+                    onChange={(e) => setTrunkAssign((s) => ({ ...s, organizationId: e.target.value }))}
+                    required
+                  >
+                    <option value="">Select organization…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className={styles.muted}>SIP provider</span>
+                  <select
+                    className={shared.input}
+                    value={trunkAssign.definitionId}
+                    onChange={(e) => setTrunkAssign((s) => ({ ...s, definitionId: e.target.value }))}
+                  >
+                    {providers
+                      .filter((prov) => prov.id.startsWith("sip."))
+                      .map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.name} ({prov.id})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button type="submit" className={shared.btnPrimary}>
+                  Assign trunk to customer
+                </button>
+              </form>
+            ) : null}
+
+            {assignedTrunks.length > 0 ? (
+              <div className={shared.tableScroll} style={{ marginBottom: "1.25rem" }}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Config ID</th>
+                      <th>Provider</th>
+                      <th>Organization</th>
+                      <th>Enabled</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assignedTrunks.map((t) => (
+                      <tr key={t.id}>
+                        <td><code>{t.id}</code></td>
+                        <td>{t.definitionId}</td>
+                        <td>{orgs.find((o) => o.id === t.organizationId)?.name ?? t.organizationId}</td>
+                        <td>{t.enabled ? "yes" : "no"}</td>
+                        <td>{t.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+
             {providers.length === 0 ? (
               <p className={styles.muted}>{isReal ? "No providers returned by the catalog." : p.demoModeBanner}</p>
             ) : (

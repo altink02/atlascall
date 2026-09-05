@@ -35,12 +35,20 @@ export class IntegrationsService implements OnModuleInit {
     return this.store.listPublic(organizationId);
   }
 
+  listAll() {
+    return this.store.listAllPublic();
+  }
+
   get(id: string) {
     return this.store.getPublic(id);
   }
 
   async upsert(input: UpsertIntegrationInput) {
     return this.store.upsertDurable(input);
+  }
+
+  async assignTrunk(organizationId: string, definitionId: string, enabled = true) {
+    return this.store.assignToOrganization({ organizationId, definitionId, enabled });
   }
 
   async test(id: string) {

@@ -20,6 +20,7 @@ function defaultConfig(def: IntegrationDefinition): IntegrationConfigPublic {
     category: def.category,
     enabled: false,
     status: "disabled",
+    organizationId: "",
     settings,
     secretsConfigured: [],
     updatedAt: new Date().toISOString(),
@@ -54,7 +55,9 @@ function readRaw(): IntegrationConfigPublic[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as IntegrationConfigPublic[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((c) => ({ ...c, organizationId: c.organizationId ?? "" }))
+      : [];
   } catch {
     return [];
   }
@@ -100,6 +103,7 @@ export function upsertDemoIntegration(input: {
     category: def.category,
     enabled: input.enabled,
     status,
+    organizationId: prev?.organizationId ?? "",
     settings: { ...input.settings },
     secretsConfigured,
     updatedAt: new Date().toISOString(),
