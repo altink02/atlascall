@@ -87,19 +87,12 @@ const DIAL_MODES: {
     label: "Progressive",
     desc: "Auto-dials one call at a time per agent. Balanced speed.",
   },
-  {
-    value: "predictive",
-    label: "Predictive",
-    desc: "Algorithms dial ahead of agent availability. Highest throughput.",
-    warn: "Regulatory restrictions apply in many jurisdictions. Verify compliance before enabling.",
-  },
 ];
 
 const DIAL_MODE_LABELS: Partial<Record<DialMode, string>> = {
   manual: "Manual",
   preview: "Preview",
   progressive: "Progressive",
-  predictive: "Predictive",
   autodial: "Auto-Dial",
 };
 
@@ -111,7 +104,7 @@ const INITIAL_DATA: ExtendedCampaign[] = [
   {
     id: "camp_extra_1",
     name: "EMEA Outbound — Q4 Offer",
-    mode: "predictive" as DialMode,
+    mode: "progressive" as DialMode,
     state: "running",
     leads: 320,
     answered: 87,
@@ -155,7 +148,7 @@ const INITIAL_DATA: ExtendedCampaign[] = [
   {
     id: "camp_extra_5",
     name: "Lead Re-engagement — Dormant",
-    mode: "predictive" as DialMode,
+    mode: "progressive" as DialMode,
     state: "stopped",
     leads: 210,
     answered: 31,

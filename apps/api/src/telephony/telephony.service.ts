@@ -18,6 +18,7 @@ import { IntegrationsService } from "../integrations/integrations.service.js";
 import { EntitlementService } from "../billing/entitlement.service.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
+import { isWorkingDay, withinCallingHours } from "../campaigns/campaign-rules.js";
 
 const prisma = new PrismaClient();
 
@@ -241,6 +242,50 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           detail: message,
           diagnostic,
         };
+      }
+    }
+
+    // Campaign assignment + schedule gates (server-enforced).
+    if (input.campaignId) {
+      const campaign = await prisma.campaign.findUnique({
+        where: { id: input.campaignId },
+        include: { agents: { select: { agentId: true } } },
+      });
+      if (!campaign) {
+        throw new BadRequestException({ code: "CAMPAIGN_NOT_FOUND", message: "Campaign not found." });
+      }
+      if (input.organizationId && campaign.organizationId !== input.organizationId) {
+        throw new BadRequestException({
+          code: "CAMPAIGN_TENANT_MISMATCH",
+          message: "Campaign does not belong to this organization.",
+        });
+      }
+      if (campaign.state !== "running" && campaign.state !== "testing") {
+        throw new BadRequestException({
+          code: "CAMPAIGN_NOT_ACTIVE",
+          message: `Campaign is ${campaign.state}; outbound dialing requires running or testing.`,
+        });
+      }
+      if (input.agentId && campaign.agents.length > 0) {
+        const assigned = campaign.agents.some((a) => a.agentId === input.agentId);
+        if (!assigned) {
+          throw new BadRequestException({
+            code: "CAMPAIGN_NOT_ASSIGNED",
+            message: "Agent is not assigned to this campaign.",
+          });
+        }
+      }
+      if (!withinCallingHours(campaign.callingHoursStart, campaign.callingHoursEnd)) {
+        throw new BadRequestException({
+          code: "OUTSIDE_CALLING_HOURS",
+          message: `Outside campaign calling hours (${campaign.callingHoursStart}–${campaign.callingHoursEnd}).`,
+        });
+      }
+      if (!isWorkingDay(campaign.workingDays)) {
+        throw new BadRequestException({
+          code: "OUTSIDE_WORKING_DAYS",
+          message: "Today is not a configured working day for this campaign.",
+        });
       }
     }
 

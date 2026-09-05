@@ -13,32 +13,9 @@ import {
   CampaignStateActionSchema,
 } from './dto/campaigns.dto.js';
 import { assertTenantAccess } from '../common/org-scope.js';
+import { isWorkingDay, withinCallingHours } from './campaign-rules.js';
 
 const prisma = new PrismaClient();
-
-function withinCallingHours(start: string, end: string, now = new Date(), tz = 'Europe/Paris'): boolean {
-  try {
-    const fmt = new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const parts = fmt.formatToParts(now);
-    const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
-    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
-    const current = `${hour}:${minute}`;
-    return current >= start && current <= end;
-  } catch {
-    return true;
-  }
-}
-
-function isWorkingDay(workingDays: string[], now = new Date(), tz = 'Europe/Paris'): boolean {
-  if (!workingDays.length) return true;
-  const day = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now);
-  return workingDays.includes(day);
-}
 
 const STATE_TRANSITIONS: Record<string, CampaignState[]> = {
   draft: ['testing', 'ready'],
@@ -114,9 +91,29 @@ export class CampaignsService {
     };
   }
 
-  async list(userOrgId: string | null, userRole: string, filter: unknown) {
+  /** Agents/supervisors only see campaigns they are assigned to. */
+  private assignmentScope(
+    userRole: string,
+    userId: string | null | undefined,
+  ): Prisma.CampaignWhereInput {
+    if (userRole === 'PLATFORM_SUPER_ADMIN' || userRole === 'TENANT_ADMIN') return {};
+    if (!userId) {
+      throw new ForbiddenException({ code: 'NO_USER', message: 'User identity required' });
+    }
+    return { agents: { some: { agentId: userId } } };
+  }
+
+  async list(
+    userOrgId: string | null,
+    userRole: string,
+    filter: unknown,
+    userId?: string | null,
+  ) {
     const dto = CampaignFilterSchema.parse(filter);
-    const where = this.orgWhere(userRole, userOrgId);
+    const where: Prisma.CampaignWhereInput = {
+      ...this.orgWhere(userRole, userOrgId),
+      ...this.assignmentScope(userRole, userId),
+    };
     if (dto.state) where.state = dto.state as CampaignState;
 
     const skip = (dto.page - 1) * dto.limit;
@@ -145,7 +142,7 @@ export class CampaignsService {
     };
   }
 
-  async get(id: string, userOrgId: string | null, userRole: string) {
+  async get(id: string, userOrgId: string | null, userRole: string, userId?: string | null) {
     const row = await prisma.campaign.findUnique({
       where: { id },
       include: { agents: { select: { agentId: true } } },
@@ -153,6 +150,12 @@ export class CampaignsService {
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && row.organizationId !== userOrgId) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    if (userRole === 'AGENT' || userRole === 'SUPERVISOR') {
+      const assigned = row.agents.some((a) => a.agentId === userId);
+      if (!assigned) {
+        throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Not assigned to this campaign' });
+      }
     }
 
     let phoneE164: string | null = null;

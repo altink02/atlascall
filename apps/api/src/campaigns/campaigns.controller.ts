@@ -23,21 +23,21 @@ export class CampaignsController {
   constructor(@Inject(CampaignsService) private readonly campaigns: CampaignsService) {}
 
   @Get()
-  @RequirePermissions('tenant.campaigns.manage', 'tenant.leads.manage', 'ops.live.view')
+  @RequirePermissions('tenant.campaigns.manage', 'tenant.leads.manage', 'ops.live.view', 'agent.desktop')
   async list(@CurrentUser() user: any, @Query() query: unknown) {
     return {
       success: true,
-      data: await this.campaigns.list(user.orgId, user.role, query),
+      data: await this.campaigns.list(user.orgId, user.role, query, user.sub),
       error: null,
     };
   }
 
   @Get(':id')
-  @RequirePermissions('tenant.campaigns.manage', 'tenant.leads.manage', 'ops.live.view')
+  @RequirePermissions('tenant.campaigns.manage', 'tenant.leads.manage', 'ops.live.view', 'agent.desktop')
   async get(@Param('id') id: string, @CurrentUser() user: any) {
     return {
       success: true,
-      data: await this.campaigns.get(id, user.orgId, user.role),
+      data: await this.campaigns.get(id, user.orgId, user.role, user.sub),
       error: null,
     };
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SUPPORTED_DIAL_MODES } from '../campaign-rules.js';
 
 export const CampaignFilterSchema = z.object({
   state: z.string().optional(),
@@ -12,7 +13,7 @@ export const CreateCampaignSchema = z.object({
   scriptId: z.string().optional(),
   integrationId: z.string().optional(),
   callerIdId: z.string().optional(),
-  dialMode: z.enum(['manual', 'preview', 'progressive', 'predictive']).default('preview'),
+  dialMode: z.enum(SUPPORTED_DIAL_MODES).default('preview'),
   phoneNumberId: z.string().optional(),
   maxAttempts: z.number().int().min(1).max(20).default(3),
   retryDelayMin: z.number().int().min(1).default(30),

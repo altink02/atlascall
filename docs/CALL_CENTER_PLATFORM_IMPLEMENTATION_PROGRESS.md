@@ -41,7 +41,8 @@
 | Webhooks + delivery log | [x] | `/webhooks/*`; dispatch on call/wallet/low_balance |
 | Low-balance / quota notifications | [x] | In-app + webhook `low_balance` |
 | CDR CSV export | [x] | `GET /reports/export/calls.csv` + Reports UI |
-| Campaign polish | [ ] | Next |
+| Campaign polish | [x] | Agent/supervisor assignment scope; calling hours; no fake predictive |
+| Teams / trunk admin / invoices | [ ] | Next |
 
 ## Seed accounts (created by `runSeed`)
 

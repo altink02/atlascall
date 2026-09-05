@@ -132,7 +132,12 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   }
   if (path.startsWith("campaigns")) {
     if (method === "GET") {
-      return can(role, "tenant.campaigns.manage") || can(role, "tenant.leads.manage") || can(role, "ops.live.view");
+      return (
+        can(role, "tenant.campaigns.manage") ||
+        can(role, "tenant.leads.manage") ||
+        can(role, "ops.live.view") ||
+        can(role, "agent.desktop")
+      );
     }
     return can(role, "tenant.campaigns.manage");
   }
