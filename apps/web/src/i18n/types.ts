@@ -747,6 +747,10 @@ export type Dictionary = {
     manualDialInvalid: string;
     dialModeQueue: string;
     dialModeManual: string;
+    queueDialHint: string;
+    deskSubtitle: string;
+    openAutodialer: string;
+    lineLabel: string;
     sipRequired: string;
     sipConfigError: string;
     sipUnauthorized: string;

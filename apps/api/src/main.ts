@@ -21,6 +21,8 @@ async function bootstrap(): Promise<void> {
 
   const allowedOrigins = [
     process.env.APP_URL,
+    "https://chezrelaisak.online",
+    "https://www.chezrelaisak.online",
     "https://web-five-rho-47.vercel.app",
     "http://localhost:3000",
   ].filter(Boolean) as string[];

@@ -27,6 +27,8 @@ type Props = {
   authMode?: AuthMode;
   /** When true and idle, show an editable number field (manual dial). */
   numberEditable?: boolean;
+  /** When false, hide the idle Dial button (parent owns Manual Dialer). */
+  showIdleDial?: boolean;
   onPhoneChange?: (value: string) => void;
   /** Fired before media dial — parent can POST /dialer/manual-dial. */
   onDialIntent?: () => void | Promise<void>;
@@ -79,6 +81,7 @@ export function SoftphonePanel({
   disabled,
   authMode = "demo",
   numberEditable = false,
+  showIdleDial = true,
   onPhoneChange,
   onDialIntent,
   onCallStart,
@@ -332,14 +335,18 @@ export function SoftphonePanel({
 
       <div className={styles.actions}>
         {!onCall ? (
-          <button
-            type="button"
-            className={styles.dialBtn}
-            disabled={disabled || !phoneNumber || realModeBlocked}
-            onClick={startCall}
-          >
-            {labels.dial}
-          </button>
+          showIdleDial ? (
+            <button
+              type="button"
+              className={styles.dialBtn}
+              disabled={disabled || !phoneNumber || realModeBlocked}
+              onClick={startCall}
+            >
+              {labels.dial}
+            </button>
+          ) : (
+            <p className={styles.idleHint}>{stateLabel.idle}</p>
+          )
         ) : (
           <>
             <button

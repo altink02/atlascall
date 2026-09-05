@@ -37,8 +37,8 @@ Total files: **159**
 - [ ] `apps/web/src/app/app/admin/integrations/integrations-client.tsx`
 - [ ] `apps/web/src/app/app/admin/integrations/integrations.module.css`
 - [ ] `apps/web/src/app/app/admin/integrations/page.tsx`
-- [ ] `apps/web/src/app/app/agent/agent-client.tsx`
-- [ ] `apps/web/src/app/app/agent/agent-critical-ui.test.ts`
+- [x] `apps/web/src/app/app/agent/agent-client.tsx`
+- [x] `apps/web/src/app/app/agent/agent-critical-ui.test.ts`
 - [x] `apps/web/src/app/app/agent/agent.module.css`
 - [ ] `apps/web/src/app/app/agent/page.tsx`
 - [ ] `apps/web/src/app/app/app-client.module.css`

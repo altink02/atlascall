@@ -91,6 +91,14 @@
   outline-offset: 1px;
 }
 
+.idleHint {
+  margin: 0;
+  flex: 1;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  align-self: center;
+}
+
 .badge {
   font-size: 0.62rem;
   font-weight: 700;
