@@ -75,8 +75,10 @@ describe("app nav contracts", () => {
   it("keeps TENANT_ADMIN and SUPERVISOR nav distinct", () => {
     expect(navForRole("TENANT_ADMIN")).toContain("users");
     expect(navForRole("TENANT_ADMIN")).toContain("billing");
+    expect(navForRole("TENANT_ADMIN")).toContain("agent");
     expect(navForRole("SUPERVISOR")).toContain("live");
     expect(navForRole("SUPERVISOR")).toContain("agent");
+    expect(navForRole("SUPERVISOR")).toContain("autodialer");
     expect(navForRole("SUPERVISOR")).not.toContain("billing");
     expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("platform");
     expect(navForRole("PLATFORM_SUPER_ADMIN")).not.toContain("agent");

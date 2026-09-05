@@ -319,7 +319,9 @@ export async function runSeed() {
   });
 
   console.log('\n✓ Seed complete. Test credentials:\n');
-  console.log('  Platform: admin@atlascall.io / AtlasAdmin2026!');
-  console.log('  Tenant:   tenant@demo-atlascall.io / TenantAdmin2026!');
-  console.log('  Agent:    agent@demo-atlascall.io / AgentUser2026!\n');
+  console.log('  Platform:   admin@atlascall.io / AtlasAdmin2026!');
+  console.log('  Tenant:     tenant@demo-atlascall.io / TenantAdmin2026!');
+  console.log('  Supervisor: supervisor@demo-atlascall.io / Supervisor2026!');
+  console.log('  Agent:      agent@demo-atlascall.io / AgentUser2026!\n');
+  console.log('  (Also: *.local aliases with the same passwords)\n');
 }

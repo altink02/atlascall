@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, navForRole, permissionsFor } from "./index.js";
+import { can, navForRole, permissionsFor, ROLE_ACCESS_SUMMARY } from "./index.js";
 
 describe("@atlascall/rbac", () => {
   it("gives platform super admin tenant create power", () => {
@@ -34,10 +34,32 @@ describe("@atlascall/rbac", () => {
     expect(nav).not.toContain("live");
   });
 
-  it("keeps supervisor live-ops access without billing", () => {
+  it("keeps supervisor live-ops access without billing (VICIdial ≈ L7)", () => {
     const nav = navForRole("SUPERVISOR");
-    expect(nav).toEqual(expect.arrayContaining(["live", "agent", "callbacks", "leads"]));
+    expect(nav).toEqual(expect.arrayContaining(["live", "agent", "autodialer", "callbacks", "leads", "recordings", "reports"]));
     expect(nav).not.toContain("billing");
     expect(nav).not.toContain("integrations");
+    expect(nav).not.toContain("users");
+    expect(can("SUPERVISOR", "ops.live.view")).toBe(true);
+    expect(can("SUPERVISOR", "ops.qa.score")).toBe(true);
+    expect(can("SUPERVISOR", "agent.autodial")).toBe(true);
+    expect(can("SUPERVISOR", "tenant.users.manage")).toBe(false);
+    expect(can("SUPERVISOR", "tenant.billing.view")).toBe(false);
+  });
+
+  it("lets tenant admin use agent tools for fill-in (VICIdial ≈ L8)", () => {
+    expect(navForRole("TENANT_ADMIN")).toEqual(
+      expect.arrayContaining(["users", "billing", "agent", "autodialer", "live"]),
+    );
+    expect(can("TENANT_ADMIN", "tenant.users.manage")).toBe(true);
+    expect(can("TENANT_ADMIN", "agent.desktop")).toBe(true);
+  });
+
+  it("exports a VICIdial-aligned access summary for every role", () => {
+    for (const role of ["PLATFORM_SUPER_ADMIN", "TENANT_ADMIN", "SUPERVISOR", "AGENT"] as const) {
+      expect(ROLE_ACCESS_SUMMARY[role].vicidialApprox.length).toBeGreaterThan(3);
+      expect(ROLE_ACCESS_SUMMARY[role].may.length).toBeGreaterThan(0);
+      expect(ROLE_ACCESS_SUMMARY[role].mayNot.length).toBeGreaterThan(0);
+    }
   });
 });

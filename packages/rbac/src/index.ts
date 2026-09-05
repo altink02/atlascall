@@ -1,4 +1,11 @@
-/** Role / permission matrix for platform + tenant scopes. */
+/** Role / permission matrix for platform + tenant scopes.
+ *
+ * Inspired by VICIdial user levels (see docs/ROLE_ACCESS_MATRIX.md):
+ * - AGENT ≈ Level 1 — agent desktop only
+ * - SUPERVISOR ≈ Level 7 — live ops, QA, reports, coaching
+ * - TENANT_ADMIN ≈ Level 8 — full tenant admin (users, campaigns, billing)
+ * - PLATFORM_SUPER_ADMIN ≈ Level 9 — cross-tenant platform control
+ */
 
 export type RoleCode =
   | "PLATFORM_SUPER_ADMIN"
@@ -49,6 +56,7 @@ const ALL_PLATFORM: Permission[] = [
 
 const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
   PLATFORM_SUPER_ADMIN: ALL_PLATFORM,
+  /** Tenant owner / call-center admin (VICIdial ≈ L8). */
   TENANT_ADMIN: [
     "tenant.users.manage",
     "tenant.campaigns.manage",
@@ -64,6 +72,10 @@ const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
     "agent.callbacks.own",
     "reports.tenant",
   ],
+  /**
+   * Floor supervisor (VICIdial ≈ L7): live wall, QA/recordings, reports,
+   * leads, coach via agent desktop / dialer — no users, billing, or DIDs.
+   */
   SUPERVISOR: [
     "ops.live.view",
     "ops.recordings.review",
@@ -71,7 +83,10 @@ const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
     "tenant.leads.manage",
     "reports.tenant",
     "agent.desktop",
+    "agent.autodial",
+    "agent.callbacks.own",
   ],
+  /** Phone agent (VICIdial ≈ L1): desktop, queue dial, own callbacks only. */
   AGENT: ["agent.desktop", "agent.autodial", "agent.callbacks.own"],
 };
 
@@ -132,8 +147,10 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "scripts",
         "campaigns",
         "leads",
+        "agent",
         "autodialer",
         "live",
+        "callbacks",
         "recordings",
         "sales",
         "reports",
@@ -152,6 +169,7 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "leads",
         "campaigns",
         "callbacks",
+        "autodialer",
         "reports",
         "agent",
         "status",
@@ -166,6 +184,64 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
   TENANT_ADMIN: "Call-center Admin",
   SUPERVISOR: "Supervisor",
   AGENT: "Agent",
+};
+
+/** Human-readable access summary (for docs / module info). */
+export const ROLE_ACCESS_SUMMARY: Record<
+  RoleCode,
+  { vicidialApprox: string; may: string[]; mayNot: string[] }
+> = {
+  PLATFORM_SUPER_ADMIN: {
+    vicidialApprox: "Level 9 — Master Administrator",
+    may: [
+      "Manage all tenants and plans",
+      "Global numbers and integrations",
+      "Cross-tenant reports",
+      "Impersonate tenant ops for support",
+    ],
+    mayNot: ["Act as a day-to-day phone agent (no agent desktop in nav)"],
+  },
+  TENANT_ADMIN: {
+    vicidialApprox: "Level 8 — Manager / Admin",
+    may: [
+      "Users, campaigns, scripts, leads, DIDs",
+      "Billing view, compliance settings",
+      "Live wall, recordings, QA, reports",
+      "Agent desktop / autodialer (test or fill-in)",
+    ],
+    mayNot: ["Create other platform tenants", "Change platform integrations"],
+  },
+  SUPERVISOR: {
+    vicidialApprox: "Level 7 — Supervisor / QC",
+    may: [
+      "Live agent wall (monitor)",
+      "Recordings review and QA scores",
+      "Tenant reports",
+      "Leads and callbacks",
+      "Coach on agent desktop / autodialer",
+      "View campaigns and scripts",
+    ],
+    mayNot: [
+      "Manage users or seats",
+      "Billing / numbers / compliance settings",
+      "Platform console",
+    ],
+  },
+  AGENT: {
+    vicidialApprox: "Level 1 — Standard Agent",
+    may: [
+      "Agent desktop (queue + manual dial)",
+      "Autodialer queue",
+      "Own callbacks",
+      "Assigned / working leads",
+      "In-app support",
+    ],
+    mayNot: [
+      "Live wall, recordings, reports",
+      "Users, campaigns admin, billing, DIDs",
+      "Compliance or integrations",
+    ],
+  },
 };
 
 export const DEMO_TENANTS = [

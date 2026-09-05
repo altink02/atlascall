@@ -41,8 +41,8 @@ export const NAV_GROUPS: Record<
     { labelKey: "groupAccount", items: ["support", "numbers", "billing", "compliance", "status"] },
   ],
   SUPERVISOR: [
-    { labelKey: "groupOperations", items: ["live"] },
-    { labelKey: "groupCalling", items: ["agent", "callbacks"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
     { labelKey: "groupData", items: ["leads", "campaigns"] },
     { labelKey: "groupManagement", items: ["scripts", "reports", "recordings", "support", "status"] },
   ],
