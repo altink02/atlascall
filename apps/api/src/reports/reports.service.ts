@@ -3,6 +3,12 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+function csvEscape(value: string | number | null | undefined): string {
+  const s = value == null ? '' : String(value);
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
 @Injectable()
 export class ReportsService {
   async summary(userOrgId: string | null, userRole: string, from?: string, to?: string) {
@@ -34,6 +40,7 @@ export class ReportsService {
     const answered = calls.filter((c) => c.status === 'answered' || c.status === 'completed').length;
     const totalTalkSec = calls.reduce((s, c) => s + c.durationSec, 0);
     const connectRate = totalCalls > 0 ? Math.round((answered / totalCalls) * 100) : 0;
+    const revenueCents = calls.reduce((s, c) => s + (c.customerChargeCents ?? 0), 0);
 
     const dispositionMap = new Map<string, number>();
     for (const c of calls) {
@@ -72,10 +79,70 @@ export class ReportsService {
         totalTalkMinutes: Math.round(totalTalkSec / 60),
         totalLeads: leads,
         activeCampaigns: campaigns.filter((c) => c.state === 'running').length,
+        revenueCents,
       },
       dispositions: [...dispositionMap.entries()].map(([disposition, count]) => ({ disposition, count })),
       agentPerformance: agentPerf,
       campaignPerformance: campaignPerf,
     };
+  }
+
+  async exportCallsCsv(userOrgId: string | null, userRole: string, from?: string, to?: string) {
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+    const orgFilter = userRole === 'PLATFORM_SUPER_ADMIN' ? {} : { organizationId: userOrgId! };
+    const dateFilter: { gte?: Date; lte?: Date } = {};
+    if (from) dateFilter.gte = new Date(from);
+    if (to) dateFilter.lte = new Date(to);
+    const calls = await prisma.call.findMany({
+      where: {
+        ...orgFilter,
+        ...(Object.keys(dateFilter).length ? { startedAt: dateFilter } : {}),
+      },
+      orderBy: { startedAt: 'desc' },
+      take: 5000,
+    });
+
+    const header = [
+      'id',
+      'organizationId',
+      'direction',
+      'status',
+      'fromNumber',
+      'toNumber',
+      'durationSec',
+      'billableDurationSec',
+      'customerChargeCents',
+      'providerCostCents',
+      'disposition',
+      'provider',
+      'startedAt',
+      'endedAt',
+    ];
+    const lines = [header.join(',')];
+    for (const c of calls) {
+      lines.push(
+        [
+          c.id,
+          c.organizationId,
+          c.direction,
+          c.status,
+          c.fromNumber,
+          c.toNumber,
+          c.durationSec,
+          c.billableDurationSec,
+          c.customerChargeCents,
+          c.providerCostCents,
+          c.disposition,
+          c.provider,
+          c.startedAt?.toISOString(),
+          c.endedAt?.toISOString(),
+        ]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+    return lines.join('\n');
   }
 }

@@ -138,6 +138,28 @@ export class EntitlementService {
       });
     }
 
+    if (!snap.unlimited && snap.softWarn) {
+      const admins = await prisma.user.findMany({
+        where: { organizationId, role: "TENANT_ADMIN", active: true },
+        select: { id: true },
+      });
+      for (const admin of admins) {
+        await prisma.notification
+          .create({
+            data: {
+              userId: admin.id,
+              organizationId,
+              type: "quota_warning",
+              title: `${resource} quota nearly full`,
+              body: `Using ${snap.used} of ${snap.limit} ${resource}.`,
+              href: "/app/users",
+              metadata: { resource, used: snap.used, limit: snap.limit },
+            },
+          })
+          .catch(() => undefined);
+      }
+    }
+
     const seats = await this.getQuota(organizationId, "seats");
     if (!seats.unlimited && seats.used >= seats.limit) {
       throw new BadRequestException({

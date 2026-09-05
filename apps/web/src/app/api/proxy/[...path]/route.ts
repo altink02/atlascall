@@ -97,6 +97,12 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
       can(role, "platform.billing.manage")
     );
   }
+  if (path.startsWith("api-keys")) {
+    return can(role, "tenant.settings.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
+  if (path.startsWith("webhooks")) {
+    return can(role, "tenant.settings.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
   if (path.startsWith("support/")) {
     return can(role, "tenant.settings.manage") || role === "PLATFORM_SUPER_ADMIN";
   }
@@ -302,6 +308,9 @@ async function proxy(request: NextRequest, path: string) {
       status: upstream.status,
       headers: {
         "content-type": upstream.headers.get("content-type") ?? "application/json",
+        ...(upstream.headers.get("content-disposition")
+          ? { "content-disposition": upstream.headers.get("content-disposition")! }
+          : {}),
       },
     });
   } catch (err) {

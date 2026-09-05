@@ -778,6 +778,9 @@ enum NotificationType {
   import_failed
   support_reply
   campaign_state
+  billing_low_balance
+  quota_warning
+  webhook_failed
   system
 }
 
@@ -904,4 +907,67 @@ model DialerHopperEntry {
   @@unique([campaignId, leadId])
   @@index([campaignId, priority])
   @@index([organizationId])
+}
+
+enum ApiKeyStatus {
+  active
+  revoked
+}
+
+/// Tenant/platform API keys — store hash only; plaintext shown once at creation.
+model ApiKey {
+  id             String      @id @default(cuid())
+  organizationId String?
+  name           String
+  keyPrefix      String
+  keyHash        String      @unique
+  scopes         String[]    @default([])
+  status         ApiKeyStatus @default(active)
+  lastUsedAt     DateTime?
+  createdById    String?
+  revokedAt      DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@index([organizationId, status])
+  @@index([keyPrefix])
+}
+
+enum WebhookStatus {
+  active
+  paused
+  disabled
+}
+
+model WebhookEndpoint {
+  id             String        @id @default(cuid())
+  organizationId String?
+  url            String
+  secretHash     String
+  events         String[]      @default([])
+  status         WebhookStatus @default(active)
+  description    String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deliveries     WebhookDelivery[]
+
+  @@index([organizationId, status])
+}
+
+model WebhookDelivery {
+  id           String   @id @default(cuid())
+  endpointId   String
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  payloadJson  Json
+  statusCode   Int?
+  success      Boolean  @default(false)
+  attempts     Int      @default(0)
+  lastError    String?
+  idempotencyKey String @unique
+  createdAt    DateTime @default(now())
+  deliveredAt  DateTime?
+
+  @@index([endpointId, createdAt])
+  @@index([event, createdAt])
 }

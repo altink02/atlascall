@@ -26,15 +26,15 @@
 | Rate cards | — | All | — | High | Monetization | P0 minimal rate table | rates |
 | Package minutes | Subscription.minutesIncluded | Package counters with destination scope | Minutes only on subscription counter | — | Hybrid billing | P1 after wallet | billing |
 | Dashboards | `/app`, live wallboard, platform tabs | Revenue/wallet/low-balance KPIs | Demo KPI fallbacks | Low | Operator blindness | Wire real aggregates P1 | reports, platform |
-| Reports | `/reports/summary` | Export, billing/margin reports | Demo mode fakes | Cross-tenant if mis-scoped | Ops | P1 | reports |
-| DNC / compliance | Suppression + compliance module | Full DNC framework | — | Legal | France compliance | P1 | compliance |
-| API keys / webhooks | Stripe webhook only | Tenant API keys, event webhooks | — | Medium | Integrations | P2 | new modules |
+| Reports | `/reports/summary` + CDR CSV export | Billing/margin reports | Demo mode fakes | Cross-tenant if mis-scoped | Ops | P1 | reports |
+| DNC / compliance | Suppression + compliance module; outbound DNC block | Full DNC framework UI | — | Legal | France compliance | P1 polish | compliance |
+| API keys / webhooks | Tenant API keys + webhook endpoints/dispatch | API key request auth middleware | — | Medium | Integrations | P2 harden auth | `api-keys`, `webhooks` |
 | Invoices / payments | Stripe checkout partial | Invoice model; payment provider abstraction | Stripe flagged not fully implemented | Don’t fake money movement | Manual top-up first | P0 manual; P2 Stripe | wallet, billing |
 | Sales | Prisma Sale/Product | No sales API; UI demo data | Fake data in real mode risk | Low | Sales module dead | P1 or hide | sales |
 | Worker | Scaffold | Queues for CDR/billing | — | — | Scale | P1 | `apps/worker` |
 | Feature flags | Plan features bools | Global/plan/tenant flags | — | Low | Product control | P1 | billing/settings |
 | Impersonation | — | Support login | — | High if done wrong | Support | P2 | auth |
-| Notifications | Notification model + API | Low-balance, quota warnings | — | Low | Ops | P1 | notifications |
+| Notifications | Notification model + API; low-balance + quota_warning | Preference UX polish | — | Low | Ops | Done for P1 alerts | notifications |
 
 ## Role mapping (keep codes, document aliases)
 

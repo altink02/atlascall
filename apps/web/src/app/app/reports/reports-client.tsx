@@ -77,6 +77,18 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           <input type="date" className={shared.input} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="From date" />
           <span className={styles.dateSep}>to</span>
           <input type="date" className={shared.input} value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="To date" />
+          {isLive ? (
+            <button
+              type="button"
+              className={shared.btnGhost}
+              onClick={() => {
+                const q = `from=${encodeURIComponent(dateFrom)}&to=${encodeURIComponent(dateTo)}`;
+                window.open(`/api/proxy/reports/export/calls.csv?${q}`, "_blank", "noopener,noreferrer");
+              }}
+            >
+              Export CDR CSV
+            </button>
+          ) : null}
           <ModuleInfo
             buttonLabel={mi.button}
             closeLabel={mi.close}

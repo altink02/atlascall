@@ -36,7 +36,12 @@
 | Package minutes grant + consume | [x] | |
 | Quota override UI | [x] | Platform Clients |
 | Force logout | [x] | `POST /platform/users/:id/force-logout` |
-| Campaign polish / DNC / webhooks / API keys | [ ] | Next |
+| DNC enforce on outbound | [x] | Suppression check + `CALL_BLOCKED_DNC` audit |
+| API keys create/list/revoke | [x] | `/api-keys` + Settings → Developer |
+| Webhooks + delivery log | [x] | `/webhooks/*`; dispatch on call/wallet/low_balance |
+| Low-balance / quota notifications | [x] | In-app + webhook `low_balance` |
+| CDR CSV export | [x] | `GET /reports/export/calls.csv` + Reports UI |
+| Campaign polish | [ ] | Next |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -57,9 +62,12 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 4. Create customer + admin → create agents → top up → grant package
 5. Tenant `/app/billing` shows wallet, quotas, transactions
 6. Outbound call blocks on insufficient balance with clear error
+7. Settings → Developer: create API key + webhook; Reports → Export CDR CSV
+8. Outbound to a suppressed number returns DNC block
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migration: `20260905210000_platform_wallet_quotas`
+3. Migrations: `20260905210000_platform_wallet_quotas`, `20260905220000_api_keys_webhooks`
+4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)

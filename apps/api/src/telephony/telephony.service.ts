@@ -17,6 +17,7 @@ import { quoteCallCharge } from "@atlascall/billing";
 import { IntegrationsService } from "../integrations/integrations.service.js";
 import { EntitlementService } from "../billing/entitlement.service.js";
 import { WalletService } from "../wallet/wallet.service.js";
+import { WebhooksService } from "../webhooks/webhooks.service.js";
 
 const prisma = new PrismaClient();
 
@@ -54,6 +55,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     @Optional() @Inject(IntegrationsService) private readonly integrations?: IntegrationsService,
     @Optional() @Inject(EntitlementService) private readonly entitlements?: EntitlementService,
     @Optional() @Inject(WalletService) private readonly wallets?: WalletService,
+    @Optional() @Inject(WebhooksService) private readonly webhooks?: WebhooksService,
   ) {
     const kind = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "mock")
       .trim()
@@ -171,6 +173,75 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         orderBy: { startedAt: "desc" },
       });
       if (existing) return this.fromCallRow(existing, requestId);
+    }
+
+    // DNC / suppression — block before any billable SIP attempt.
+    if (input.organizationId) {
+      const digits = input.destination.replace(/\D/g, "");
+      const phoneNormalized = input.destination.startsWith("+")
+        ? `+${digits}`
+        : digits.startsWith("33")
+          ? `+${digits}`
+          : digits.startsWith("0") && digits.length === 10
+            ? `+33${digits.slice(1)}`
+            : `+${digits}`;
+      const now = new Date();
+      const suppressed = await prisma.suppressionEntry.findFirst({
+        where: {
+          organizationId: input.organizationId,
+          phoneNormalized,
+          OR: [{ permanent: true }, { expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+      });
+      if (suppressed) {
+        const message = `Number is on the Do Not Call / suppression list (${suppressed.reason}).`;
+        const diagnostic = classifyTelephonyFailure(message);
+        diagnostic.requestId = requestId;
+        diagnostic.provider = providerName;
+        try {
+          await prisma.auditLog.create({
+            data: {
+              userId: input.agentId ?? "system",
+              userEmail: "system",
+              organizationId: input.organizationId,
+              action: "CALL_BLOCKED_DNC",
+              entityType: "Call",
+              entityId: requestId,
+              details: { destination: input.destination, reason: suppressed.reason },
+            },
+          });
+        } catch {
+          /* ignore */
+        }
+        const call = await prisma.call.create({
+          data: {
+            organizationId: input.organizationId,
+            toNumber: input.destination,
+            status: "failed",
+            provider: providerName,
+            requestId,
+            diagnosticJson: diagnostic,
+            endedAt: new Date(),
+            ...(input.agentId ? { agentId: input.agentId } : {}),
+            ...(input.leadId ? { leadId: input.leadId } : {}),
+            ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+            ...(integrationId ? { integrationId } : {}),
+          },
+        });
+        await prisma.callEvent.create({
+          data: { callId: call.id, phase: "failed", detail: message },
+        });
+        return {
+          callId: call.id,
+          providerCallId: call.id,
+          status: "failed",
+          provider: providerName,
+          integrationId,
+          requestId,
+          detail: message,
+          diagnostic,
+        };
+      }
     }
 
     if (input.organizationId && input.callerId) {
@@ -405,6 +476,20 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);
     });
+
+    void this.webhooks
+      ?.dispatch({
+        organizationId: input.organizationId ?? null,
+        event: "call.started",
+        payload: {
+          callId: callRow.id,
+          destination: input.destination,
+          fromNumber: input.callerId ?? null,
+          provider: providerName,
+        },
+        idempotencyKey: `call.started:${callRow.id}`,
+      })
+      .catch(() => undefined);
 
     return {
       callId: callRow.id,
@@ -646,6 +731,21 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         where: { id: call.id },
         data: { chargeStatus: "released" },
       });
+      await this.webhooks
+        ?.dispatch({
+          organizationId: call.organizationId,
+          event: "call.ended",
+          payload: {
+            callId: call.id,
+            status: call.status,
+            durationSec: 0,
+            customerChargeCents: 0,
+            toNumber: call.toNumber,
+            fromNumber: call.fromNumber,
+          },
+          idempotencyKey: `call.ended:${call.id}`,
+        })
+        .catch(() => undefined);
       return;
     }
 
@@ -726,6 +826,22 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       .updateMany({
         where: { organizationId: call.organizationId },
         data: { minutesUsed: { increment: billableMinutes } },
+      })
+      .catch(() => undefined);
+
+    await this.webhooks
+      ?.dispatch({
+        organizationId: call.organizationId,
+        event: "call.ended",
+        payload: {
+          callId: call.id,
+          status: call.status,
+          durationSec: duration,
+          customerChargeCents: walletChargeCents,
+          toNumber: call.toNumber,
+          fromNumber: call.fromNumber,
+        },
+        idempotencyKey: `call.ended:${call.id}`,
       })
       .catch(() => undefined);
   }

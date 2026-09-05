@@ -9,6 +9,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Inject,
   Param,
   Post,
@@ -20,6 +21,7 @@ const TestCallSchema = z.object({
   destination: z.string().min(8).max(20),
   integrationId: z.string().min(1).optional(),
   callerId: z.string().min(3).max(20).optional(),
+  idempotencyKey: z.string().min(8).max(80).optional(),
 });
 
 @Controller("telephony")
@@ -46,15 +48,21 @@ export class TelephonyController {
 
   @Post("test-call")
   @RequirePermissions("tenant.telephony.manage", "platform.integrations.manage", "agent.dial")
-  async testCall(@CurrentUser() user: { sub: string; orgId?: string | null }, @Body() body: unknown) {
+  async testCall(
+    @CurrentUser() user: { sub: string; orgId?: string | null },
+    @Body() body: unknown,
+    @Headers("idempotency-key") idemHeader?: string,
+  ) {
     const parsed = TestCallSchema.parse(body);
     const destination = validateE164(parsed.destination);
+    const idempotencyKey = parsed.idempotencyKey ?? idemHeader?.trim() ?? undefined;
     const result = await this.telephony.placeOutbound({
       destination,
       organizationId: user.orgId ?? null,
       agentId: user.sub,
       ...(parsed.integrationId ? { integrationId: parsed.integrationId } : {}),
       ...(parsed.callerId ? { callerId: parsed.callerId } : {}),
+      ...(idempotencyKey ? { idempotencyKey } : {}),
     });
     return {
       success: true,
@@ -94,6 +102,7 @@ export class TelephonyController {
       organizationId: user.orgId ?? null,
       agentId: user.sub,
       ...(parsed.callerId ? { callerId: parsed.callerId } : {}),
+      ...(parsed.idempotencyKey ? { idempotencyKey: parsed.idempotencyKey } : {}),
     });
     return {
       success: true,

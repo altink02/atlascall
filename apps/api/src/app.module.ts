@@ -26,6 +26,8 @@ import { AuditModule } from './audit/audit.module.js';
 import { TeamsModule } from './teams/teams.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { RatesModule } from './rates/rates.module.js';
+import { ApiKeysModule } from './api-keys/api-keys.module.js';
+import { WebhooksModule } from './webhooks/webhooks.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { PrismaClient } from '@prisma/client';
@@ -39,6 +41,8 @@ const prisma = new PrismaClient();
     BillingModule,
     WalletModule,
     RatesModule,
+    ApiKeysModule,
+    WebhooksModule,
     NumbersModule,
     IntegrationsModule,
     TelephonyModule,

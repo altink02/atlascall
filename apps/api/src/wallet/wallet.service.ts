@@ -1,11 +1,14 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaClient, WalletTxnType } from "@prisma/client";
 import { can } from "@atlascall/rbac";
+import { WebhooksService } from "../webhooks/webhooks.service.js";
 
 const prisma = new PrismaClient();
 
@@ -23,6 +26,10 @@ export type WalletMutationInput = {
 
 @Injectable()
 export class WalletService {
+  constructor(
+    @Optional() @Inject(WebhooksService) private readonly webhooks?: WebhooksService,
+  ) {}
+
   private assertPlatformBilling(role: string) {
     if (!can(role as any, "platform.billing.manage") && role !== "PLATFORM_SUPER_ADMIN") {
       throw new ForbiddenException({
@@ -150,7 +157,66 @@ export class WalletService {
           idempotencyKey: input.idempotencyKey,
         },
       });
+    }).then(async (txn) => {
+      const event = input.amountCents >= 0 ? "wallet.credited" : "wallet.debited";
+      await this.webhooks
+        ?.dispatch({
+          organizationId: input.organizationId,
+          event,
+          payload: {
+            transactionId: txn.id,
+            type: txn.type,
+            amountCents: txn.amountCents,
+            balanceAfterCents: txn.balanceAfterCents,
+            currency: txn.currency,
+          },
+          idempotencyKey: `wallet:${txn.id}:${event}`,
+        })
+        .catch(() => undefined);
+      await this.maybeNotifyLowBalance(input.organizationId).catch(() => undefined);
+      return txn;
     });
+  }
+
+  private async maybeNotifyLowBalance(organizationId: string) {
+    const [org, wallet] = await Promise.all([
+      prisma.organization.findUnique({ where: { id: organizationId } }),
+      prisma.wallet.findUnique({ where: { organizationId } }),
+    ]);
+    if (!org || !wallet) return;
+    if (wallet.balanceCents > org.lowBalanceThresholdCents) return;
+
+    const admins = await prisma.user.findMany({
+      where: { organizationId, role: "TENANT_ADMIN", active: true },
+      select: { id: true },
+    });
+    for (const admin of admins) {
+      await prisma.notification.create({
+        data: {
+          userId: admin.id,
+          organizationId,
+          type: "billing_low_balance",
+          title: "Low wallet balance",
+          body: `Available balance is €${(wallet.balanceCents / 100).toFixed(2)} (threshold €${(org.lowBalanceThresholdCents / 100).toFixed(2)}). Top up to avoid blocked outbound calls.`,
+          href: "/app/billing",
+          metadata: { balanceCents: wallet.balanceCents },
+        },
+      });
+    }
+
+    const dayKey = new Date().toISOString().slice(0, 10);
+    await this.webhooks
+      ?.dispatch({
+        organizationId,
+        event: "low_balance",
+        payload: {
+          balanceCents: wallet.balanceCents,
+          thresholdCents: org.lowBalanceThresholdCents,
+          currency: wallet.currency,
+        },
+        idempotencyKey: `low_balance:${organizationId}:${dayKey}`,
+      })
+      .catch(() => undefined);
   }
 
   async topUp(

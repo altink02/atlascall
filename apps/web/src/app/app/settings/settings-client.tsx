@@ -22,6 +22,7 @@ export function SettingsClient({ authMode, basePath }: Props) {
     { title: "Notifications", desc: "In-app notification preferences", href: `${basePath}/settings/notifications` },
     { title: "Company", desc: "Organization name and defaults", href: `${basePath}/settings/company` },
     { title: "Telephony", desc: "SIP trunks and outbound defaults", href: `${basePath}/settings/telephony` },
+    { title: "Developer", desc: "API keys and event webhooks", href: `${basePath}/settings/developer` },
   ];
 
   const cards = [
