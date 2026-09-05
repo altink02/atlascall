@@ -31,6 +31,27 @@ export class PermissionsGuard {
     if (!allowed) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Insufficient permissions' });
     }
+
+    // API keys with only `read` scope cannot hit manage/mutate permissions.
+    if (user.authType === 'api_key') {
+      const scopes: string[] = Array.isArray(user.apiKeyScopes) ? user.apiKeyScopes : [];
+      const hasWrite = scopes.includes('write') || scopes.includes('*');
+      const needsWrite = permissions.some(
+        (p) =>
+          p.includes('.manage') ||
+          p.includes('.create') ||
+          p.includes('.delete') ||
+          p === 'agent.dial' ||
+          p === 'agent.autodial',
+      );
+      if (needsWrite && !hasWrite) {
+        throw new ForbiddenException({
+          code: 'API_KEY_READ_ONLY',
+          message: 'API key lacks write scope',
+        });
+      }
+    }
+
     return true;
   }
 }

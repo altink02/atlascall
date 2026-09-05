@@ -112,6 +112,18 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
       can(role, "platform.billing.manage")
     );
   }
+  if (path.startsWith("vouchers")) {
+    return (
+      can(role, "tenant.billing.view") ||
+      can(role, "platform.billing.manage")
+    );
+  }
+  if (path.startsWith("invoices")) {
+    return (
+      can(role, "tenant.billing.view") ||
+      can(role, "platform.billing.manage")
+    );
+  }
   if (path.startsWith("rates")) {
     return (
       can(role, "tenant.billing.view") ||

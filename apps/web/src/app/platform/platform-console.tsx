@@ -14,6 +14,8 @@ type Tab =
     | "rates"
     | "providers"
     | "flags"
+    | "vouchers"
+    | "invoices"
     | "health"
     | "support"
     | "audit"
@@ -185,6 +187,47 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const [featureFlags, setFeatureFlags] = useState<
     Array<{ id?: string; key: string; description: string | null; enabled: boolean }>
   >([]);
+  const [vouchers, setVouchers] = useState<
+    Array<{
+      id: string;
+      code: string;
+      creditCents: number;
+      maxRedemptions: number;
+      redemptionCount: number;
+      status: string;
+      expiresAt: string | null;
+      organizationId: string | null;
+      description: string | null;
+    }>
+  >([]);
+  const [voucherForm, setVoucherForm] = useState({
+    code: "",
+    creditEuros: "10",
+    maxRedemptions: "1",
+    expiresAt: "",
+    organizationId: "",
+    description: "",
+  });
+  const [invoices, setInvoices] = useState<
+    Array<{
+      id: string;
+      number: string;
+      status: string;
+      totalCents: number;
+      usageCents: number;
+      planFeeCents: number;
+      creditsCents: number;
+      periodStart: string;
+      periodEnd: string;
+      organization?: { id: string; name: string; slug: string };
+    }>
+  >([]);
+  const [invoiceForm, setInvoiceForm] = useState({
+    organizationId: "",
+    periodStart: "",
+    periodEnd: "",
+    includePlanFee: true,
+  });
   const [health, setHealth] = useState<SystemHealth | null>(null);
 
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -337,6 +380,28 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setFeatureFlags(json.data?.items ?? []);
   }, [isReal]);
 
+  const loadVouchers = useCallback(async () => {
+    if (!isReal) {
+      setVouchers([]);
+      return;
+    }
+    const res = await fetch(`${API}/vouchers`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load vouchers");
+    const json = await res.json();
+    setVouchers(json.data?.items ?? []);
+  }, [isReal]);
+
+  const loadInvoices = useCallback(async () => {
+    if (!isReal) {
+      setInvoices([]);
+      return;
+    }
+    const res = await fetch(`${API}/invoices?limit=100`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load invoices");
+    const json = await res.json();
+    setInvoices(json.data?.items ?? []);
+  }, [isReal]);
+
   const loadHealth = useCallback(async () => {
     if (!isReal) {
       setHealth(null);
@@ -396,6 +461,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
       if (tab === "support") await loadSupport();
       if (tab === "providers") await loadProviders();
       if (tab === "flags") await loadFlags();
+      if (tab === "vouchers") await loadVouchers();
+      if (tab === "invoices") await loadInvoices();
       if (tab === "health") await loadHealth();
       if (tab === "rates") await loadRates();
     } catch {
@@ -403,7 +470,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadHealth, loadOverview, loadRates, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -419,9 +486,14 @@ export function PlatformConsole({ dict, authMode }: Props) {
       void loadOrgs();
     }
     if (tab === "flags") void loadFlags();
+    if (tab === "vouchers") void loadVouchers();
+    if (tab === "invoices") {
+      void loadInvoices();
+      void loadOrgs();
+    }
     if (tab === "health") void loadHealth();
     if (tab === "rates") void loadRates();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadHealth, loadOverview, loadRates, loadOrgs]);
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadOrgs]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -653,6 +725,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "rates", label: "Rates", badge: rates.length },
     { id: "providers", label: "Providers", badge: providers.length },
     { id: "flags", label: "Flags", badge: featureFlags.length },
+    { id: "vouchers", label: "Vouchers", badge: vouchers.length },
+    { id: "invoices", label: "Invoices", badge: invoices.length },
     { id: "health", label: "System health" },
     { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
     { id: "audit", label: p.tabAudit, badge: auditLogs.length },
@@ -1693,6 +1767,306 @@ export function PlatformConsole({ dict, authMode }: Props) {
                           >
                             {f.enabled ? "Disable" : "Enable"}
                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "vouchers" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Vouchers</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={styles.muted}>
+              Issue promo codes that credit a tenant wallet on redeem. Ledger entry type BONUS; one redeem per org.
+            </p>
+            <div className={shared.formGrid} style={{ marginBottom: 16 }}>
+              <label>
+                Code
+                <input
+                  value={voucherForm.code}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, code: e.target.value }))}
+                  placeholder="WELCOME10"
+                />
+              </label>
+              <label>
+                Credit (€)
+                <input
+                  value={voucherForm.creditEuros}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, creditEuros: e.target.value }))}
+                />
+              </label>
+              <label>
+                Max redemptions
+                <input
+                  value={voucherForm.maxRedemptions}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, maxRedemptions: e.target.value }))}
+                />
+              </label>
+              <label>
+                Expires
+                <input
+                  type="date"
+                  value={voucherForm.expiresAt}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, expiresAt: e.target.value }))}
+                />
+              </label>
+              <label>
+                Org lock (optional)
+                <select
+                  value={voucherForm.organizationId}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, organizationId: e.target.value }))}
+                >
+                  <option value="">Any organization</option>
+                  {orgs.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Description
+                <input
+                  value={voucherForm.description}
+                  onChange={(e) => setVoucherForm((f) => ({ ...f, description: e.target.value }))}
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              className={shared.btnPrimary}
+              disabled={!isReal}
+              onClick={() =>
+                void (async () => {
+                  const euros = Number(voucherForm.creditEuros);
+                  if (!voucherForm.code || !Number.isFinite(euros) || euros <= 0) {
+                    setError("Code and positive credit required");
+                    return;
+                  }
+                  const res = await fetch(`${API}/vouchers`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({
+                      code: voucherForm.code,
+                      creditCents: Math.round(euros * 100),
+                      maxRedemptions: Number(voucherForm.maxRedemptions) || 1,
+                      expiresAt: voucherForm.expiresAt || null,
+                      organizationId: voucherForm.organizationId || null,
+                      description: voucherForm.description || null,
+                    }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setError(json?.error?.message ?? "Create voucher failed");
+                    return;
+                  }
+                  setMessage(`Voucher ${json.data?.code ?? voucherForm.code} created`);
+                  setVoucherForm({ code: "", creditEuros: "10", maxRedemptions: "1", expiresAt: "", organizationId: "", description: "" });
+                  await loadVouchers();
+                })()
+              }
+            >
+              Issue voucher
+            </button>
+            {vouchers.length === 0 ? (
+              <p className={styles.muted} style={{ marginTop: 16 }}>{isReal ? "No vouchers yet." : p.demoModeBanner}</p>
+            ) : (
+              <div className={shared.tableScroll} style={{ marginTop: 16 }}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th>Credit</th>
+                      <th>Uses</th>
+                      <th>Status</th>
+                      <th>Expires</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vouchers.map((v) => (
+                      <tr key={v.id}>
+                        <td><code>{v.code}</code></td>
+                        <td>€{(v.creditCents / 100).toFixed(2)}</td>
+                        <td>{v.redemptionCount}/{v.maxRedemptions}</td>
+                        <td>{v.status}</td>
+                        <td>{v.expiresAt ? new Date(v.expiresAt).toLocaleDateString() : "—"}</td>
+                        <td>
+                          {v.status === "active" || v.status === "disabled" ? (
+                            <button
+                              type="button"
+                              className={shared.btnSecondary}
+                              disabled={!isReal}
+                              onClick={() =>
+                                void (async () => {
+                                  const next = v.status === "active" ? "disabled" : "active";
+                                  const res = await fetch(`${API}/vouchers/${v.id}/status`, {
+                                    method: "PATCH",
+                                    headers: { "content-type": "application/json" },
+                                    body: JSON.stringify({ status: next }),
+                                  });
+                                  if (!res.ok) {
+                                    const json = await res.json().catch(() => ({}));
+                                    setError(json?.error?.message ?? "Status update failed");
+                                    return;
+                                  }
+                                  await loadVouchers();
+                                })()
+                              }
+                            >
+                              {v.status === "active" ? "Disable" : "Enable"}
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "invoices" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Invoices</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={styles.muted}>
+              Statements from wallet usage + optional plan fee. Does not move money — wallet remains source of truth.
+            </p>
+            <div className={shared.formGrid} style={{ marginBottom: 16 }}>
+              <label>
+                Organization
+                <select
+                  value={invoiceForm.organizationId}
+                  onChange={(e) => setInvoiceForm((f) => ({ ...f, organizationId: e.target.value }))}
+                >
+                  <option value="">Select…</option>
+                  {orgs.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Period start
+                <input
+                  type="date"
+                  value={invoiceForm.periodStart}
+                  onChange={(e) => setInvoiceForm((f) => ({ ...f, periodStart: e.target.value }))}
+                />
+              </label>
+              <label>
+                Period end
+                <input
+                  type="date"
+                  value={invoiceForm.periodEnd}
+                  onChange={(e) => setInvoiceForm((f) => ({ ...f, periodEnd: e.target.value }))}
+                />
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={invoiceForm.includePlanFee}
+                  onChange={(e) => setInvoiceForm((f) => ({ ...f, includePlanFee: e.target.checked }))}
+                />
+                Include plan fee
+              </label>
+            </div>
+            <button
+              type="button"
+              className={shared.btnPrimary}
+              disabled={!isReal}
+              onClick={() =>
+                void (async () => {
+                  if (!invoiceForm.organizationId || !invoiceForm.periodStart || !invoiceForm.periodEnd) {
+                    setError("Org and period required");
+                    return;
+                  }
+                  const res = await fetch(`${API}/invoices/generate`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify(invoiceForm),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setError(json?.error?.message ?? "Generate invoice failed");
+                    return;
+                  }
+                  setMessage(`Invoice ${json.data?.number} created`);
+                  await loadInvoices();
+                })()
+              }
+            >
+              Generate invoice
+            </button>
+            {invoices.length === 0 ? (
+              <p className={styles.muted} style={{ marginTop: 16 }}>{isReal ? "No invoices yet." : p.demoModeBanner}</p>
+            ) : (
+              <div className={shared.tableScroll} style={{ marginTop: 16 }}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Number</th>
+                      <th>Org</th>
+                      <th>Period</th>
+                      <th>Usage</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td><code>{inv.number}</code></td>
+                        <td>{inv.organization?.name ?? "—"}</td>
+                        <td>
+                          {new Date(inv.periodStart).toLocaleDateString()} –{" "}
+                          {new Date(inv.periodEnd).toLocaleDateString()}
+                        </td>
+                        <td>€{(inv.usageCents / 100).toFixed(2)}</td>
+                        <td>€{(inv.totalCents / 100).toFixed(2)}</td>
+                        <td>{inv.status}</td>
+                        <td>
+                          {inv.status === "issued" ? (
+                            <>
+                              <button
+                                type="button"
+                                className={shared.btnSecondary}
+                                disabled={!isReal}
+                                onClick={() =>
+                                  void (async () => {
+                                    await fetch(`${API}/invoices/${inv.id}/paid`, { method: "PATCH" });
+                                    await loadInvoices();
+                                  })()
+                                }
+                              >
+                                Mark paid
+                              </button>{" "}
+                              <button
+                                type="button"
+                                className={shared.btnGhost}
+                                disabled={!isReal}
+                                onClick={() =>
+                                  void (async () => {
+                                    await fetch(`${API}/invoices/${inv.id}/void`, { method: "PATCH" });
+                                    await loadInvoices();
+                                  })()
+                                }
+                              >
+                                Void
+                              </button>
+                            </>
+                          ) : null}
                         </td>
                       </tr>
                     ))}

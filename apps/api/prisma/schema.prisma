@@ -123,6 +123,8 @@ model Organization {
   wallet         Wallet?
   quotaOverrides TenantQuotaOverride[]
   packageBuckets PackageMinuteBucket[]
+  invoices       Invoice[]
+  voucherRedemptions VoucherRedemption[]
 }
 
 model Plan {
@@ -997,4 +999,84 @@ model FeatureFlagOrgOverride {
 
   @@unique([flagId, organizationId])
   @@index([organizationId])
+}
+
+enum VoucherStatus {
+  active
+  disabled
+  exhausted
+}
+
+/// Platform-issued promo / top-up codes. Redeem credits the org wallet once (per org) via ledger.
+model Voucher {
+  id              String        @id @default(cuid())
+  code            String        @unique
+  creditCents     Int
+  currency        String        @default("EUR")
+  maxRedemptions  Int           @default(1)
+  redemptionCount Int           @default(0)
+  expiresAt       DateTime?
+  /// When set, only this organization may redeem.
+  organizationId  String?
+  /// Optional plan eligibility (subscription.planCode must match).
+  planCode        String?
+  status          VoucherStatus @default(active)
+  description     String?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  redemptions     VoucherRedemption[]
+
+  @@index([status, expiresAt])
+}
+
+model VoucherRedemption {
+  id             String       @id @default(cuid())
+  voucherId      String
+  voucher        Voucher      @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  redeemedById   String?
+  walletTxnId    String?
+  idempotencyKey String       @unique
+  createdAt      DateTime     @default(now())
+
+  @@unique([voucherId, organizationId])
+  @@index([organizationId, createdAt])
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+  void
+}
+
+/// Usage / billing statement derived from wallet ledger + plan fee. Not a Stripe charge.
+model Invoice {
+  id             String        @id @default(cuid())
+  number         String        @unique
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  status         InvoiceStatus @default(draft)
+  currency       String        @default("EUR")
+  periodStart    DateTime
+  periodEnd      DateTime
+  subtotalCents  Int           @default(0)
+  usageCents     Int           @default(0)
+  planFeeCents   Int           @default(0)
+  creditsCents   Int           @default(0)
+  /// Tax architecture placeholder — always 0 until tax engine exists.
+  taxCents       Int           @default(0)
+  totalCents     Int           @default(0)
+  notes          String?
+  lineItems      Json?
+  paidAt         DateTime?
+  voidedAt       DateTime?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@index([status, createdAt])
 }

@@ -57,8 +57,10 @@
 | Feature flags | [x] | `FeatureFlag` + org overrides; Platform Flags tab; gates api_keys / webhooks / bulk_lead_import |
 | Support impersonation | [x] | 20m access JWT + `impersonatorId`; no refresh; banner + exit; blocks wallet/API-key mutations |
 | Leads CSV export | [x] | `GET /leads/export.csv` + Leads UI export |
-| Invoices | [ ] | Still deferred (wallet SoT) |
-| Vouchers / reseller | [ ] | Not started |
+| Vouchers | [x] | Issue/disable on Platform; redeem on `/app/billing` → wallet BONUS ledger |
+| Invoices | [x] | Period statements from wallet usage + plan fee; mark paid/void; tenant list |
+| API key request auth | [x] | Bearer `ak_live_*` in JwtAuthGuard; read/write scopes; lastUsedAt |
+| Reseller hierarchy | [ ] | Not started |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -84,12 +86,15 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 9. Numbers → Caller IDs: add CLI; Platform Providers: assign trunk
 10. Platform Flags tab: toggle features; Users → Support login → banner → Exit support mode
 11. Leads → Export CSV (server-scoped)
+12. Platform Vouchers / Invoices; Billing → Redeem voucher + invoice list
+13. External API: `Authorization: Bearer ak_live_…` (scopes: `read` / `write`)
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `20260905210000_platform_wallet_quotas`, `20260905220000_api_keys_webhooks`, `20260905230000_org_spend_limits`, `20260905240000_feature_flags`
+3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
+7. Invoices are statements only — wallet ledger remains money source of truth (no fake Stripe settlement)

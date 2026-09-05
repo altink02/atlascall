@@ -2,12 +2,24 @@ import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/com
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+import { createHash } from 'node:crypto';
 import { verify } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
+
+type AuthUser = {
+  sub: string;
+  email?: string;
+  role: string;
+  orgId: string | null;
+  impersonatorId?: string;
+  apiKeyId?: string;
+  apiKeyScopes?: string[];
+  authType?: 'jwt' | 'api_key';
+};
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -25,6 +37,13 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const request = context.switchToHttp().getRequest<Request>();
     const token = extractToken(request);
     if (!token) throw new UnauthorizedException({ code: 'NO_TOKEN', message: 'Authentication required' });
+
+    if (token.startsWith('ak_live_')) {
+      const apiUser = await authenticateApiKey(token);
+      (request as Request & { user: AuthUser }).user = apiUser;
+      return true;
+    }
+
     try {
       const payload = verify(token, getJwtSecret()) as {
         sub: string;
@@ -37,12 +56,11 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       if (!user || !user.active) {
         throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'Account disabled or not found' });
       }
-      (request as Request & {
-        user: typeof payload & { role: string; orgId: string | null; impersonatorId?: string };
-      }).user = {
+      (request as Request & { user: AuthUser }).user = {
         ...payload,
         role: user.role,
         orgId: user.organizationId,
+        authType: 'jwt',
         ...(payload.impersonatorId ? { impersonatorId: payload.impersonatorId } : {}),
       };
       return true;
@@ -51,6 +69,39 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid or expired token' });
     }
   }
+}
+
+function hashKey(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex');
+}
+
+async function authenticateApiKey(raw: string): Promise<AuthUser> {
+  const key = await prisma.apiKey.findUnique({ where: { keyHash: hashKey(raw) } });
+  if (!key || key.status !== 'active') {
+    throw new UnauthorizedException({ code: 'INVALID_API_KEY', message: 'Invalid or revoked API key' });
+  }
+  if (!key.organizationId) {
+    throw new UnauthorizedException({
+      code: 'API_KEY_NO_ORG',
+      message: 'API key is not bound to an organization',
+    });
+  }
+
+  // Fire-and-forget last-used stamp
+  void prisma.apiKey
+    .update({ where: { id: key.id }, data: { lastUsedAt: new Date() } })
+    .catch(() => undefined);
+
+  const scopes = key.scopes?.length ? key.scopes : ['read'];
+  // Tenant admin role for org-scoped API access; write scope required for mutate endpoints via PermissionsGuard helper.
+  return {
+    sub: `apikey:${key.id}`,
+    role: 'TENANT_ADMIN',
+    orgId: key.organizationId,
+    apiKeyId: key.id,
+    apiKeyScopes: scopes,
+    authType: 'api_key',
+  };
 }
 
 function extractToken(req: Request): string | null {

@@ -27,6 +27,7 @@ type BillingStatus = {
   status?: string | null;
   billingMode?: string;
   organizationName?: string | null;
+  organizationId?: string | null;
   minutesUsed?: number;
   minutesIncluded?: number;
   stripeConfigured?: boolean;
@@ -69,6 +70,19 @@ export function BillingClient({ dict, authMode }: Props) {
   const [status, setStatus] = useState<BillingStatus | null>(isLive ? null : (DEMO_BILLING_STATUS as BillingStatus));
   const [txns, setTxns] = useState<Txn[]>([]);
   const [walletOrgId, setWalletOrgId] = useState<string | null>(null);
+  const [voucherCode, setVoucherCode] = useState("");
+  const [invoices, setInvoices] = useState<
+    Array<{
+      id: string;
+      number: string;
+      status: string;
+      totalCents: number;
+      usageCents: number;
+      periodStart: string;
+      periodEnd: string;
+      createdAt: string;
+    }>
+  >([]);
 
   useEffect(() => {
     if (!isLive) {
@@ -77,18 +91,25 @@ export function BillingClient({ dict, authMode }: Props) {
     }
     void (async () => {
       const res = await proxyJson<BillingStatus>("billing/status");
-      if (res.ok) setStatus(res.data);
-      else notify(res.error ?? "Failed to load billing status", "error");
-
-      const me = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-      const orgId = me?.data?.organizationId as string | undefined;
-      if (orgId) {
-        setWalletOrgId(orgId);
-        const tRes = await fetch(`/api/proxy/wallet/${orgId}/transactions?limit=20`, { cache: "no-store" });
-        if (tRes.ok) {
-          const json = await tRes.json();
-          setTxns(json.data ?? []);
+      if (res.ok) {
+        setStatus(res.data);
+        const orgId = res.data?.organizationId ?? null;
+        if (orgId) {
+          setWalletOrgId(orgId);
+          const tRes = await fetch(`/api/proxy/wallet/${orgId}/transactions?limit=20`, { cache: "no-store" });
+          if (tRes.ok) {
+            const json = await tRes.json();
+            setTxns(json.data ?? []);
+          }
         }
+      } else {
+        notify(res.error ?? "Failed to load billing status", "error");
+      }
+
+      const invRes = await fetch("/api/proxy/invoices?limit=20", { cache: "no-store" });
+      if (invRes.ok) {
+        const invJson = await invRes.json();
+        setInvoices(invJson.data?.items ?? []);
       }
     })();
   }, [isLive, notify]);
@@ -107,6 +128,40 @@ export function BillingClient({ dict, authMode }: Props) {
       return;
     }
     notify(res.error ?? bp.stripeNote, "info");
+  }
+
+  async function redeemVoucher() {
+    if (!isLive) {
+      notify(dict.common.demoBanner, "info");
+      return;
+    }
+    const code = voucherCode.trim();
+    if (code.length < 4) {
+      notify("Enter a valid voucher code", "error");
+      return;
+    }
+    const res = await fetch("/api/proxy/vouchers/redeem", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(json?.error?.message ?? "Redeem failed", "error");
+      return;
+    }
+    notify(`Credited €${((json.data?.creditCents ?? 0) / 100).toFixed(2)}`, "success");
+    setVoucherCode("");
+    const orgId = walletOrgId;
+    if (orgId) {
+      const tRes = await fetch(`/api/proxy/wallet/${orgId}/transactions?limit=20`, { cache: "no-store" });
+      if (tRes.ok) {
+        const tJson = await tRes.json();
+        setTxns(tJson.data ?? []);
+      }
+    }
+    const statusRes = await proxyJson<BillingStatus>("billing/status");
+    if (statusRes.ok) setStatus(statusRes.data);
   }
 
   const leadText = status?.plan
@@ -167,6 +222,24 @@ export function BillingClient({ dict, authMode }: Props) {
           <span className={shared.compactStatLabel}>Minutes used</span>
         </article>
       </div>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Redeem voucher</span>
+        </div>
+        <div className={shared.panelBody} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input
+            value={voucherCode}
+            onChange={(e) => setVoucherCode(e.target.value)}
+            placeholder="VOUCHER CODE"
+            style={{ minWidth: 180 }}
+            disabled={!isLive}
+          />
+          <button type="button" className={shared.btnPrimary} disabled={!isLive} onClick={() => void redeemVoucher()}>
+            Redeem
+          </button>
+        </div>
+      </section>
 
       <section className={shared.panel} style={{ marginBottom: 16 }}>
         <div className={shared.panelHead}>
@@ -243,6 +316,45 @@ export function BillingClient({ dict, authMode }: Props) {
                       <td>{p.remainingMinutes}</td>
                       <td>{p.originalMinutes}</td>
                       <td>{p.destinationScope || "any"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Invoices</span>
+        </div>
+        <div className={shared.panelBody}>
+          {!invoices.length ? (
+            <p style={{ color: "var(--muted)" }}>No invoices yet. Platform admin generates statements from wallet usage.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={shared.table}>
+                <thead>
+                  <tr>
+                    <th>Number</th>
+                    <th>Period</th>
+                    <th>Usage</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv) => (
+                    <tr key={inv.id}>
+                      <td><code>{inv.number}</code></td>
+                      <td>
+                        {new Date(inv.periodStart).toLocaleDateString()} –{" "}
+                        {new Date(inv.periodEnd).toLocaleDateString()}
+                      </td>
+                      <td>€{(inv.usageCents / 100).toFixed(2)}</td>
+                      <td>€{(inv.totalCents / 100).toFixed(2)}</td>
+                      <td>{inv.status}</td>
                     </tr>
                   ))}
                 </tbody>
