@@ -71,7 +71,13 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
-    await this.provider.connect();
+    try {
+      await this.provider.connect();
+    } catch (e) {
+      // Never crash API boot on SIP register/auth failures (e.g. UDP blocked on PaaS).
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`Telephony connect deferred (${msg}) — API stays up; retry on first call`);
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

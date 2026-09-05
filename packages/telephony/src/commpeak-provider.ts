@@ -88,7 +88,13 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
 
   async connect(): Promise<void> {
     await this.ua.start();
-    await this.register();
+    try {
+      await this.register();
+    } catch (e) {
+      // Keep UA running; register again on first makeCall. Never take down the API process.
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log(`connect: register deferred (${msg})`);
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -130,7 +136,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
   async makeCall(destinationNumber: string): Promise<MakeCallResult> {
     const destination = validateE164(destinationNumber);
     if (!this.registered) {
-      throw new Error("SIP_NOT_REGISTERED: call register() before makeCall()");
+      await this.register();
     }
     if (this.activeCallCount() >= this.config.channelLimit) {
       throw new Error(

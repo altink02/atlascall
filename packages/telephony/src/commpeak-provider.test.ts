@@ -135,9 +135,12 @@ describe("CommPeakProvider", () => {
     expect(ua.invites).toHaveLength(0);
   });
 
-  it("requires registration before makeCall", async () => {
+  it("auto-registers before makeCall when not connected", async () => {
     const ua = new FakeSipUaClient();
     const provider = new CommPeakProvider(baseConfig, ua);
-    await expect(provider.makeCall("+33123456789")).rejects.toThrow(/SIP_NOT_REGISTERED/);
+    const result = await provider.makeCall("+33123456789");
+    expect(ua.registered).toBe(true);
+    expect(ua.invites).toEqual(["+33123456789"]);
+    expect(result.status).toBe("ringing");
   });
 });

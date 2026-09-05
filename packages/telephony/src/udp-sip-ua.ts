@@ -27,17 +27,40 @@ type DigestChallenge = {
   algorithm?: string | undefined;
 };
 
-function parseDigest(header: string): DigestChallenge | null {
-  if (!/^Digest\s+/i.test(header)) return null;
-  const realm = /realm="([^"]+)"/i.exec(header)?.[1];
-  const nonce = /nonce="([^"]+)"/i.exec(header)?.[1];
+function parseDigest(header: string | Record<string, unknown>): DigestChallenge | null {
+  if (header && typeof header === "object") {
+    const scheme = String(header.scheme ?? header.Scheme ?? "Digest");
+    if (!/^Digest$/i.test(scheme)) return null;
+    const realm = String(header.realm ?? header.Realm ?? "");
+    const nonce = String(header.nonce ?? header.Nonce ?? "");
+    if (!realm || !nonce) return null;
+    const qop = header.qop ?? header.Qop;
+    const opaque = header.opaque ?? header.Opaque;
+    const algorithm = header.algorithm ?? header.Algorithm;
+    return {
+      realm,
+      nonce,
+      qop: qop != null ? String(qop) : undefined,
+      opaque: opaque != null ? String(opaque) : undefined,
+      algorithm: algorithm != null ? String(algorithm) : undefined,
+    };
+  }
+
+  const text = String(header ?? "").trim();
+  if (!text) return null;
+  // Some stacks omit the leading "Digest" token or use single quotes.
+  const normalized = /^Digest\s+/i.test(text) ? text : `Digest ${text}`;
+  const realm =
+    /realm="([^"]+)"/i.exec(normalized)?.[1] ?? /realm='([^']+)'/i.exec(normalized)?.[1];
+  const nonce =
+    /nonce="([^"]+)"/i.exec(normalized)?.[1] ?? /nonce='([^']+)'/i.exec(normalized)?.[1];
   if (!realm || !nonce) return null;
   return {
     realm,
     nonce,
-    qop: /qop="([^"]+)"/i.exec(header)?.[1],
-    opaque: /opaque="([^"]+)"/i.exec(header)?.[1],
-    algorithm: /algorithm=([^,\s]+)/i.exec(header)?.[1],
+    qop: /qop="([^"]+)"/i.exec(normalized)?.[1] ?? /qop=([^,\s]+)/i.exec(normalized)?.[1],
+    opaque: /opaque="([^"]+)"/i.exec(normalized)?.[1],
+    algorithm: /algorithm=([^,\s]+)/i.exec(normalized)?.[1],
   };
 }
 
@@ -174,20 +197,23 @@ export class UdpSipUaClient implements SipUaClient {
     const status = Number((response as { status?: number }).status ?? 0);
     if (status !== 401 && status !== 407) return response;
 
+    const headers = (response.headers ?? {}) as Record<string, unknown>;
     const www =
-      (response.headers as { "www-authenticate"?: string | string[] })?.[
-        "www-authenticate"
-      ] ??
-      (response.headers as { "proxy-authenticate"?: string | string[] })?.[
-        "proxy-authenticate"
-      ];
+      headers["www-authenticate"] ??
+      headers["WWW-Authenticate"] ??
+      headers["proxy-authenticate"] ??
+      headers["Proxy-Authenticate"];
     const header = Array.isArray(www) ? www[0] : www;
     if (!header) {
       throw new Error(`SIP_AUTH_FAILED: ${status} without digest challenge`);
     }
-    const challenge = parseDigest(String(header));
+    const challenge = parseDigest(header as string | Record<string, unknown>);
     if (!challenge) {
-      throw new Error("SIP_AUTH_FAILED: could not parse digest challenge");
+      const preview =
+        typeof header === "string"
+          ? header.slice(0, 80)
+          : JSON.stringify(header).slice(0, 80);
+      throw new Error(`SIP_AUTH_FAILED: could not parse digest challenge (${preview})`);
     }
 
     const provisional = buildRequest();
