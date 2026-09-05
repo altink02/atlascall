@@ -18,6 +18,8 @@ export const UpdateOrganizationSchema = z.object({
   minBalanceCents: z.number().int().min(0).optional(),
   lowBalanceThresholdCents: z.number().int().min(0).optional(),
   creditLimitCents: z.number().int().min(0).optional(),
+  dailySpendLimitCents: z.number().int().min(0).nullable().optional(),
+  monthlySpendLimitCents: z.number().int().min(0).nullable().optional(),
   planCode: z.enum(['starter', 'growth', 'scale', 'enterprise']).optional(),
 });
 

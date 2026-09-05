@@ -5,6 +5,7 @@ import styles from "./sales.module.css";
 import local from "./sales-client.module.css";
 import shared from "@/components/module-page.module.css";
 import { useDictionary } from "@/i18n/client-dict";
+import type { AuthMode } from "@/auth/session-config";
 
 type SaleStage = "new" | "contacted" | "qualified" | "interested" | "appointment" | "proposal" | "won" | "lost";
 
@@ -49,11 +50,13 @@ const PRODUCTS = [
   { sku: "ADDON-AI", name: "AI Assistant Add-on", price: 5000, comm: 25, deals: 2, active: true },
 ];
 
-export function SalesClient() {
+export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const dict = useDictionary();
   const demo = dict.demo;
-  const [sales] = useState<Sale[]>(DEMO_SALES);
+  const isLive = authMode === "real";
+  const [sales] = useState<Sale[]>(isLive ? [] : DEMO_SALES);
   const [dragSale, setDragSale] = useState<Sale | null>(null);
+  const products = isLive ? [] : PRODUCTS;
 
   const wonSales = sales.filter((s) => s.stage === "won");
   const totalWon = wonSales.reduce((sum, s) => sum + s.amount, 0);
@@ -62,15 +65,21 @@ export function SalesClient() {
   const avgDealSize = wonSales.length > 0 ? totalWon / wonSales.length : 0;
 
   const handleDrop = (stage: SaleStage) => {
-    if (dragSale) {
+    if (!isLive && dragSale) {
       console.log("Moving sale", dragSale.id, "to stage", stage);
-      setDragSale(null);
     }
+    setDragSale(null);
   };
 
   return (
     <div className={styles.page}>
-      <p className={shared.bannerDemo}>{dict.common.demoBanner}</p>
+      {isLive ? (
+        <p className={shared.bannerLive}>
+          Sales CRM API is not wired yet — live mode shows an empty pipeline (no demo deals).
+        </p>
+      ) : (
+        <p className={shared.bannerDemo}>{dict.common.demoBanner}</p>
+      )}
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerInfo}>
@@ -78,8 +87,12 @@ export function SalesClient() {
           <p>{demo.pageSalesLead}</p>
         </div>
         <div className={styles.headerActions}>
-          <button className={styles.btn} type="button">+ New Sale</button>
-          <button className={`${styles.btn} ${styles.btnPrimary}`} type="button">+ Add Product</button>
+          <button className={styles.btn} type="button" disabled={isLive}>
+            + New Sale
+          </button>
+          <button className={`${styles.btn} ${styles.btnPrimary}`} type="button" disabled={isLive}>
+            + Add Product
+          </button>
         </div>
       </div>
 
@@ -122,7 +135,7 @@ export function SalesClient() {
                   <div
                     key={sale.id}
                     className={styles.dealCard}
-                    draggable
+                    draggable={!isLive}
                     onDragStart={() => setDragSale(sale)}
                     onDragEnd={() => setDragSale(null)}
                     style={{ opacity: dragSale?.id === sale.id ? 0.5 : 1 }}
@@ -151,6 +164,11 @@ export function SalesClient() {
                     </div>
                   </div>
                 ))}
+                {stageSales.length === 0 ? (
+                  <p className={styles.dealMeta} style={{ opacity: 0.7 }}>
+                    {isLive ? "No deals" : "Empty"}
+                  </p>
+                ) : null}
                 {stageSales.length > 0 && (
                   <div className={local.stageTotal} style={{ color: STAGE_COLORS[stage] }}>
                     {(stageValue / 100).toFixed(0)} €
@@ -177,7 +195,12 @@ export function SalesClient() {
             </tr>
           </thead>
           <tbody>
-            {PRODUCTS.map((p, i) => (
+            {products.length === 0 ? (
+              <tr>
+                <td colSpan={6}>{isLive ? "No products configured yet." : "—"}</td>
+              </tr>
+            ) : (
+              products.map((p) => (
               <tr key={p.sku}>
                 <td className={local.sku}>{p.sku}</td>
                 <td className={local.productName}>{p.name}</td>
@@ -194,7 +217,8 @@ export function SalesClient() {
                   </span>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>

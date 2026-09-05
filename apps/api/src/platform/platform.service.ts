@@ -142,6 +142,8 @@ export class PlatformService {
       minBalanceCents: o.minBalanceCents,
       lowBalanceThresholdCents: o.lowBalanceThresholdCents,
       creditLimitCents: o.creditLimitCents,
+      dailySpendLimitCents: o.dailySpendLimitCents,
+      monthlySpendLimitCents: o.monthlySpendLimitCents,
       businessProfile: o.businessProfile,
       createdAt: o.createdAt,
       planCode: o.subscription?.planCode ?? (o.businessProfile as any)?.planCode ?? null,
@@ -184,6 +186,12 @@ export class PlatformService {
           ? { lowBalanceThresholdCents: dto.lowBalanceThresholdCents }
           : {}),
         ...(dto.creditLimitCents !== undefined ? { creditLimitCents: dto.creditLimitCents } : {}),
+        ...(dto.dailySpendLimitCents !== undefined
+          ? { dailySpendLimitCents: dto.dailySpendLimitCents }
+          : {}),
+        ...(dto.monthlySpendLimitCents !== undefined
+          ? { monthlySpendLimitCents: dto.monthlySpendLimitCents }
+          : {}),
       },
     });
 

@@ -12,6 +12,34 @@ import { WebhooksService } from "../webhooks/webhooks.service.js";
 
 const prisma = new PrismaClient();
 
+/** Approximate start of calendar day in timezone (local midnight → UTC Date). */
+function startOfZonedDay(now: Date, timeZone: string): Date {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const parts = fmt.formatToParts(now);
+  const y = parts.find((p) => p.type === "year")?.value ?? "1970";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  // Treat as UTC noon of previous day then adjust — use Date.parse of ISO local label as UTC midnight approximation
+  return new Date(`${y}-${m}-${d}T00:00:00`);
+}
+
+function startOfZonedMonth(now: Date, timeZone: string): Date {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+  });
+  const parts = fmt.formatToParts(now);
+  const y = parts.find((p) => p.type === "year")?.value ?? "1970";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  return new Date(`${y}-${m}-01T00:00:00`);
+}
+
 export type WalletMutationInput = {
   organizationId: string;
   amountCents: number;
@@ -78,6 +106,90 @@ export class WalletService {
       orderBy: { createdAt: "desc" },
       take: Math.min(200, Math.max(1, limit)),
     });
+  }
+
+  async exportTransactionsCsv(organizationId: string, limit = 2000) {
+    const rows = await this.listTransactions(organizationId, Math.min(5000, limit));
+    const header = [
+      "id",
+      "type",
+      "amountCents",
+      "balanceBeforeCents",
+      "balanceAfterCents",
+      "currency",
+      "description",
+      "referenceType",
+      "referenceId",
+      "createdAt",
+    ];
+    const esc = (v: string | number | null | undefined) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [header.join(",")];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.id,
+          r.type,
+          r.amountCents,
+          r.balanceBeforeCents,
+          r.balanceAfterCents,
+          r.currency,
+          r.description,
+          r.referenceType,
+          r.referenceId,
+          r.createdAt.toISOString(),
+        ]
+          .map(esc)
+          .join(","),
+      );
+    }
+    return lines.join("\n");
+  }
+
+  /** Spent cents in period (absolute of CALL_CHARGE + MANUAL_DEBIT debits). */
+  async spentInPeriod(organizationId: string, from: Date, to: Date): Promise<number> {
+    const wallet = await this.ensureWallet(organizationId);
+    const rows = await prisma.walletTransaction.findMany({
+      where: {
+        walletId: wallet.id,
+        createdAt: { gte: from, lt: to },
+        type: { in: ["CALL_CHARGE", "MANUAL_DEBIT"] },
+        amountCents: { lt: 0 },
+      },
+      select: { amountCents: true },
+    });
+    return rows.reduce((sum, r) => sum + Math.abs(r.amountCents), 0);
+  }
+
+  async assertSpendLimits(organizationId: string, additionalCents: number) {
+    const org = await prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException({ code: "ORG_NOT_FOUND", message: "Organization not found" });
+
+    const now = new Date();
+    const tz = org.timezone || "Europe/Paris";
+    const dayStart = startOfZonedDay(now, tz);
+    const monthStart = startOfZonedMonth(now, tz);
+
+    if (org.dailySpendLimitCents != null) {
+      const spent = await this.spentInPeriod(organizationId, dayStart, now);
+      if (spent + additionalCents > org.dailySpendLimitCents) {
+        throw new BadRequestException({
+          code: "DAILY_SPEND_LIMIT",
+          message: `Daily spend limit reached (€${(org.dailySpendLimitCents / 100).toFixed(2)}). Spent today €${(spent / 100).toFixed(2)}.`,
+        });
+      }
+    }
+    if (org.monthlySpendLimitCents != null) {
+      const spent = await this.spentInPeriod(organizationId, monthStart, now);
+      if (spent + additionalCents > org.monthlySpendLimitCents) {
+        throw new BadRequestException({
+          code: "MONTHLY_SPEND_LIMIT",
+          message: `Monthly spend limit reached (€${(org.monthlySpendLimitCents / 100).toFixed(2)}). Spent this month €${(spent / 100).toFixed(2)}.`,
+        });
+      }
+    }
   }
 
   /**
@@ -366,6 +478,8 @@ export class WalletService {
         message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(available / 100).toFixed(2)}.`,
       });
     }
+
+    await this.assertSpendLimits(input.organizationId, Math.max(need, 0));
 
     if (need <= 0) {
       return { reservationTxnId: null, availableCents: available };

@@ -106,6 +106,10 @@ model Organization {
   lowBalanceThresholdCents Int                @default(500)
   /// Allowed negative balance up to this many cents (0 = no credit).
   creditLimitCents         Int                @default(0)
+  /// Max wallet spend (CALL_CHARGE + MANUAL_DEBIT) per calendar day in org timezone; null = unlimited.
+  dailySpendLimitCents     Int?
+  /// Max wallet spend per calendar month; null = unlimited.
+  monthlySpendLimitCents   Int?
   businessProfile          Json?
   createdAt                DateTime           @default(now())
   updatedAt                DateTime           @updatedAt

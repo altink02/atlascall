@@ -68,6 +68,7 @@ export function BillingClient({ dict, authMode }: Props) {
   const isLive = authMode === "real";
   const [status, setStatus] = useState<BillingStatus | null>(isLive ? null : (DEMO_BILLING_STATUS as BillingStatus));
   const [txns, setTxns] = useState<Txn[]>([]);
+  const [walletOrgId, setWalletOrgId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLive) {
@@ -82,6 +83,7 @@ export function BillingClient({ dict, authMode }: Props) {
       const me = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       const orgId = me?.data?.organizationId as string | undefined;
       if (orgId) {
+        setWalletOrgId(orgId);
         const tRes = await fetch(`/api/proxy/wallet/${orgId}/transactions?limit=20`, { cache: "no-store" });
         if (tRes.ok) {
           const json = await tRes.json();
@@ -253,6 +255,21 @@ export function BillingClient({ dict, authMode }: Props) {
       <section className={shared.panel} style={{ marginBottom: 16 }}>
         <div className={shared.panelHead}>
           <span className={shared.panelHeadTitle}>Wallet transactions</span>
+          {isLive && walletOrgId ? (
+            <button
+              type="button"
+              className={shared.btnGhost}
+              onClick={() => {
+                window.open(
+                  `/api/proxy/wallet/${encodeURIComponent(walletOrgId)}/transactions.csv`,
+                  "_blank",
+                  "noopener,noreferrer",
+                );
+              }}
+            >
+              Export CSV
+            </button>
+          ) : null}
         </div>
         <div className={shared.panelBody}>
           {!txns.length ? (

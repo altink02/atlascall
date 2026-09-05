@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, Inject, Param, Post, Query, Res, UseGuards } from "@nestjs/common";
+import type { FastifyReply } from "fastify";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
@@ -65,6 +66,26 @@ export class WalletController {
       data: await this.wallets.listTransactions(organizationId, Number(limit ?? 50)),
       error: null,
     };
+  }
+
+  @Get(":organizationId/transactions.csv")
+  @RequirePermissions("platform.billing.manage", "tenant.billing.view")
+  @Header("content-type", "text/csv; charset=utf-8")
+  async transactionsCsv(
+    @CurrentUser() user: { role: string; orgId?: string | null },
+    @Param("organizationId") organizationId: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    if (
+      user.role !== "PLATFORM_SUPER_ADMIN" &&
+      user.orgId &&
+      user.orgId !== organizationId
+    ) {
+      throw new BadRequestException({ code: "FORBIDDEN", message: "Cross-tenant wallet access denied" });
+    }
+    const csv = await this.wallets.exportTransactionsCsv(organizationId);
+    reply.header("content-disposition", 'attachment; filename="wallet-transactions.csv"');
+    return csv;
   }
 
   @Post(":organizationId/topup")

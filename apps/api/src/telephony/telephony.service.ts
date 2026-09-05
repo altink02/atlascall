@@ -370,6 +370,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
             message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(available / 100).toFixed(2)}.`,
           });
         }
+        await this.wallets.assertSpendLimits(input.organizationId, Math.max(estimatedCents, 0));
       } catch (e) {
         if (e instanceof BadRequestException) {
           const body = e.getResponse() as { message?: string; code?: string };

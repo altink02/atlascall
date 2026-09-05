@@ -46,6 +46,8 @@ type Organization = {
   status: string;
   billingMode?: string;
   walletBalanceCents?: number;
+  dailySpendLimitCents?: number | null;
+  monthlySpendLimitCents?: number | null;
   businessProfile?: Record<string, unknown> | null;
   createdAt: string;
 };
@@ -161,6 +163,11 @@ export function PlatformConsole({ dict, authMode }: Props) {
     organizationId: "",
     resource: "agents",
     limitValue: "25",
+  });
+  const [spendForm, setSpendForm] = useState({
+    organizationId: "",
+    dailyEuros: "",
+    monthlyEuros: "",
   });
 
   const [pending, setPending] = useState<PendingRegistration[]>([]);
@@ -1024,6 +1031,93 @@ export function PlatformConsole({ dict, authMode }: Props) {
                 </label>
                 <label>Limit (-1 = unlimited)<input className={shared.input} type="number" value={quotaForm.limitValue} onChange={(e) => setQuotaForm({ ...quotaForm, limitValue: e.target.value })} /></label>
                 <button type="submit" className={shared.btnPrimary}>Set quota override</button>
+              </form>
+              <form
+                className={styles.formGrid}
+                style={{ marginTop: 16 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void (async () => {
+                    if (!spendForm.organizationId) return;
+                    const daily =
+                      spendForm.dailyEuros.trim() === ""
+                        ? null
+                        : Math.round(Number(spendForm.dailyEuros) * 100);
+                    const monthly =
+                      spendForm.monthlyEuros.trim() === ""
+                        ? null
+                        : Math.round(Number(spendForm.monthlyEuros) * 100);
+                    const res = await fetch(
+                      `${API}/platform/organizations/${spendForm.organizationId}`,
+                      {
+                        method: "PATCH",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({
+                          dailySpendLimitCents: Number.isFinite(daily as number) ? daily : null,
+                          monthlySpendLimitCents: Number.isFinite(monthly as number) ? monthly : null,
+                        }),
+                      },
+                    );
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) setError(json?.error?.message ?? "Spend limit update failed");
+                    else {
+                      setMessage("Spend limits updated (empty field = unlimited).");
+                      await loadOrgs();
+                    }
+                  })();
+                }}
+              >
+                <label>
+                  Customer
+                  <select
+                    className={shared.input}
+                    value={spendForm.organizationId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      const org = orgs.find((o) => o.id === id);
+                      setSpendForm({
+                        organizationId: id,
+                        dailyEuros:
+                          org?.dailySpendLimitCents != null
+                            ? String(org.dailySpendLimitCents / 100)
+                            : "",
+                        monthlyEuros:
+                          org?.monthlySpendLimitCents != null
+                            ? String(org.monthlySpendLimitCents / 100)
+                            : "",
+                      });
+                    }}
+                    required
+                  >
+                    <option value="">Select…</option>
+                    {orgs.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Daily spend limit (€, blank=unlimited)
+                  <input
+                    className={shared.input}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={spendForm.dailyEuros}
+                    onChange={(e) => setSpendForm({ ...spendForm, dailyEuros: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Monthly spend limit (€, blank=unlimited)
+                  <input
+                    className={shared.input}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={spendForm.monthlyEuros}
+                    onChange={(e) => setSpendForm({ ...spendForm, monthlyEuros: e.target.value })}
+                  />
+                </label>
+                <button type="submit" className={shared.btnPrimary}>Save spend limits</button>
               </form>
             </div>
           </section>

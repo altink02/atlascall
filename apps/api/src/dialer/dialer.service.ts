@@ -282,9 +282,20 @@ export class DialerService {
 
     // Prefer integration-aware outbound (CommPeak / selected trunk) over raw mock placeCall.
     try {
-      const campaignRow = await prisma.campaign.findUnique({ where: { id: campaign.id } });
-      const integrationId =
-        (campaignRow as { integrationId?: string | null } | null)?.integrationId ?? undefined;
+      const campaignRow = await prisma.campaign.findUnique({
+        where: { id: campaign.id },
+        select: { integrationId: true, callerIdId: true, phoneNumberId: true },
+      });
+      const integrationId = campaignRow?.integrationId ?? undefined;
+      let callerId = fromNumber.startsWith("+33000000000") ? undefined : fromNumber;
+      if (campaignRow?.callerIdId) {
+        const cli = await prisma.callerId.findUnique({ where: { id: campaignRow.callerIdId } });
+        if (cli?.enabled && cli.e164) {
+          callerId = cli.e164;
+          fromNumber = cli.e164;
+          await prisma.call.update({ where: { id: callId }, data: { fromNumber: cli.e164 } });
+        }
+      }
       const out = await this.telephony.placeOutbound({
         destination: lead.phoneNormalized,
         agentId: userId,
@@ -292,6 +303,7 @@ export class DialerService {
         campaignId: campaign.id,
         ...(userOrgId ? { organizationId: userOrgId } : {}),
         ...(integrationId ? { integrationId } : {}),
+        ...(callerId ? { callerId } : {}),
       });
 
       // We already created a call row above for presence; sync the telephony result onto it.

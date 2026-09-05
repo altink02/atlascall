@@ -13,6 +13,7 @@ import {
   DEMO_NUMBERS_CATALOG,
   DEMO_NUMBERS_PROVIDERS,
 } from "@/demo/seed";
+import { CallerIdsPanel } from "./caller-ids-panel";
 
 const API = "/api/proxy";
 
@@ -40,9 +41,9 @@ type ProviderReadiness = {
   detail: string;
 };
 
-type Props = { dict: Dictionary; authMode: AuthMode };
+type Props = { dict: Dictionary; authMode: AuthMode; canManageCallerIds?: boolean };
 
-export function NumbersClient({ dict, authMode }: Props) {
+export function NumbersClient({ dict, authMode, canManageCallerIds = false }: Props) {
   const isLive = authMode === "real";
   const np = dict.numbersPage;
   const mi = dict.moduleInfo;
@@ -406,6 +407,8 @@ export function NumbersClient({ dict, authMode }: Props) {
           </div>
         </div>
       </section>
+
+      <CallerIdsPanel authMode={authMode} canManage={canManageCallerIds} />
 
       {showPorting ? (
         <div className={styles.portOverlay} role="dialog" aria-modal="true">

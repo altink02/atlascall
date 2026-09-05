@@ -3,10 +3,10 @@ import { AppShell } from "@/components/app-shell";
 import { SalesClient } from "./sales-client";
 
 export default async function SalesPage() {
-  const { locale, dict, role } = await getAppContext();
+  const { authMode } = await getAppContext();
   return (
     <AppShell active="/app/sales">
-      <SalesClient />
+      <SalesClient authMode={authMode} />
     </AppShell>
   );
 }
