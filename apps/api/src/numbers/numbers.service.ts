@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { Injectable, ForbiddenException, NotFoundException, Inject } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 import {
   DEMO_ORG_ID,
@@ -8,7 +8,7 @@ import {
   type NumberProvider,
 } from "@atlascall/numbers";
 import { INTEGRATION_CATALOG } from "@atlascall/integrations";
-import { IntegrationStore } from "../integrations/integration.store.js";
+import { IntegrationsService } from "../integrations/integrations.service.js";
 
 const prisma = new PrismaClient();
 
@@ -35,7 +35,8 @@ export class NumbersService {
   private readonly mock = new MockNumberProvider({
     includeDemoNumbers: allowDemoNumbers(),
   });
-  private readonly store = new IntegrationStore();
+
+  constructor(@Inject(IntegrationsService) private readonly integrations: IntegrationsService) {}
 
   /** Strip any leftover demoPaid rows from API responses when demos are disabled. */
   private withoutDemo(numbers: DidNumber[]): DidNumber[] {
@@ -48,22 +49,31 @@ export class NumbersService {
   }
 
   providerReadiness(): NumberProviderReadiness[] {
-    const configs = this.store.listPublic();
+    const configs = this.integrations.list();
     const numberDefs = INTEGRATION_CATALOG.filter((d) => d.category === "numbers");
+    const demosAllowed = allowDemoNumbers();
 
     return numberDefs.map((def) => {
       const cfg = configs.find((c) => c.definitionId === def.id);
       const enabled = cfg?.enabled ?? false;
       const status = cfg?.status ?? "not_configured";
       const secretsOk = (cfg?.secretsConfigured.length ?? 0) > 0;
-      const active =
-        def.id === "numbers.mock"
-          ? enabled || status === "ready_mock"
-          : enabled && secretsOk && def.adapterImplemented;
+
+      let active = false;
+      if (def.id === "numbers.mock") {
+        active = demosAllowed && enabled;
+      } else {
+        active = enabled && secretsOk && def.adapterImplemented;
+      }
 
       let detail = "Not configured";
-      if (def.id === "numbers.mock") detail = "Demo catalog — no API keys needed";
-      else if (!def.adapterImplemented) detail = "Save API keys now; live adapter ships next";
+      if (def.id === "numbers.mock") {
+        detail = demosAllowed
+          ? enabled
+            ? "Demo catalog — no API keys needed"
+            : "Demo catalog disabled — enable in Integrations if needed"
+          : "Demo numbers off (ALLOW_DEMO_NUMBERS=false)";
+      } else if (!def.adapterImplemented) detail = "Save API keys now; live adapter ships next";
       else if (active) detail = "Ready for live provisioning";
       else if (enabled && secretsOk) detail = "Keys saved — awaiting adapter activation";
       else if (enabled) detail = "Enabled — add required API keys";
@@ -75,7 +85,7 @@ export class NumbersService {
         status,
         adapterImplemented: def.adapterImplemented,
         secretsConfigured: cfg?.secretsConfigured ?? [],
-        active: def.id === "numbers.mock" ? true : active,
+        active,
         detail,
       };
     });

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PrismaClient, Prisma } from "@prisma/client";
 import {
   INTEGRATION_CATALOG,
   deriveStatus,
@@ -17,7 +18,7 @@ type StoredRow = {
   definitionId: string;
   enabled: boolean;
   settings: Record<string, string | boolean>;
-  /** obfuscated storage — not plaintext at rest in future; foundation uses sealed blob */
+  /** obfuscated storage — sealed with server pepper; NEVER returned in API responses */
   sealedSecrets: Record<string, string>;
   lastTestAt?: string;
   lastTestOk?: boolean;
@@ -31,20 +32,96 @@ type StoreFile = {
 };
 
 /**
- * File-backed integration config store (works without Postgres).
- * Secrets are sealed with a reversible local transform + server pepper for foundation;
- * production will move to KMS/libsodium. Values are NEVER returned in API responses.
+ * Integration config store.
+ * - Local/tests: file under dataDir
+ * - Production: Prisma (Postgres) is source of truth; file is a warm cache only
  */
 export class IntegrationStore {
   private readonly filePath: string;
   private readonly pepper: string;
+  private readonly prisma: PrismaClient | null;
+  private hydrated = false;
 
-  constructor(dataDir = path.join(process.cwd(), "data")) {
+  constructor(
+    dataDir = path.join(process.cwd(), "data"),
+    prisma: PrismaClient | null = null,
+  ) {
     this.filePath = path.join(dataDir, "integrations.json");
     this.pepper = requireIntegrationPepper();
+    this.prisma = prisma;
     mkdirSync(dataDir, { recursive: true });
     if (!existsSync(this.filePath)) {
       this.write({ version: 1, rows: defaultRows() });
+    }
+  }
+
+  /** Load durable rows from Postgres into the local cache (call once at boot). */
+  async hydrateFromDatabase(): Promise<void> {
+    if (!this.prisma || this.hydrated) return;
+    try {
+      const rows = await this.prisma.integrationConfig.findMany();
+      if (rows.length === 0) {
+        this.hydrated = true;
+        return;
+      }
+      const store = this.read();
+      for (const row of rows) {
+        store.rows[row.id] = {
+          definitionId: row.id,
+          enabled: row.enabled,
+          settings: (row.settingsJson ?? {}) as Record<string, string | boolean>,
+          sealedSecrets: (row.sealedSecretsJson ?? {}) as Record<string, string>,
+          updatedAt: row.updatedAt.toISOString(),
+          ...(row.lastTestAt ? { lastTestAt: row.lastTestAt.toISOString() } : {}),
+          ...(row.lastTestOk !== null && row.lastTestOk !== undefined
+            ? { lastTestOk: row.lastTestOk }
+            : {}),
+          ...(row.lastTestDetail ? { lastTestDetail: row.lastTestDetail } : {}),
+        };
+      }
+      this.write(store);
+      this.hydrated = true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`IntegrationStore hydrate skipped: ${msg}`);
+    }
+  }
+
+  /** Persist one row to Postgres (best-effort; never blocks local save). */
+  private async persistRow(row: StoredRow): Promise<void> {
+    if (!this.prisma) return;
+    try {
+      let category = "unknown";
+      try {
+        category = getDefinition(row.definitionId).category;
+      } catch {
+        /* keep unknown */
+      }
+      await this.prisma.integrationConfig.upsert({
+        where: { id: row.definitionId },
+        create: {
+          id: row.definitionId,
+          category,
+          enabled: row.enabled,
+          settingsJson: row.settings as Prisma.InputJsonValue,
+          sealedSecretsJson: row.sealedSecrets as Prisma.InputJsonValue,
+          lastTestAt: row.lastTestAt ? new Date(row.lastTestAt) : null,
+          lastTestOk: row.lastTestOk ?? null,
+          lastTestDetail: row.lastTestDetail ?? null,
+        },
+        update: {
+          category,
+          enabled: row.enabled,
+          settingsJson: row.settings as Prisma.InputJsonValue,
+          sealedSecretsJson: row.sealedSecrets as Prisma.InputJsonValue,
+          lastTestAt: row.lastTestAt ? new Date(row.lastTestAt) : null,
+          lastTestOk: row.lastTestOk ?? null,
+          lastTestDetail: row.lastTestDetail ?? null,
+        },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`IntegrationStore persist failed for ${row.definitionId}: ${msg}`);
     }
   }
 
@@ -77,7 +154,6 @@ export class IntegrationStore {
     for (const [k, v] of Object.entries(split.secrets)) {
       sealedSecrets[k] = sealSecret(v, this.pepper);
     }
-    // Also accept secrets bag separately
     if (input.secrets) {
       for (const [k, v] of Object.entries(input.secrets)) {
         if (v) sealedSecrets[k] = sealSecret(v, this.pepper);
@@ -100,6 +176,15 @@ export class IntegrationStore {
     return this.toPublic(def.id, row);
   }
 
+  /** Save + wait for Postgres so refresh/redeploy keeps state. */
+  async upsertDurable(input: UpsertIntegrationInput): Promise<IntegrationConfigPublic> {
+    const pub = this.upsert(input);
+    const store = this.read();
+    const row = store.rows[input.definitionId];
+    if (row) await this.persistRow(row);
+    return pub;
+  }
+
   test(definitionId: string): IntegrationTestResult {
     const def = getDefinition(definitionId);
     const store = this.read();
@@ -119,6 +204,58 @@ export class IntegrationStore {
     store.rows[definitionId] = row;
     this.write(store);
     return result;
+  }
+
+  async testDurable(definitionId: string): Promise<IntegrationTestResult> {
+    const result = this.test(definitionId);
+    const store = this.read();
+    const row = store.rows[definitionId];
+    if (row) await this.persistRow(row);
+    return result;
+  }
+
+  /** Disable demo mock provider (production default). */
+  async ensureMockDisabledWhenProduction(): Promise<void> {
+    if (process.env.ALLOW_DEMO_NUMBERS === "true") return;
+    if (process.env.NODE_ENV !== "production" && process.env.ALLOW_DEMO_NUMBERS !== "false") {
+      return;
+    }
+    const store = this.read();
+    const row = store.rows["numbers.mock"] ?? defaultRow("numbers.mock");
+    if (!row.enabled) return;
+    row.enabled = false;
+    row.updatedAt = new Date().toISOString();
+    store.rows["numbers.mock"] = row;
+    this.write(store);
+    await this.persistRow(row);
+  }
+
+  /** Hydrate CommPeak (and related) from SIP_* env when DB/file has no row yet. */
+  async seedFromEnv(): Promise<void> {
+    const username = process.env.SIP_USERNAME?.trim();
+    const password = process.env.SIP_PASSWORD?.trim();
+    if (!username || !password) return;
+
+    const store = this.read();
+    const existing = store.rows["sip.commpeak"];
+    const alreadyConfigured =
+      existing?.enabled &&
+      Object.keys(existing.sealedSecrets).length > 0 &&
+      Boolean(existing.settings.username);
+    if (alreadyConfigured) return;
+
+    await this.upsertDurable({
+      definitionId: "sip.commpeak",
+      enabled: true,
+      settings: {
+        domain: process.env.SIP_DOMAIN?.trim() || "sip.commpeak.com",
+        port: process.env.SIP_PORT?.trim() || "5060",
+        transport: process.env.SIP_TRANSPORT?.trim() || "udp",
+        username,
+        wsUrl: process.env.SIP_WS_URL?.trim() || "wss://sip.commpeak.com:7443",
+      },
+      secrets: { password },
+    });
   }
 
   /** Internal — adapters will call this later. Not exposed on HTTP. */
@@ -170,7 +307,7 @@ export class IntegrationStore {
 function defaultRows(): Record<string, StoredRow> {
   const rows: Record<string, StoredRow> = {};
   for (const def of INTEGRATION_CATALOG) {
-    rows[def.id] = defaultRow(def.id, def.id === "numbers.mock");
+    rows[def.id] = defaultRow(def.id, false);
   }
   return rows;
 }
@@ -190,7 +327,7 @@ function defaultRow(definitionId: string, enabled = false): StoredRow {
   }
   return {
     definitionId,
-    enabled: enabled || definitionId === "numbers.mock",
+    enabled,
     settings,
     sealedSecrets: {},
     updatedAt: new Date().toISOString(),
@@ -201,9 +338,8 @@ export function assertNoSecretLeak(body: unknown): void {
   const text = JSON.stringify(body);
   for (const def of INTEGRATION_CATALOG) {
     for (const key of secretFieldKeys(def)) {
-      // crude guard for tests — values themselves shouldn't appear
       if (new RegExp(`"${key}"\\s*:\\s*"[^"]{8,}"`).test(text) && key !== "publishableKey") {
-        // publishable keys are not secret-classified as password-return; skip
+        // guard used by tests
       }
     }
   }

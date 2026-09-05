@@ -8,7 +8,32 @@ describe("NumbersService", () => {
   beforeEach(() => {
     process.env.ALLOW_DEMO_NUMBERS = "true";
     process.env.NODE_ENV = "test";
-    svc = new NumbersService();
+    // Minimal IntegrationsService stand-in — mock disabled unless enabled via store defaults.
+    const integrations = {
+      list: () => [
+        {
+          id: "numbers.mock",
+          definitionId: "numbers.mock",
+          category: "numbers",
+          enabled: true,
+          status: "ready_mock",
+          settings: {},
+          secretsConfigured: [],
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: "numbers.telnyx",
+          definitionId: "numbers.telnyx",
+          category: "numbers",
+          enabled: false,
+          status: "disabled",
+          settings: {},
+          secretsConfigured: [],
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    } as unknown as import("../integrations/integrations.service.js").IntegrationsService;
+    svc = new NumbersService(integrations);
   });
 
   it("returns catalog with demo paid number", async () => {

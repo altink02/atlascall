@@ -120,7 +120,13 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
         setConfigs(nextConfigs);
         setSelectedId((prev) => {
           if (prev && nextCatalog.some((d) => d.id === prev)) return prev;
-          return nextCatalog[0]?.id || "";
+          const preferred =
+            nextConfigs.find((c) => c.enabled && c.definitionId !== "numbers.mock")?.definitionId ??
+            nextConfigs.find((c) => c.enabled)?.definitionId ??
+            nextCatalog.find((d) => d.id !== "numbers.mock")?.id ??
+            nextCatalog[0]?.id ||
+            "";
+          return preferred;
         });
         return;
       }
@@ -151,7 +157,13 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
       setConfigs(nextConfigs);
       setSelectedId((prev) => {
         if (prev && nextCatalog.some((d) => d.id === prev)) return prev;
-        return nextCatalog[0]?.id || "";
+        const preferred =
+          nextConfigs.find((c) => c.enabled && c.definitionId !== "numbers.mock")?.definitionId ??
+          nextConfigs.find((c) => c.enabled)?.definitionId ??
+          nextCatalog.find((d) => d.id !== "numbers.mock")?.id ??
+          nextCatalog[0]?.id ||
+          "";
+        return preferred;
       });
     } catch {
       setError(dict.integrations.apiDown.replace("{url}", "API (port 4000)"));

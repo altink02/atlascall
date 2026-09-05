@@ -80,7 +80,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     category: "numbers",
     name: "Mock numbers (demo)",
     description:
-      "Catalogue FR fictif pour démos et CI. Aucune clé requise. Actif par défaut.",
+      "Fictional FR catalog for local demos and CI. Optional — off by default in production.",
     adapterImplemented: true,
     fields: [],
   },

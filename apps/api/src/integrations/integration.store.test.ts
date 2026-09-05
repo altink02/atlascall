@@ -25,11 +25,23 @@ describe("IntegrationStore", () => {
     expect(test.detail).toMatch(/Credentials stored|adapter/i);
   });
 
-  it("keeps mock numbers ready without secrets", () => {
+  it("keeps mock numbers disabled by default", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "atlas-int-"));
     const store = new IntegrationStore(dir);
     const mock = store.getPublic("numbers.mock");
-    expect(mock.status).toBe("ready_mock");
+    expect(mock.enabled).toBe(false);
+    expect(mock.status).toBe("disabled");
+  });
+
+  it("enables mock numbers when explicitly turned on", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "atlas-int-"));
+    const store = new IntegrationStore(dir);
+    const saved = store.upsert({
+      definitionId: "numbers.mock",
+      enabled: true,
+      settings: {},
+    });
+    expect(saved.status).toBe("ready_mock");
     expect(store.test("numbers.mock").ok).toBe(true);
   });
 });
