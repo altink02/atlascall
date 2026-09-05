@@ -6,48 +6,78 @@ import {
 } from "@/auth/session-config";
 import { ROLE_COOKIE } from "@/auth/role-config";
 import { can, type RoleCode } from "@atlascall/rbac";
+import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
+import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+export const maxDuration = 60;
+
+const API_BASE = getApiBaseUrl();
 
 type Ctx = { params: Promise<{ callId: string }> };
 
-async function authorized(): Promise<{ ok: true; token?: string } | { ok: false; status: number; error: string }> {
-  const jar = await cookies();
-  const mode = jar.get(AUTH_MODE_COOKIE)?.value;
-  const role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
-  const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+function allowTelephony(role: RoleCode): boolean {
+  return (
+    role === "PLATFORM_SUPER_ADMIN" ||
+    can(role, "platform.integrations.manage") ||
+    can(role, "tenant.telephony.manage") ||
+    can(role, "agent.dial") ||
+    can(role, "ops.calls.view")
+  );
+}
 
-  if (mode === "real" && !token) return { ok: false, status: 401, error: "Unauthorized" };
-  if (role !== "PLATFORM_SUPER_ADMIN" && !can(role, "platform.integrations.manage")) {
-    return { ok: false, status: 403, error: "Forbidden" };
+async function resolveRole(token: string | undefined, cookieRole: string | undefined): Promise<RoleCode> {
+  if (token) {
+    const soft = decodeAccessTokenClaims(token);
+    if (soft?.role) return soft.role;
   }
-  return token ? { ok: true, token } : { ok: true };
+  return (cookieRole as RoleCode | undefined) ?? "AGENT";
 }
 
 export async function GET(_request: NextRequest, ctx: Ctx) {
-  const auth = await authorized();
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const jar = await cookies();
+  const mode = jar.get(AUTH_MODE_COOKIE)?.value;
+  const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+  const role = await resolveRole(token, jar.get(ROLE_COOKIE)?.value);
+
+  if (mode === "real" && !token) {
+    return NextResponse.json({ success: false, error: { message: "Unauthorized" } }, { status: 401 });
+  }
+  if (!allowTelephony(role)) {
+    return NextResponse.json({ success: false, error: { message: "Forbidden" } }, { status: 403 });
+  }
+
   const { callId } = await ctx.params;
   const headers: HeadersInit = {};
-  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
   try {
     const upstream = await fetch(`${API_BASE}/telephony/test-call/${encodeURIComponent(callId)}`, {
       headers,
       cache: "no-store",
     });
     const text = await upstream.text();
+    if (!text.trim()) {
+      return NextResponse.json(
+        { success: false, error: { message: `Empty status response (HTTP ${upstream.status})` } },
+        { status: upstream.status >= 400 ? upstream.status : 502 },
+      );
+    }
     return new NextResponse(text, {
       status: upstream.status,
       headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
     });
   } catch {
-    return NextResponse.json({ error: "Upstream telephony API unreachable" }, { status: 502 });
+    return NextResponse.json(
+      { success: false, error: { message: "Upstream telephony API unreachable" } },
+      { status: 502 },
+    );
   }
 }
 
 export async function POST(request: NextRequest, ctx: Ctx) {
-  // hangup via POST .../hangup is a separate route; this catches misuse
   void request;
   void ctx;
-  return NextResponse.json({ error: "Use POST /api/telephony/test-call/:id/hangup" }, { status: 405 });
+  return NextResponse.json(
+    { success: false, error: { message: "Use POST /api/telephony/test-call/:id/hangup" } },
+    { status: 405 },
+  );
 }

@@ -9,7 +9,11 @@ import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { getApiBaseUrl } from "@/lib/api-base";
 
+/** SIP outbound via proxy can take a while; keep the function alive. */
+export const maxDuration = 60;
+
 const API_BASE = getApiBaseUrl();
+const UPSTREAM_TIMEOUT_MS = 55_000;
 
 /** Reject path traversal before allowlist checks. */
 function normalizeProxyPath(segments: string[]): string | null {
@@ -226,8 +230,36 @@ async function proxy(request: NextRequest, path: string) {
       init.body = await request.text();
     }
 
-    const upstream = await fetch(url, init);
+    const isTelephony = path.startsWith("telephony");
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      isTelephony ? UPSTREAM_TIMEOUT_MS : 25_000,
+    );
+    init.signal = controller.signal;
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(url, init);
+    } finally {
+      clearTimeout(timer);
+    }
     const body = await upstream.text();
+
+    if (!body.trim()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "EMPTY_UPSTREAM",
+            message: isTelephony
+              ? `Telephony API returned an empty response (HTTP ${upstream.status}). Often a cold start or SIP timeout — wait 30s and retry.`
+              : `Upstream returned empty body (HTTP ${upstream.status}).`,
+          },
+        },
+        { status: upstream.status >= 400 ? upstream.status : 502 },
+      );
+    }
 
     return new NextResponse(body, {
       status: upstream.status,
@@ -235,10 +267,19 @@ async function proxy(request: NextRequest, path: string) {
         "content-type": upstream.headers.get("content-type") ?? "application/json",
       },
     });
-  } catch {
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
     return NextResponse.json(
-      { success: false, error: { code: "PROXY_ERROR", message: "Upstream request failed" } },
-      { status: 502 },
+      {
+        success: false,
+        error: {
+          code: timedOut ? "PROXY_TIMEOUT" : "PROXY_ERROR",
+          message: timedOut
+            ? "Upstream request timed out. For live SIP calls, wait for the API to wake and retry."
+            : "Upstream request failed",
+        },
+      },
+      { status: timedOut ? 504 : 502 },
     );
   }
 }

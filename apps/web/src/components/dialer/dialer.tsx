@@ -34,6 +34,44 @@ function formatDuration(seconds: number) {
   return `${minutes}:${remainder}`;
 }
 
+async function readJson(response: Response): Promise<{
+  data?: {
+    callId?: string;
+    providerCallId?: string;
+    status?: string;
+    detail?: string | null;
+    diagnostic?: { message?: string; code?: string } | null;
+  };
+  error?: { message?: string; code?: string } | string;
+  success?: boolean;
+}> {
+  const text = await response.text();
+  if (!text.trim()) {
+    throw new Error(
+      response.status >= 500
+        ? `Telephony API error (HTTP ${response.status}) — empty response. The API may be waking up or the SIP INVITE timed out. Wait 30s and retry.`
+        : `Empty response from telephony API (HTTP ${response.status}).`,
+    );
+  }
+  try {
+    return JSON.parse(text) as {
+      data?: {
+        callId?: string;
+        providerCallId?: string;
+        status?: string;
+        detail?: string | null;
+        diagnostic?: { message?: string; code?: string } | null;
+      };
+      error?: { message?: string; code?: string } | string;
+      success?: boolean;
+    };
+  } catch {
+    throw new Error(
+      `Telephony API returned non-JSON (HTTP ${response.status}): ${text.slice(0, 120)}`,
+    );
+  }
+}
+
 export function Dialer({
   authMode,
   destination: initialDestination = "+",
@@ -62,7 +100,13 @@ export function Dialer({
     void fetch("/api/proxy/caller-ids", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return null;
-        return response.json() as Promise<{ data?: { items?: CallerIdItem[] } }>;
+        const text = await response.text();
+        if (!text.trim()) return null;
+        try {
+          return JSON.parse(text) as { data?: { items?: CallerIdItem[] } };
+        } catch {
+          return null;
+        }
       })
       .then((payload) => {
         if (cancelled || !payload) return;
@@ -85,11 +129,11 @@ export function Dialer({
   useEffect(() => {
     if (authMode !== "real" || !providerCallId || !ACTIVE_STATES.has(status)) return;
     const timer = window.setInterval(() => {
-      void fetch(`/api/proxy/telephony/test-call/${encodeURIComponent(providerCallId)}`, {
+      void fetch(`/api/telephony/test-call/${encodeURIComponent(providerCallId)}`, {
         cache: "no-store",
       })
-        .then((response) => response.json())
-        .then((payload: { data?: { status?: string } }) => {
+        .then((response) => readJson(response))
+        .then((payload) => {
           if (payload.data?.status) setStatus(payload.data.status);
         })
         .catch(() => undefined);
@@ -116,7 +160,8 @@ export function Dialer({
     }
 
     try {
-      const response = await fetch("/api/proxy/telephony/test-call", {
+      // Dedicated telephony route (longer maxDuration) — not the generic proxy.
+      const response = await fetch("/api/telephony/test-call", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -125,16 +170,7 @@ export function Dialer({
           ...(callerId ? { callerId } : {}),
         }),
       });
-      const payload = (await response.json()) as {
-        data?: {
-          callId?: string;
-          providerCallId?: string;
-          status?: string;
-          detail?: string | null;
-          diagnostic?: { message?: string } | null;
-        };
-        error?: { message?: string } | string;
-      };
+      const payload = await readJson(response);
       if (!response.ok || !payload.data) {
         const message =
           typeof payload.error === "string"
@@ -148,6 +184,9 @@ export function Dialer({
       setProviderCallId(payload.data.providerCallId ?? payload.data.callId ?? null);
       setStatus(payload.data.status ?? "ringing");
       setDetail(payload.data.diagnostic?.message ?? payload.data.detail ?? "");
+      if (payload.data.status === "failed") {
+        /* already shown via detail */
+      }
     } catch (error) {
       setStatus("failed");
       setDetail(error instanceof Error ? error.message : "Call request failed");
@@ -159,7 +198,7 @@ export function Dialer({
     if (authMode === "real" && (providerCallId || callId)) {
       const id = providerCallId ?? callId!;
       try {
-        await fetch(`/api/proxy/telephony/test-call/${encodeURIComponent(id)}/hangup`, {
+        await fetch(`/api/telephony/test-call/${encodeURIComponent(id)}/hangup`, {
           method: "POST",
         });
       } catch {
