@@ -745,6 +745,8 @@ export type Dictionary = {
     manualDialPlaceholder: string;
     manualDialButton: string;
     manualDialInvalid: string;
+    manualDialBackspace: string;
+    manualDialClear: string;
     dialModeQueue: string;
     dialModeManual: string;
     queueDialHint: string;

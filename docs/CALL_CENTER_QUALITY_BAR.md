@@ -15,10 +15,10 @@ Date: 2026-09-05
 
 ## Agent desktop (non-negotiable)
 
-1. **Manual dial** — phone input + Dial number on the agent desktop (`POST /dialer/manual-dial`)
-2. **Queue dial** — Dial next in hopper (`POST /dialer/dial`) — separate from manual
+1. **Manual dial** — softphone-style pad (display + 12-key + Dial) on agent desktop (`POST /dialer/manual-dial`)
+2. **Queue dial** — Dial next in hopper (`POST /dialer/dial`) — separate compact lane
 3. Autodialer module stays queue/campaign ops; do not collapse it into agent desk
-4. Softphone number is editable when Ready so agents can correct/override the line
+4. Softphone panel is line/media controls; manual pad owns outbound number entry when Ready
 
 ## Mobile first-page rules (enforced)
 

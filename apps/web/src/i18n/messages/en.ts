@@ -745,6 +745,8 @@ const en = {
     manualDialPlaceholder: "+33 6 12 34 56 78",
     manualDialButton: "Dial number",
     manualDialInvalid: "Enter a valid phone number (at least 8 digits).",
+    manualDialBackspace: "Backspace",
+    manualDialClear: "Clear",
     dialModeQueue: "Queue",
     dialModeManual: "Manual",
     queueDialHint: "Pulls the next lead from the campaign hopper.",

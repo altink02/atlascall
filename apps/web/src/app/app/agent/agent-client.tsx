@@ -20,6 +20,7 @@ import {
 } from "@/demo/agent-data";
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
 import { SoftphonePanel } from "@/components/softphone/softphone-panel";
+import { ManualDialPad } from "@/components/softphone/manual-dial-pad";
 import { demoPersonaForRole } from "@/lib/demo-persona";
 import type { AuthMode } from "@/auth/session-config";
 import { AGENT_CRITICAL_UI, fetchSipConfig, isRealModeBlocked, type SipLoadResult } from "@/lib/telephony/sip-client";
@@ -899,64 +900,50 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
 
             {agentPhase === "ready" ? (
               <div className={styles.dialRail} aria-label={ui.deskSubtitle}>
-                <div className={styles.dialLane}>
+                <div className={`${styles.dialLane} ${styles.dialLaneQueue}`}>
                   <div className={styles.dialLaneHead}>
                     <span className={styles.dialModeTag}>{ui.dialModeQueue}</span>
                     <strong className={styles.manualDialTitle}>{ui.dialNext}</strong>
                     <p className={styles.manualDialHint}>{ui.queueDialHint}</p>
                   </div>
-                  <div className={styles.manualDialRow}>
-                    <span className={styles.stickyCallMeta}>
-                      {ui.nextInQueue}: {leadDisplayName}
-                    </span>
-                    <button
-                      type="button"
-                      className={`${styles.callButtonPrimary} ${styles.dial}`}
-                      onClick={() => void handleDial()}
-                      disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}
-                    >
-                      {ui.dialNext}
-                    </button>
+                  <div className={styles.queueLeadCard}>
+                    <span className={styles.queueLeadLabel}>{ui.nextInQueue}</span>
+                    <strong className={styles.queueLeadName}>{leadDisplayName}</strong>
+                    <span className={styles.queueLeadPhone}>{lead.phone}</span>
                   </div>
+                  <button
+                    type="button"
+                    className={`${styles.callButtonPrimary} ${styles.dial} ${styles.queueDialBtn}`}
+                    onClick={() => void handleDial()}
+                    disabled={phoneStatus !== "connected" || agentPaused || sipBlocked}
+                  >
+                    {ui.dialNext}
+                  </button>
                 </div>
                 {!agentPaused ? (
-                  <form
-                    className={`${styles.dialLane} ${styles.dialLaneManual}`}
-                    data-testid={AGENT_CRITICAL_UI.manualDial}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void handleManualDial().catch(() => undefined);
-                    }}
-                  >
-                    <div className={styles.dialLaneHead}>
-                      <span className={styles.dialModeTag}>{ui.dialModeManual}</span>
-                      <strong className={styles.manualDialTitle}>{ui.manualDialTitle}</strong>
-                      <p className={styles.manualDialHint}>{ui.manualDialHint}</p>
-                    </div>
-                    <div className={styles.manualDialRow}>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        className={styles.manualDialInput}
-                        value={manualPhone}
-                        placeholder={ui.manualDialPlaceholder}
-                        disabled={phoneStatus !== "connected" || sipBlocked}
-                        onChange={(e) => {
-                          setManualPhone(e.target.value);
-                          setLead((prev) => ({ ...prev, phone: e.target.value }));
-                        }}
-                        aria-label={ui.manualDialTitle}
-                      />
-                      <button
-                        type="submit"
-                        className={`${styles.callButtonPrimary} ${styles.dial}`}
-                        disabled={phoneStatus !== "connected" || sipBlocked}
-                      >
-                        {ui.manualDialButton}
-                      </button>
-                    </div>
-                  </form>
+                  <div className={styles.dialLaneManualWrap}>
+                    <ManualDialPad
+                      testId={AGENT_CRITICAL_UI.manualDial}
+                      value={manualPhone}
+                      disabled={phoneStatus !== "connected" || sipBlocked}
+                      onChange={(value) => {
+                        setManualPhone(value);
+                        setLead((prev) => ({ ...prev, phone: value }));
+                      }}
+                      onDial={() => {
+                        void handleManualDial().catch(() => undefined);
+                      }}
+                      labels={{
+                        title: ui.manualDialTitle,
+                        mode: ui.dialModeManual,
+                        hint: ui.manualDialHint,
+                        placeholder: ui.manualDialPlaceholder,
+                        dial: ui.manualDialButton,
+                        backspace: ui.manualDialBackspace,
+                        clear: ui.manualDialClear,
+                      }}
+                    />
+                  </div>
                 ) : null}
               </div>
             ) : (

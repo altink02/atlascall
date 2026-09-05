@@ -1213,19 +1213,25 @@
 
 .dialRail {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: minmax(14rem, 0.85fr) minmax(18rem, 1.15fr);
+  gap: 0.9rem;
   margin-bottom: 1rem;
+  align-items: stretch;
 }
 
 .dialLane {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.85rem 1rem;
+  gap: 0.75rem;
+  padding: 1rem 1.05rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--panel);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.dialLaneQueue {
+  justify-content: space-between;
 }
 
 .dialLaneManual {
@@ -1233,11 +1239,49 @@
   background: color-mix(in srgb, var(--call-active) 6%, var(--surface-1));
 }
 
+.dialLaneManualWrap {
+  min-width: 0;
+}
+
 .dialLaneHead {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.35rem 0.5rem;
+}
+
+.queueLeadCard {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed color-mix(in srgb, var(--line) 80%, var(--fg) 8%);
+  background: color-mix(in srgb, var(--bg, #f7f8fa) 70%, var(--panel));
+}
+
+.queueLeadLabel {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.queueLeadName {
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+
+.queueLeadPhone {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--fg-secondary, var(--fg));
+  font-variant-numeric: tabular-nums;
+}
+
+.queueDialBtn {
+  width: 100%;
+  min-height: 2.85rem;
 }
 
 .queueLink {

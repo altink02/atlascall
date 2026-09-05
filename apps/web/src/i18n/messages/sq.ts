@@ -745,6 +745,8 @@ const sq = {
     manualDialPlaceholder: "+33 6 12 34 56 78",
     manualDialButton: "Telefono numrin",
     manualDialInvalid: "Vendosni një numër të vlefshëm (të paktën 8 shifra).",
+    manualDialBackspace: "Fshi",
+    manualDialClear: "Pastro",
     dialModeQueue: "Radha",
     dialModeManual: "Manual",
     queueDialHint: "Merr lead-in tjetër nga radha e fushatës.",

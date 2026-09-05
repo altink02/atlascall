@@ -745,6 +745,8 @@ const fr = {
     manualDialPlaceholder: "+33 6 12 34 56 78",
     manualDialButton: "Composer le numéro",
     manualDialInvalid: "Saisissez un numéro valide (au moins 8 chiffres).",
+    manualDialBackspace: "Effacer",
+    manualDialClear: "Vider",
     dialModeQueue: "File",
     dialModeManual: "Manuel",
     queueDialHint: "Prend le prochain prospect dans la file campagne.",
