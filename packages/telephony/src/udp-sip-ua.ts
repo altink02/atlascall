@@ -2,6 +2,7 @@ import * as crypto from "node:crypto";
 import { createRequire } from "node:module";
 import type { SipProviderConfig, SipUaClient, SipUaEvent } from "./sip-types.js";
 import { safeSipLogMessage } from "./sip-types.js";
+import { buildDigestAuth, parseDigest } from "./sip-digest.js";
 
 const require = createRequire(import.meta.url);
 const sip = require("sip") as {
@@ -18,89 +19,6 @@ type SipRequest = Record<string, unknown> & {
   version?: string;
   content?: string;
 };
-
-type DigestChallenge = {
-  realm: string;
-  nonce: string;
-  qop?: string | undefined;
-  opaque?: string | undefined;
-  algorithm?: string | undefined;
-};
-
-function parseDigest(header: string | Record<string, unknown>): DigestChallenge | null {
-  if (header && typeof header === "object") {
-    const scheme = String(header.scheme ?? header.Scheme ?? "Digest");
-    if (!/^Digest$/i.test(scheme)) return null;
-    const realm = String(header.realm ?? header.Realm ?? "");
-    const nonce = String(header.nonce ?? header.Nonce ?? "");
-    if (!realm || !nonce) return null;
-    const qop = header.qop ?? header.Qop;
-    const opaque = header.opaque ?? header.Opaque;
-    const algorithm = header.algorithm ?? header.Algorithm;
-    return {
-      realm,
-      nonce,
-      qop: qop != null ? String(qop) : undefined,
-      opaque: opaque != null ? String(opaque) : undefined,
-      algorithm: algorithm != null ? String(algorithm) : undefined,
-    };
-  }
-
-  const text = String(header ?? "").trim();
-  if (!text) return null;
-  // Some stacks omit the leading "Digest" token or use single quotes.
-  const normalized = /^Digest\s+/i.test(text) ? text : `Digest ${text}`;
-  const realm =
-    /realm="([^"]+)"/i.exec(normalized)?.[1] ?? /realm='([^']+)'/i.exec(normalized)?.[1];
-  const nonce =
-    /nonce="([^"]+)"/i.exec(normalized)?.[1] ?? /nonce='([^']+)'/i.exec(normalized)?.[1];
-  if (!realm || !nonce) return null;
-  return {
-    realm,
-    nonce,
-    qop: /qop="([^"]+)"/i.exec(normalized)?.[1] ?? /qop=([^,\s]+)/i.exec(normalized)?.[1],
-    opaque: /opaque="([^"]+)"/i.exec(normalized)?.[1],
-    algorithm: /algorithm=([^,\s]+)/i.exec(normalized)?.[1],
-  };
-}
-
-/** SIP Digest (RFC 2617 / RFC 3261) mandates MD5 for response digests — not used for password storage. */
-function md5(value: string): string {
-  return crypto.createHash("md5").update(value).digest("hex");
-}
-
-function buildDigestAuth(
-  method: string,
-  uri: string,
-  username: string,
-  password: string,
-  challenge: DigestChallenge,
-  ncCounter: number,
-): string {
-  const cnonce = crypto.randomBytes(8).toString("hex");
-  const nc = ncCounter.toString(16).padStart(8, "0");
-  const ha1 = md5(`${username}:${challenge.realm}:${password}`);
-  const ha2 = md5(`${method}:${uri}`);
-  const response = challenge.qop
-    ? md5(`${ha1}:${challenge.nonce}:${nc}:${cnonce}:${challenge.qop}:${ha2}`)
-    : md5(`${ha1}:${challenge.nonce}:${ha2}`);
-
-  const parts = [
-    `Digest username="${username}"`,
-    `realm="${challenge.realm}"`,
-    `nonce="${challenge.nonce}"`,
-    `uri="${uri}"`,
-    `response="${response}"`,
-  ];
-  if (challenge.algorithm) parts.push(`algorithm=${challenge.algorithm}`);
-  if (challenge.opaque) parts.push(`opaque="${challenge.opaque}"`);
-  if (challenge.qop) {
-    parts.push(`qop=${challenge.qop}`);
-    parts.push(`nc=${nc}`);
-    parts.push(`cnonce="${cnonce}"`);
-  }
-  return parts.join(", ");
-}
 
 function sipUri(user: string, domain: string): string {
   return `sip:${user}@${domain}`;
@@ -226,7 +144,7 @@ export class UdpSipUaClient implements SipUaClient {
   private async withDigest(
     method: string,
     buildRequest: (
-      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      auth?: { header: "authorization" | "proxy-authorization"; value: unknown },
       cseq?: number,
     ) => SipRequest,
     timeoutMs?: number,
@@ -256,13 +174,14 @@ export class UdpSipUaClient implements SipUaClient {
     }
 
     const provisional = buildRequest(undefined, cseq);
-    const uri =
+    // Digest uri MUST match Request-URI (including transport param when present).
+    const digestUri =
       typeof provisional.uri === "string"
         ? provisional.uri
         : sipUri(this.config.username, this.config.domain);
-    const authValue = buildDigestAuth(
+    const { headerObject, headerString } = buildDigestAuth(
       method,
-      uri,
+      digestUri,
       this.config.username,
       this.config.password,
       challenge,
@@ -271,19 +190,22 @@ export class UdpSipUaClient implements SipUaClient {
     const authHeader: "authorization" | "proxy-authorization" =
       status === 407 ? "proxy-authorization" : "authorization";
     cseq += 1;
+    // sip.js stringifier expects authorization as an array of auth objects.
     response = await this.sendAsync(
-      buildRequest({ header: authHeader, value: authValue }, cseq),
+      buildRequest({ header: authHeader, value: [headerObject] }, cseq),
       timeoutMs,
     );
+    void headerString;
     return response;
   }
 
   async register(): Promise<void> {
     if (!this.started) await this.start();
     const transport = this.transportLabel();
+    // Request-URI for REGISTER — include transport so sip.js opens TCP to :5060.
     const registrar = this.usesTcp()
-      ? `sip:${this.config.domain}:${this.config.port};transport=tcp`
-      : `sip:${this.config.domain}:${this.config.port}`;
+      ? `sip:${this.config.domain};transport=tcp`
+      : `sip:${this.config.domain}`;
     const fromTag = crypto.randomBytes(6).toString("hex");
     const callId = crypto.randomBytes(8).toString("hex");
     const branch = `z9hG4bK${crypto.randomBytes(6).toString("hex")}`;
@@ -291,7 +213,7 @@ export class UdpSipUaClient implements SipUaClient {
     this.log(`REGISTER → ${this.config.domain}:${this.config.port} (${transport})`);
 
     const build = (
-      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      auth?: { header: "authorization" | "proxy-authorization"; value: unknown },
       cseq = 1,
     ): SipRequest => ({
       method: "REGISTER",
@@ -369,7 +291,7 @@ export class UdpSipUaClient implements SipUaClient {
     ].join("\r\n");
 
     const build = (
-      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      auth?: { header: "authorization" | "proxy-authorization"; value: unknown },
       cseq = 1,
     ): SipRequest => ({
       method: "INVITE",
