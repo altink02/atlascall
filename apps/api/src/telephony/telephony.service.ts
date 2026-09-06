@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   CommPeakProvider,
   MockTelephonyProvider,
+  UnconfiguredTelephonyProvider,
   classifyTelephonyFailure,
   createTelephonyProvider,
   loadSipProviderConfig,
@@ -58,9 +59,12 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     @Optional() @Inject(WalletService) private readonly wallets?: WalletService,
     @Optional() @Inject(WebhooksService) private readonly webhooks?: WebhooksService,
   ) {
-    const kind = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "mock")
+    const kind = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "")
       .trim()
       .toLowerCase();
+    const allowMock =
+      process.env.ALLOW_MOCK_TELEPHONY === "true" ||
+      (process.env.NODE_ENV !== "production" && kind === "mock");
 
     try {
       if (kind === "commpeak" || kind === "generic_sip") {
@@ -78,26 +82,43 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
             accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
             authToken: process.env.TWILIO_AUTH_TOKEN ?? "",
             fromNumber: process.env.TWILIO_FROM_NUMBER ?? "+10000000000",
+            twimlUrl: process.env.TWILIO_TWIML_URL,
           },
+          allowMock: false,
         });
         this.defaultSip = null;
         this.mode = "twilio";
-      } else {
+      } else if (kind === "mock" && allowMock) {
         this.provider = new MockTelephonyProvider();
         this.defaultSip = null;
         this.mode = "mock";
+        console.warn("Telephony: MOCK provider active (lab/demo only)");
+      } else {
+        this.provider = new UnconfiguredTelephonyProvider();
+        this.defaultSip = null;
+        this.mode = "unconfigured";
+        console.warn(
+          "Telephony: NOT CONFIGURED — set SIP_PROVIDER=commpeak (or twilio). Mock disabled unless ALLOW_MOCK_TELEPHONY=true.",
+        );
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.warn(`Telephony boot fallback to mock (${msg})`);
-      this.provider = new MockTelephonyProvider();
-      this.defaultSip = null;
-      this.mode = "mock";
+      if (allowMock && process.env.NODE_ENV !== "production") {
+        console.warn(`Telephony boot fallback to mock (${msg})`);
+        this.provider = new MockTelephonyProvider();
+        this.defaultSip = null;
+        this.mode = "mock";
+      } else {
+        console.error(`Telephony boot FAILED — unconfigured (${msg})`);
+        this.provider = new UnconfiguredTelephonyProvider();
+        this.defaultSip = null;
+        this.mode = "unconfigured";
+      }
     }
   }
 
   isLive(): boolean {
-    return this.mode !== "mock" && this.provider.name !== "mock";
+    return this.mode !== "mock" && this.mode !== "unconfigured" && this.provider.name !== "mock";
   }
 
   async onModuleInit(): Promise<void> {

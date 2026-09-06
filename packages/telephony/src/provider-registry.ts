@@ -4,18 +4,32 @@ import type { TelephonyProvider } from "./types.js";
 import { CommPeakProvider } from "./commpeak-provider.js";
 import { MockTelephonyProvider } from "./mock-provider.js";
 import { TwilioTelephonyProvider } from "./twilio-provider.js";
+import { UnconfiguredTelephonyProvider } from "./unconfigured-provider.js";
 
-export type ProviderType = "mock" | "commpeak" | "twilio" | "generic_sip";
+export type ProviderType = "mock" | "commpeak" | "twilio" | "generic_sip" | "unconfigured";
 
 export type ProviderFactoryInput = {
   type: ProviderType | string;
   sip?: SipProviderConfig;
-  twilio?: { accountSid: string; authToken: string; fromNumber: string };
+  twilio?: { accountSid: string; authToken: string; fromNumber: string; twimlUrl?: string };
+  /** When false (default in production), unknown/missing types do not become mock. */
+  allowMock?: boolean;
 };
+
+function mockAllowed(explicit?: boolean): boolean {
+  if (explicit === true) return true;
+  if (explicit === false) return false;
+  if (process.env.ALLOW_MOCK_TELEPHONY === "true") return true;
+  if (process.env.NODE_ENV === "production") return false;
+  return true;
+}
 
 /** Create a telephony provider instance from a type + config (no hardcoded UI coupling). */
 export function createTelephonyProvider(input: ProviderFactoryInput): TelephonyProvider {
-  const type = String(input.type || "mock").toLowerCase();
+  const type = String(input.type || "").trim().toLowerCase();
+  if (!type || type === "unconfigured") {
+    return new UnconfiguredTelephonyProvider();
+  }
   if (type === "commpeak" || type === "generic_sip" || type === "sip.commpeak" || type === "sip.carrier") {
     if (!input.sip) {
       throw new Error("SIP_CONFIG_REQUIRED: SIP credentials missing for provider");
@@ -27,9 +41,27 @@ export function createTelephonyProvider(input: ProviderFactoryInput): TelephonyP
     if (!t?.accountSid || !t.authToken) {
       throw new Error("TWILIO_CONFIG_REQUIRED");
     }
-    return new TwilioTelephonyProvider(t.accountSid, t.authToken, t.fromNumber);
+    if (!t.twimlUrl?.trim() && !process.env.TWILIO_TWIML_URL?.trim()) {
+      throw new Error(
+        "TWILIO_TWIML_URL_REQUIRED: refusing Twilio demo TwiML default in live dial path",
+      );
+    }
+    return new TwilioTelephonyProvider(
+      t.accountSid,
+      t.authToken,
+      t.fromNumber,
+      t.twimlUrl ?? process.env.TWILIO_TWIML_URL,
+    );
   }
-  return new MockTelephonyProvider();
+  if (type === "mock" || type === "numbers.mock") {
+    if (!mockAllowed(input.allowMock)) {
+      return new UnconfiguredTelephonyProvider();
+    }
+    return new MockTelephonyProvider();
+  }
+  throw new Error(
+    `UNKNOWN_TELEPHONY_PROVIDER: ${type} — refuse silent mock fallback`,
+  );
 }
 
 export function createSipTrunkFromEnv(

@@ -13,12 +13,22 @@ import type {
 export class TwilioTelephonyProvider implements TelephonyProvider {
   readonly name = "twilio";
   private connected = false;
+  private readonly twimlUrl: string;
 
   constructor(
     private readonly accountSid: string,
     private readonly authToken: string,
     private readonly fromNumber: string,
-  ) {}
+    twimlUrl?: string,
+  ) {
+    const url = (twimlUrl ?? process.env.TWILIO_TWIML_URL ?? "").trim();
+    if (!url) {
+      throw new Error(
+        "TWILIO_TWIML_URL_REQUIRED: refusing default demo.twilio.com TwiML for live calls",
+      );
+    }
+    this.twimlUrl = url;
+  }
 
   async connect(): Promise<void> {
     this.connected = true;
@@ -60,7 +70,7 @@ export class TwilioTelephonyProvider implements TelephonyProvider {
     const body = new URLSearchParams({
       To: input.toNumber,
       From: input.fromNumber || this.fromNumber,
-      Url: process.env.TWILIO_TWIML_URL ?? "http://demo.twilio.com/docs/voice.xml",
+      Url: this.twimlUrl,
     });
     if (statusCallback) body.set("StatusCallback", statusCallback);
 

@@ -22,6 +22,7 @@ export {
   safeSipLogMessage,
 } from "./sip-types.js";
 export { MockTelephonyProvider } from "./mock-provider.js";
+export { UnconfiguredTelephonyProvider } from "./unconfigured-provider.js";
 export { TwilioTelephonyProvider } from "./twilio-provider.js";
 export { CommPeakProvider } from "./commpeak-provider.js";
 export { FakeSipUaClient } from "./fake-sip-ua.js";
@@ -35,4 +36,8 @@ export type { ProviderType, ProviderFactoryInput } from "./provider-registry.js"
 export {
   classifyTelephonyFailure,
 } from "./diagnostics.js";
-export type { TelephonyDiagnostic, TelephonyErrorCode } from "./diagnostics.js";
+export type {
+  TelephonyDiagnostic,
+  TelephonyErrorCode,
+  TelephonyMachineCode,
+} from "./diagnostics.js";

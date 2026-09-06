@@ -463,7 +463,10 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [campaignName, setCampaignName] = useState(CURRENT_CAMPAIGN.name);
 
   const [callState, setCallState] = useState<CallState>("idle");
-  const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>("connected");
+  const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>(
+    authMode === "real" ? "disconnected" : "connected",
+  );
+  const [reconnectHint, setReconnectHint] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [showDisposition, setShowDisposition] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
@@ -1052,8 +1055,35 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   };
 
   const handleReconnect = () => {
+    if (authMode === "demo") {
+      setPhoneStatus("connecting");
+      window.setTimeout(() => setPhoneStatus("connected"), 2000);
+      return;
+    }
     setPhoneStatus("connecting");
-    window.setTimeout(() => setPhoneStatus("connected"), 2000);
+    setReconnectHint(null);
+    void (async () => {
+      try {
+        const res = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          data?: { ok?: boolean; health?: string; detail?: string };
+        } | null;
+        const ok =
+          res.ok &&
+          (json?.data?.ok === true || json?.data?.health === "healthy");
+        setPhoneStatus(ok ? "connected" : "disconnected");
+        if (!ok) {
+          setReconnectHint(
+            json?.data?.detail ??
+              "Telephony NOT CONFIGURED or PROVIDER OFFLINE. Check Integrations → SIP health.",
+          );
+        }
+      } catch {
+        setPhoneStatus("disconnected");
+        setReconnectHint("Could not reach telephony health. API may be cold-starting.");
+      }
+    })();
   };
 
   const agentPhase = getAgentPhase(callState, showDisposition);
@@ -1100,6 +1130,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
           {sipTrunkHint ? (
             <p className={shared.bannerLive} role="alert">
               SIP: {sipTrunkHint}
+            </p>
+          ) : null}
+          {reconnectHint ? (
+            <p className={shared.bannerLive} role="alert">
+              {reconnectHint}
             </p>
           ) : null}
         </div>

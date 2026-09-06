@@ -61,6 +61,7 @@ export class RecordingsService {
     });
 
     const daysByOrg = new Map<string, number>();
+    const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
     const result = [];
     for (const r of rows) {
       let days = daysByOrg.get(r.organizationId);
@@ -70,6 +71,8 @@ export class RecordingsService {
       }
       const playback = this.buildPlaybackMeta(r.id, r.durationSec);
       const retainedUntil = r.retainedUntil ?? computeRetainedUntil(r.createdAt, days);
+      const audioPath = join(demoRecordingDir(root), demoRecordingFileName(assertRecordingId(r.id)));
+      const hasAudio = existsSync(audioPath);
       result.push({
         id: r.id,
         callId: r.callId,
@@ -82,9 +85,10 @@ export class RecordingsService {
         sizeBytes: r.sizeBytes,
         retainedUntil: retainedUntil.toISOString(),
         createdAt: r.createdAt.toISOString(),
-        hasAudio: true,
-        playbackUrl: playback.url,
-        playbackExpiresAt: playback.expiresAt,
+        hasAudio,
+        audioStatus: hasAudio ? 'available' : 'UNAVAILABLE',
+        playbackUrl: hasAudio ? playback.url : null,
+        playbackExpiresAt: hasAudio ? playback.expiresAt : null,
         expired: isRecordingExpired(r, new Date(), days),
       });
     }
@@ -158,9 +162,18 @@ export class RecordingsService {
       return;
     }
 
-    const wav = silentWav(Math.max(1, Math.min(row.durationSec || 1, 30)));
-    res.setHeader('Content-Length', String(wav.length));
-    res.send(wav);
+    // Never pretend silence is a real recording in production.
+    if (process.env.ALLOW_SILENT_RECORDING_PLACEHOLDER === 'true') {
+      const wav = silentWav(Math.max(1, Math.min(row.durationSec || 1, 30)));
+      res.setHeader('Content-Length', String(wav.length));
+      res.send(wav);
+      return;
+    }
+
+    throw new NotFoundException({
+      code: 'AUDIO_UNAVAILABLE',
+      message: 'Recording metadata exists but audio file is missing. Provider ingest not configured.',
+    });
   }
 
   private buildPlaybackMeta(id: string, _durationSec: number) {

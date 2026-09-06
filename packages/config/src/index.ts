@@ -11,8 +11,8 @@ export const envSchema = z.object({
   REDIS_URL: z.string().min(1).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
   TELEPHONY_PROVIDER: z
-    .enum(["mock", "asterisk", "vicidial", "twilio", "telnyx", "commpeak"])
-    .default("mock"),
+    .enum(["mock", "asterisk", "vicidial", "twilio", "telnyx", "commpeak", "unconfigured"])
+    .default("unconfigured"),
   SIP_PROVIDER: z.string().optional(),
   SIP_USERNAME: z.string().optional(),
   SIP_PASSWORD: z.string().optional(),
