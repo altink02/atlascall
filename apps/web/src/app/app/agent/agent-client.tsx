@@ -1541,7 +1541,6 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 <AgentNotes
                   authMode={authMode}
                   leadId={lead.id}
-                  callId={currentCallId ?? undefined}
                   labels={{
                     title: ui.notesLabel,
                     personalNotes: ui.personalNotes,
@@ -1562,6 +1561,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     draftHint: "Demo pad — stored on this device only.",
                     apiHint: "Notes are saved to this lead in the database.",
                   }}
+                  {...(currentCallId ? { callId: currentCallId } : {})}
                 />
               </div>
             </div>

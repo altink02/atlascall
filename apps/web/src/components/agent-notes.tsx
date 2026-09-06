@@ -54,15 +54,21 @@ export function AgentNotes({
   const live = authMode === "real" && isDurableLeadId(leadId);
 
   if (live) {
-    return <LiveLeadNotes leadId={leadId} callId={callId} labels={labels} />;
+    return (
+      <LiveLeadNotes
+        leadId={leadId}
+        labels={labels}
+        {...(callId ? { callId } : {})}
+      />
+    );
   }
 
   return (
     <DemoLocalNotes
       leadId={leadId}
-      callId={callId}
       autoSave={autoSave}
       labels={labels}
+      {...(callId ? { callId } : {})}
     />
   );
 }
