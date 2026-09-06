@@ -18,7 +18,7 @@
 | Billing / compliance / RBAC | **Substantial** on paper; must re-verify with tenant-isolation + fail-closed dial tests. |
 | Progress doc `[x]` items | Treat as “exists”, not “proven E2E under load / adversarial roles”. |
 
-**Highest risk right now:** LIVE mode can dial through `MockTelephonyProvider` (default/fallback), agent UI claims phone “connected” without SIP health, recordings claim audio with silent WAV, CommPeak INVITE fails with opaque **503**, and agents cannot hear or speak on real calls.
+**Highest risk right now:** CommPeak INVITE fails with opaque **503**, agents cannot hear or speak on real calls (no media bridge), and mock telephony must stay refuse-closed in production.
 
 ---
 
@@ -54,15 +54,15 @@
 | Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
 | Emergency stop | Org flag + stop running campaigns + PreDialGate | Durable | — | **P1** | Banner + audit | — | P1 | Shipped |
 | Wallet reserve/settle | Reserve on place; settle hangup/fail/poll/wrap-up | Better | — | **P1** | Provider webhooks if added | — | P1 | Terminal settle unified |
-| Agent Desktop | Rich UI; mixed demo seeds | Partial | Demo lead/KPI flash; notes localStorage | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Empty until API; wire notes |
+| Agent Desktop | Rich UI; empty LIVE paint; API notes | Better | No media talk path | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Notes API wired |
+| Scripts | Option D + LIVE fail-closed | Better | Version on Call still missing | **P1** | Version on Call | — | P1 | No localStorage SoT in LIVE |
 | Autodialer | Hopper + durable leases + worker reclaim | Better | — | **P1** | Redis optional later | VICIdial / GOautodial | P1 | Durable hopper + reclaim job |
 | Campaigns | CRUD + assignment + hours + preflight | Better | — | **P1** | Holiday calendar | OmniLeads | P1 | Structured BLOCKED codes shipped |
 | Live wall | API + UI | Partial | Listen/Coach/Transfer no-ops; polling | **P2** | Push (WS/SSE); hide unsupported | OmniLeads | P2 | Real presence feed |
 | Call history | Prisma Call + events | Partial | Event completeness gaps | **P1** | Filters, idempotent ingest | — | P1 | Event SoT UI |
-| Recordings | Model + stream | **Dishonest** | Silent WAV + always hasAudio | **P0** | Real provider ingest | Asterisk | P0 | Fail closed if no file |
+| Recordings | Model + stream; `hasAudio` / `AUDIO_UNAVAILABLE` | Honest metadata | No provider ingest yet | **P0** | Real MixMonitor / carrier ingest | Asterisk | P0 | Fail-closed stream + UI UNAVAILABLE |
 | Leads | CRUD/import/export | Substantial | Duplicate/merge incomplete | **P2** | Timeline / merge | Twenty / Espo | P2 | CRM ops model |
 | Callbacks | Model + UI | Partial | TZ/DST | **P2** | Robust scheduler | VICIdial | P2 | Explicit timezone |
-| Scripts | Option D intended | Partial | LIVE fallback to localStorage | **P1** | Version on Call | — | P1 | Fail closed |
 | Sales | API + flag | Partial | Must stay empty without data | **P2** | Disposition→deal | Twenty | P2 | Wire dispositions |
 | Reports | Live queries claimed | Mixed | Demo KPIs gated | **P2** | Prove empty ranges empty | — | P2 | Query-only charts |
 | Billing / Stripe | Manual approval queue | Good honesty pattern | Stripe optional | **P1** | Keep fail-closed | — | P1 | Continue |

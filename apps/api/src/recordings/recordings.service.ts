@@ -61,7 +61,6 @@ export class RecordingsService {
     });
 
     const daysByOrg = new Map<string, number>();
-    const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
     const result = [];
     for (const r of rows) {
       let days = daysByOrg.get(r.organizationId);
@@ -69,10 +68,9 @@ export class RecordingsService {
         days = await this.retentionDaysForOrg(r.organizationId);
         daysByOrg.set(r.organizationId, days);
       }
-      const playback = this.buildPlaybackMeta(r.id, r.durationSec);
+      const playback = this.buildPlaybackMeta(r.id);
       const retainedUntil = r.retainedUntil ?? computeRetainedUntil(r.createdAt, days);
-      const audioPath = join(demoRecordingDir(root), demoRecordingFileName(assertRecordingId(r.id)));
-      const hasAudio = existsSync(audioPath);
+      const hasAudio = this.audioFileExists(r.id, r.storagePath);
       result.push({
         id: r.id,
         callId: r.callId,
@@ -105,28 +103,37 @@ export class RecordingsService {
     if (isRecordingExpired(row, new Date(), days)) {
       throw new NotFoundException({ code: 'RECORDING_EXPIRED', message: 'Recording past retention period' });
     }
-    const playback = this.buildPlaybackMeta(row.id, row.durationSec);
+    const hasAudio = this.audioFileExists(row.id, row.storagePath);
+    const playback = hasAudio ? this.buildPlaybackMeta(row.id) : null;
     const retainedUntil = row.retainedUntil ?? computeRetainedUntil(row.createdAt, days);
     return {
       ...row,
       createdAt: row.createdAt.toISOString(),
       retainedUntil: retainedUntil.toISOString(),
-      playbackUrl: playback.url,
-      playbackExpiresAt: playback.expiresAt,
+      hasAudio,
+      audioStatus: hasAudio ? 'available' : 'UNAVAILABLE',
+      playbackUrl: playback?.url ?? null,
+      playbackExpiresAt: playback?.expiresAt ?? null,
     };
   }
 
-  getPlayback(id: string, userOrgId: string | null, userRole: string) {
-    return this.get(id, userOrgId, userRole).then((row) => {
-      const playback = this.buildPlaybackMeta(id, row.durationSec);
-      return {
-        id,
-        url: playback.url,
-        expiresAt: playback.expiresAt,
-        mimeType: row.mimeType,
-        durationSec: row.durationSec,
-      };
-    });
+  async getPlayback(id: string, userOrgId: string | null, userRole: string) {
+    const row = await this.get(id, userOrgId, userRole);
+    if (!row.hasAudio || !row.playbackUrl) {
+      throw new NotFoundException({
+        code: 'AUDIO_UNAVAILABLE',
+        message: 'Recording metadata exists but audio file is missing. Provider ingest not configured.',
+      });
+    }
+    return {
+      id,
+      url: row.playbackUrl,
+      expiresAt: row.playbackExpiresAt,
+      mimeType: row.mimeType,
+      durationSec: row.durationSec,
+      hasAudio: true,
+      audioStatus: 'available' as const,
+    };
   }
 
   async streamPublic(id: string, expires: string, sig: string, res: Response) {
@@ -176,7 +183,16 @@ export class RecordingsService {
     });
   }
 
-  private buildPlaybackMeta(id: string, _durationSec: number) {
+  /** True only when a real audio file exists on disk (never silent placeholders). */
+  private audioFileExists(id: string, storagePath: string): boolean {
+    const safeId = assertRecordingId(id);
+    const expectedStorage = `demo/${safeId}.wav`;
+    if (storagePath.replace(/\\/g, '/') !== expectedStorage) return false;
+    const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
+    return existsSync(join(demoRecordingDir(root), demoRecordingFileName(safeId)));
+  }
+
+  private buildPlaybackMeta(id: string) {
     const expiresMs = Date.now() + 3_600_000;
     const sig = signRecording(id, expiresMs);
     const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? 'http://localhost:3000';

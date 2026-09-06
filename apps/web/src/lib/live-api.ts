@@ -173,8 +173,9 @@ export type ApiRecording = {
   createdAt: string;
   retainedUntil: string | null;
   hasAudio: boolean;
-  playbackUrl?: string;
-  playbackExpiresAt?: string;
+  audioStatus?: "available" | "UNAVAILABLE";
+  playbackUrl?: string | null;
+  playbackExpiresAt?: string | null;
 };
 
 export type ApiSuppression = {

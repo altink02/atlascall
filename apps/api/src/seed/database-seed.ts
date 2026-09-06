@@ -511,7 +511,7 @@ async function ensureDemoData(orgId: string) {
   if (existingRec === 0) {
     const demoLead = await prisma.lead.findFirst({ where: { organizationId: orgId } });
     if (demoLead) {
-      const recording = await prisma.callRecording.create({
+      await prisma.callRecording.create({
         data: {
           organizationId: orgId,
           callId: `seed-call-${demoLead.id}`,
@@ -520,15 +520,12 @@ async function ensureDemoData(orgId: string) {
           campaignName: campaign.name,
           direction: 'outbound',
           durationSec: 45,
+          // Metadata-only seed: no audio file until provider ingest exists.
           storagePath: 'pending',
           mimeType: 'audio/wav',
           sizeBytes: 0,
           retainedUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
         },
-      });
-      await prisma.callRecording.update({
-        where: { id: recording.id },
-        data: { storagePath: `demo/${recording.id}.wav` },
       });
     }
   }

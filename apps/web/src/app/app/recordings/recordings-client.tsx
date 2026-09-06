@@ -108,7 +108,10 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
           durationSec: r.durationSec,
           when: r.createdAt,
           retainedUntil: r.retainedUntil ?? new Date(Date.now() + 30 * 86400000).toISOString(),
-          playUrl: r.playbackUrl ?? (r.hasAudio ? `/api/recordings/${r.id}/stream` : ""),
+          hasAudio: Boolean(r.hasAudio),
+          audioStatus: r.hasAudio ? "available" : "UNAVAILABLE",
+          // LIVE: never invent a stream URL when audio is missing.
+          playUrl: r.hasAudio && r.playbackUrl ? r.playbackUrl : "",
         })),
       );
     }
@@ -169,7 +172,21 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
 
   // ─── Audio handlers ───────────────────────────────────────────────────────
 
+  function canPlay(rec: DemoRecording) {
+    if (isLive) return Boolean(rec.hasAudio && rec.playUrl);
+    return Boolean(rec.playUrl);
+  }
+
   function handleSelect(rec: DemoRecording) {
+    if (!canPlay(rec)) {
+      setSelected(rec);
+      setPlaying(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      return;
+    }
     if (selected?.id === rec.id) {
       // Deselect
       setSelected(null);
@@ -189,7 +206,7 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
   }
 
   function handlePlayPause() {
-    if (!audioRef.current || !selected) return;
+    if (!audioRef.current || !selected || !canPlay(selected)) return;
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
@@ -227,6 +244,7 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
   }
 
   function handleDownload(rec: DemoRecording) {
+    if (!canPlay(rec)) return;
     const a = document.createElement("a");
     a.href = rec.playUrl;
     a.download = `recording-${rec.callId}.wav`;
@@ -236,7 +254,13 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
   // ─── Audio element (mounted when a recording is selected) ─────────────────
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !canPlay(selected)) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      return;
+    }
     const audio = new Audio(selected.playUrl);
     audio.volume = volume;
 
@@ -252,7 +276,7 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
       audioRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id]);
+  }, [selected?.id, selected?.playUrl, selected?.hasAudio]);
 
   return (
     <div className={shared.page}>
@@ -273,6 +297,11 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
       />
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {isLive ? (
+        <p className={shared.heroLead}>
+          Playback only when a real audio file exists. Missing files show as UNAVAILABLE — no silent placeholders.
+        </p>
+      ) : null}
       {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
@@ -386,8 +415,13 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
             <span>{selected.agentName}</span>
             <span>·</span>
             <span>{selected.campaignName}</span>
-            <span className={styles.dispositionBadge}>answered</span>
+            {canPlay(selected) ? (
+              <span className={styles.dispositionBadge}>answered</span>
+            ) : (
+              <span className={styles.unavailableBadge}>UNAVAILABLE</span>
+            )}
           </div>
+          {canPlay(selected) ? (
           <div className={styles.playerControls}>
             <button
               type="button"
@@ -434,6 +468,11 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
               />
             </div>
           </div>
+          ) : (
+            <p className={styles.unavailableHint}>
+              Audio file missing — provider recording ingest is not configured.
+            </p>
+          )}
         </div>
       )}
 
@@ -468,6 +507,7 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
                 <th>Campaign</th>
                 <th>Duration</th>
                 <th>Retain Until</th>
+                <th>Audio</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -500,13 +540,27 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
                       </span>
                     </td>
                     <td>
+                      {canPlay(r) ? (
+                        <span className={styles.audioOk}>Available</span>
+                      ) : (
+                        <span className={styles.unavailableBadge}>UNAVAILABLE</span>
+                      )}
+                    </td>
+                    <td>
                       <div className={styles.actionsCell}>
                         <button
                           type="button"
                           className={`${styles.iconBtn} ${styles.playBtn} ${isActive && playing ? styles.playing : ""}`}
                           onClick={() => handleSelect(r)}
-                          title={isActive && playing ? "Pause" : "Play"}
+                          title={
+                            !canPlay(r)
+                              ? "Audio unavailable"
+                              : isActive && playing
+                                ? "Pause"
+                                : "Play"
+                          }
                           aria-pressed={isActive}
+                          disabled={isLive && !canPlay(r)}
                         >
                           {isActive && playing ? "⏸" : "▶"}
                         </button>
@@ -514,7 +568,8 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
                           type="button"
                           className={styles.iconBtn}
                           onClick={() => handleDownload(r)}
-                          title="Download"
+                          title={canPlay(r) ? "Download" : "Audio unavailable"}
+                          disabled={!canPlay(r)}
                         >
                           ⬇
                         </button>

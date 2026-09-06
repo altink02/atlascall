@@ -100,6 +100,9 @@ export type DemoRecording = {
   retainedUntil: string;
   /** Silent demo WAV data-URI — proves player wiring without carrier audio */
   playUrl: string;
+  /** LIVE: false when metadata exists but file missing */
+  hasAudio?: boolean;
+  audioStatus?: "available" | "UNAVAILABLE";
 };
 
 /** Minimal valid silent WAV (44-byte header + tiny PCM) as data URI for demo player. */

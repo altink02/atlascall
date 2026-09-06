@@ -358,6 +358,34 @@
   color: var(--muted);
 }
 
+.unavailableBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--warn, #f59e0b) 18%, transparent);
+  color: var(--warn, #b45309);
+}
+
+.audioOk {
+  font-size: 0.78rem;
+  color: var(--success, #15803d);
+  font-weight: 600;
+}
+
+.unavailableHint {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.iconBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .playerControls {
   display: flex;
   align-items: center;
