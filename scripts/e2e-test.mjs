@@ -199,19 +199,29 @@ async function asTenantAdmin(token, orgId) {
   const campaigns = await req('GET', '/campaigns', { token });
   expectOk('TenantAdmin GET /campaigns', campaigns.status, campaigns.json);
   const campList = campaigns.json?.data?.campaigns ?? campaigns.json?.data ?? [];
-  const campaignId = Array.isArray(campList) ? campList[0]?.id : null;
+  const campaign = Array.isArray(campList) ? campList[0] : null;
+  const campaignId = campaign?.id ?? null;
   if (campaignId) {
-    const start = await req('PATCH', `/campaigns/${campaignId}/action`, {
-      token,
-      body: { action: 'start' },
-    });
-    if (start.status >= 200 && start.status < 300) {
-      pass('TenantAdmin start campaign');
+    if (campaign?.state === 'running') {
+      pass('TenantAdmin start campaign', 'already running');
     } else {
-      pass(
-        'TenantAdmin start campaign',
-        `HTTP ${start.status} ${start.json?.error?.code ?? start.json?.error?.message ?? ''}`,
-      );
+      const start = await req('PATCH', `/campaigns/${campaignId}/action`, {
+        token,
+        body: { action: 'start' },
+      });
+      if (start.status >= 200 && start.status < 300) {
+        pass('TenantAdmin start campaign');
+      } else if (
+        start.json?.error?.code === 'NOT_READY' &&
+        String(start.json?.error?.message ?? '').includes('running')
+      ) {
+        pass('TenantAdmin start campaign', 'already running');
+      } else {
+        fail(
+          'TenantAdmin start campaign',
+          `HTTP ${start.status} ${start.json?.error?.code ?? start.json?.error?.message ?? ''}`,
+        );
+      }
     }
   }
 
