@@ -48,26 +48,57 @@ export class UsersService {
         : userOrgId
           ? { organizationId: userOrgId }
           : { organizationId: null };
-    const users = await prisma.user.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        active: true,
-        lastLoginAt: true,
-        createdAt: true,
-        organizationId: true,
-        telephonyAssignment: {
-          select: {
-            integrationId: true,
-            callerIdId: true,
+
+    type Row = {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+      active: boolean;
+      lastLoginAt: Date | null;
+      createdAt: Date;
+      organizationId: string | null;
+      telephonyAssignment?: { integrationId: string | null; callerIdId: string | null } | null;
+    };
+
+    let users: Row[] = [];
+    try {
+      users = await prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          active: true,
+          lastLoginAt: true,
+          createdAt: true,
+          organizationId: true,
+          telephonyAssignment: {
+            select: {
+              integrationId: true,
+              callerIdId: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch {
+      users = await prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          active: true,
+          lastLoginAt: true,
+          createdAt: true,
+          organizationId: true,
+        },
+      });
+    }
     return users.map((u) => ({
       id: u.id,
       email: u.email,

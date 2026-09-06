@@ -195,6 +195,39 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // Org defaults when still unset: preferred Caller ID + org SIP trunk (else platform-global SIP).
+    if (input.organizationId && (!integrationId || !callerId)) {
+      try {
+        if (!callerId) {
+          const defCli = await prisma.callerId.findFirst({
+            where: { organizationId: input.organizationId, enabled: true },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          });
+          if (defCli) callerId = defCli.e164;
+        }
+        if (!integrationId) {
+          const orgTrunk = await prisma.integrationConfig.findFirst({
+            where: {
+              enabled: true,
+              category: "sip",
+              organizationId: input.organizationId,
+            },
+            orderBy: { updatedAt: "desc" },
+          });
+          const globalTrunk = orgTrunk
+            ? null
+            : await prisma.integrationConfig.findFirst({
+                where: { enabled: true, category: "sip", organizationId: "" },
+                orderBy: { updatedAt: "desc" },
+              });
+          const pick = orgTrunk ?? globalTrunk;
+          if (pick) integrationId = pick.id;
+        }
+      } catch {
+        /* ignore if tables unavailable */
+      }
+    }
+
     if (input.idempotencyKey) {
       const existing = await prisma.call.findFirst({
         where: { requestId: input.idempotencyKey },

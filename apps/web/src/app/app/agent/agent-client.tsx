@@ -472,8 +472,40 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [sipResult, setSipResult] = useState<SipLoadResult>({ status: "loading", config: null });
   const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
   const [manualPhone, setManualPhone] = useState(CURRENT_LEAD.phone);
+  const [dialDefaults, setDialDefaults] = useState<{
+    trunk: string | null;
+    callerId: string | null;
+  } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (authMode !== "real") return;
+    let cancelled = false;
+    void fetch("/api/auth/me", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as {
+          data?: {
+            telephony?: {
+              integrationLabel?: string | null;
+              callerIdE164?: string | null;
+            } | null;
+          };
+        };
+      })
+      .then((json) => {
+        if (cancelled || !json?.data?.telephony) return;
+        setDialDefaults({
+          trunk: json.data.telephony.integrationLabel ?? null,
+          callerId: json.data.telephony.callerIdE164 ?? null,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -935,6 +967,13 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
           <p className={shared.heroLead}>
             {isAgentRole ? `${campaignName} · ${ui.deskSubtitle}` : campaignName}
           </p>
+          {authMode === "real" && dialDefaults && (dialDefaults.trunk || dialDefaults.callerId) ? (
+            <p className={shared.bannerLive} role="status">
+              Dial defaults — trunk: {dialDefaults.trunk ?? "env/default"}
+              {dialDefaults.callerId ? ` · CLI: ${dialDefaults.callerId}` : ""}
+              . Admins set these under Users → Edit.
+            </p>
+          ) : null}
         </div>
         <div className={shared.heroActions}>
           {isAgentRole ? (

@@ -125,6 +125,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 24. Billing → Wallet top-up (€25–€500) when Stripe configured; balance only after webhook
 25. Reports → live outcomes / funnel / callbacks / compliance (no fake scheduled digests in live)
 26. Platform → Settings → maintenance mode (tenants locked out; platform admin can disable)
+27. Users → Edit → assign SIP trunk + Caller ID; Agent desktop shows dial defaults; free dial uses assignment then org defaults
 
 ## Decisions
 

@@ -225,11 +225,115 @@ export class AuthService {
   }
 
   async getMe(userId: string) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { organization: { select: { id: true, name: true, slug: true } } },
-    });
+    let user: Awaited<ReturnType<typeof prisma.user.findUnique>> & {
+      organization?: { id: string; name: string; slug: string } | null;
+      telephonyAssignment?: { integrationId: string | null; callerIdId: string | null } | null;
+    } | null = null;
+
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          organization: { select: { id: true, name: true, slug: true } },
+          telephonyAssignment: {
+            select: { integrationId: true, callerIdId: true },
+          },
+        },
+      });
+    } catch {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { organization: { select: { id: true, name: true, slug: true } } },
+      });
+    }
     if (!user) throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+
+    let telephony: {
+      integrationId: string | null;
+      callerIdId: string | null;
+      callerIdE164: string | null;
+      integrationLabel: string | null;
+    } | null = null;
+
+    if (user.organizationId) {
+      try {
+        const assignment = user.telephonyAssignment ?? null;
+        let integrationId = assignment?.integrationId ?? null;
+        let callerIdId = assignment?.callerIdId ?? null;
+        let callerIdE164: string | null = null;
+        let integrationLabel: string | null = null;
+
+        if (callerIdId) {
+          const cli = await prisma.callerId.findFirst({
+            where: { id: callerIdId, organizationId: user.organizationId, enabled: true },
+            select: { e164: true, label: true },
+          });
+          if (cli) callerIdE164 = cli.label ? `${cli.label} (${cli.e164})` : cli.e164;
+          else callerIdId = null;
+        }
+
+        if (integrationId) {
+          const trunk = await prisma.integrationConfig.findUnique({
+            where: { id: integrationId },
+            select: { id: true, definitionId: true, enabled: true, organizationId: true },
+          });
+          if (
+            trunk &&
+            trunk.enabled &&
+            (trunk.organizationId === user.organizationId || trunk.organizationId === '')
+          ) {
+            integrationLabel = trunk.definitionId || trunk.id;
+          } else {
+            integrationId = null;
+          }
+        }
+
+        if (!callerIdId) {
+          const defCli = await prisma.callerId.findFirst({
+            where: { organizationId: user.organizationId, enabled: true },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+            select: { id: true, e164: true, label: true },
+          });
+          if (defCli) {
+            callerIdId = defCli.id;
+            callerIdE164 = defCli.label ? `${defCli.label} (${defCli.e164})` : defCli.e164;
+          }
+        }
+        if (!integrationId) {
+          const orgTrunk = await prisma.integrationConfig.findFirst({
+            where: {
+              enabled: true,
+              category: 'sip',
+              organizationId: user.organizationId,
+            },
+            orderBy: { updatedAt: 'desc' },
+            select: { id: true, definitionId: true },
+          });
+          const globalTrunk = orgTrunk
+            ? null
+            : await prisma.integrationConfig.findFirst({
+                where: { enabled: true, category: 'sip', organizationId: '' },
+                orderBy: { updatedAt: 'desc' },
+                select: { id: true, definitionId: true },
+              });
+          const pick = orgTrunk ?? globalTrunk;
+          if (pick) {
+            integrationId = pick.id;
+            integrationLabel = pick.definitionId || pick.id;
+          }
+        }
+
+        telephony = {
+          integrationId,
+          callerIdId,
+          callerIdE164,
+          integrationLabel,
+        };
+      } catch {
+        telephony = null;
+      }
+    }
+
     return {
       id: user.id,
       email: user.email,
@@ -241,6 +345,7 @@ export class AuthService {
       registrationStatus: user.registrationStatus,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
+      telephony,
     };
   }
 
