@@ -203,7 +203,13 @@ export class TelephonyController {
   }
 
   @Get("health")
-  @RequirePermissions("tenant.telephony.manage", "platform.integrations.manage", "ops.live.view")
+  @RequirePermissions(
+    "tenant.telephony.manage",
+    "platform.integrations.manage",
+    "ops.live.view",
+    "agent.desktop",
+    "agent.dial",
+  )
   async health(@Query("integrationId") integrationId?: string) {
     const result = await this.telephony.testConnection(integrationId);
     return { success: true, data: result };

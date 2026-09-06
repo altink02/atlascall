@@ -18,6 +18,7 @@ import { BrandWordmark } from "@/components/marketing/brand-wordmark";
 import { AGENT_CRITICAL_UI } from "@/lib/telephony/sip-client";
 import { visibleAgentBottomNav, visibleNavForRole } from "@/lib/nav/app-nav";
 import { appHref, detectBasePathFromPathname, type AppBasePath } from "@/lib/nav/app-base-path";
+import { OpsStatusBanners } from "@/components/ops-status-banners";
 import styles from "./app-shell.module.css";
 
 type Props = {
@@ -220,6 +221,9 @@ export function AppShellLayout({
                 <Link href={settingsHref} role="menuitem" onClick={() => setMenuOpen(false)}>
                   {dict.nav.settings}
                 </Link>
+                <Link href={appHref(basePath, "/doctor")} role="menuitem" onClick={() => setMenuOpen(false)}>
+                  Doctor
+                </Link>
                 <Link href={securityHref} role="menuitem" onClick={() => setMenuOpen(false)}>
                   {dict.nav.settings} · Security
                 </Link>
@@ -238,6 +242,7 @@ export function AppShellLayout({
         </header>
         <div className={styles.content}>
           <div className={styles.contentInner}>
+            <OpsStatusBanners mode={mode} role={role} />
             <ToastProvider>{children}</ToastProvider>
           </div>
         </div>

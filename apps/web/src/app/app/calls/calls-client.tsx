@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import type { AuthMode } from "@/auth/session-config";
+import styles from "./calls.module.css";
 
 type CallEvent = {
   id: string;
@@ -34,6 +35,29 @@ function formatDuration(sec: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function formatTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso;
+  }
+}
+
+function diagnosticSummary(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+  const code = typeof d.code === "string" ? d.code : null;
+  const message = typeof d.message === "string" ? d.message : null;
+  const action =
+    typeof d.operatorAction === "string"
+      ? d.operatorAction
+      : typeof (d.diagnostic as { operatorAction?: string } | undefined)?.operatorAction === "string"
+        ? (d.diagnostic as { operatorAction: string }).operatorAction
+        : null;
+  const parts = [code, message, action].filter(Boolean);
+  return parts.length ? parts.join(" — ") : null;
+}
+
 export function CallsClient({ authMode }: Props) {
   const isLive = authMode === "real";
   const [calls, setCalls] = useState<CallRow[]>([]);
@@ -57,8 +81,15 @@ export function CallsClient({ authMode }: Props) {
           events: [
             {
               id: "e1",
+              phase: "invite",
+              detail: "Outbound INVITE",
+              sipStatus: null,
+              createdAt: new Date(Date.now() - 5000).toISOString(),
+            },
+            {
+              id: "e2",
               phase: "answered",
-              detail: "Demo",
+              detail: "Demo answer",
               sipStatus: 200,
               createdAt: new Date().toISOString(),
             },
@@ -147,45 +178,70 @@ export function CallsClient({ authMode }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {calls.map((c) => (
-                    <Fragment key={c.id}>
-                      <tr onClick={() => void toggleExpand(c.id)} style={{ cursor: "pointer" }}>
-                        <td>{c.status}</td>
-                        <td>{c.destination ?? c.toNumber ?? "—"}</td>
-                        <td>{c.provider ?? "—"}</td>
-                        <td>{formatDuration(c.durationSec ?? 0)}</td>
-                        <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>
-                          {c.requestId ?? "—"}
-                        </td>
-                      </tr>
-                      {expanded === c.id ? (
-                        <tr>
-                          <td colSpan={5}>
-                            <pre
-                              style={{
-                                margin: 0,
-                                padding: "0.75rem",
-                                overflow: "auto",
-                                maxHeight: "16rem",
-                                fontSize: "0.78rem",
-                                background: "color-mix(in srgb, var(--panel) 70%, transparent)",
-                                borderRadius: "0.5rem",
-                              }}
-                            >
-                              {JSON.stringify(
-                                {
-                                  diagnosticJson: detail?.diagnosticJson ?? c.diagnosticJson ?? null,
-                                  events: detail?.events ?? c.events ?? [],
-                                },
-                                null,
-                                2,
-                              )}
-                            </pre>
+                  {calls.map((c) => {
+                    const row = expanded === c.id ? (detail ?? c) : c;
+                    const events = [...(row.events ?? [])].sort(
+                      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+                    );
+                    const diagText = diagnosticSummary(row.diagnosticJson);
+                    return (
+                      <Fragment key={c.id}>
+                        <tr onClick={() => void toggleExpand(c.id)} style={{ cursor: "pointer" }}>
+                          <td>{c.status}</td>
+                          <td>{c.destination ?? c.toNumber ?? "—"}</td>
+                          <td>{c.provider ?? "—"}</td>
+                          <td>{formatDuration(c.durationSec ?? 0)}</td>
+                          <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>
+                            {c.requestId ?? "—"}
                           </td>
                         </tr>
-                      ) : null}
-                    </Fragment>
-                  ))}
+                        {expanded === c.id ? (
+                          <tr>
+                            <td colSpan={5}>
+                              <div className={styles.detail}>
+                                {diagText ? (
+                                  <p className={styles.diagSummary}>
+                                    <strong>Diagnostic</strong> {diagText}
+                                  </p>
+                                ) : (
+                                  <p className={styles.diagSummary}>
+                                    <strong>Diagnostic</strong> No structured diagnostic on this row.
+                                  </p>
+                                )}
+
+                                <h3 className={styles.timelineTitle}>Event timeline</h3>
+                                {events.length === 0 ? (
+                                  <p className={styles.emptyEvents}>No CallEvents recorded.</p>
+                                ) : (
+                                  <ol className={styles.timeline}>
+                                    {events.map((ev) => (
+                                      <li key={ev.id} className={styles.timelineItem}>
+                                        <span className={styles.time}>{formatTime(ev.createdAt)}</span>
+                                        <span className={styles.phase}>{ev.phase}</span>
+                                        {ev.sipStatus != null ? (
+                                          <span className={styles.sip}>SIP {ev.sipStatus}</span>
+                                        ) : null}
+                                        {ev.detail ? (
+                                          <span className={styles.evDetail}>{ev.detail}</span>
+                                        ) : null}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                )}
+
+                                {row.diagnosticJson != null ? (
+                                  <details className={styles.raw}>
+                                    <summary>Raw diagnostic JSON</summary>
+                                    <pre>{JSON.stringify(row.diagnosticJson, null, 2)}</pre>
+                                  </details>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

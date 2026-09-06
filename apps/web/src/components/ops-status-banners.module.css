@@ -1,0 +1,51 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+}
+
+.bannerDanger,
+.bannerWarn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--radius-sm, 0.45rem);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.bannerDanger {
+  background: color-mix(in srgb, var(--danger, #b91c1c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger, #b91c1c) 40%, var(--line, #d4d4d8));
+  color: var(--fg, #18181b);
+}
+
+.bannerWarn {
+  background: color-mix(in srgb, var(--warn, #d97706) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn, #d97706) 40%, var(--line, #d4d4d8));
+  color: var(--fg, #18181b);
+}
+
+.bannerDanger strong,
+.bannerWarn strong {
+  font-weight: 700;
+}
+
+.link {
+  margin-left: auto;
+  font-weight: 650;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .link {
+    margin-left: 0;
+    width: 100%;
+  }
+}
