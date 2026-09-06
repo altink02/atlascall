@@ -225,10 +225,14 @@ export class UdpSipUaClient implements SipUaClient {
 
   private async withDigest(
     method: string,
-    buildRequest: (authHeader?: string) => SipRequest,
+    buildRequest: (
+      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      cseq?: number,
+    ) => SipRequest,
     timeoutMs?: number,
   ): Promise<SipRequest> {
-    let response = await this.sendAsync(buildRequest(), timeoutMs);
+    let cseq = 1;
+    let response = await this.sendAsync(buildRequest(undefined, cseq), timeoutMs);
     const status = Number((response as { status?: number }).status ?? 0);
     if (status !== 401 && status !== 407) return response;
 
@@ -251,12 +255,12 @@ export class UdpSipUaClient implements SipUaClient {
       throw new Error(`SIP_AUTH_FAILED: could not parse digest challenge (${preview})`);
     }
 
-    const provisional = buildRequest();
+    const provisional = buildRequest(undefined, cseq);
     const uri =
       typeof provisional.uri === "string"
         ? provisional.uri
         : sipUri(this.config.username, this.config.domain);
-    const auth = buildDigestAuth(
+    const authValue = buildDigestAuth(
       method,
       uri,
       this.config.username,
@@ -264,11 +268,13 @@ export class UdpSipUaClient implements SipUaClient {
       challenge,
       this.nc++,
     );
-    const authHeaderName = status === 407 ? "proxy-authorization" : "authorization";
-    response = await this.sendAsync(buildRequest(auth), timeoutMs);
-    // Never log auth header values.
-    void authHeaderName;
-    void auth;
+    const authHeader: "authorization" | "proxy-authorization" =
+      status === 407 ? "proxy-authorization" : "authorization";
+    cseq += 1;
+    response = await this.sendAsync(
+      buildRequest({ header: authHeader, value: authValue }, cseq),
+      timeoutMs,
+    );
     return response;
   }
 
@@ -284,7 +290,10 @@ export class UdpSipUaClient implements SipUaClient {
 
     this.log(`REGISTER → ${this.config.domain}:${this.config.port} (${transport})`);
 
-    const build = (authorization?: string): SipRequest => ({
+    const build = (
+      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      cseq = 1,
+    ): SipRequest => ({
       method: "REGISTER",
       uri: registrar,
       headers: {
@@ -294,22 +303,23 @@ export class UdpSipUaClient implements SipUaClient {
           params: { tag: fromTag },
         },
         "call-id": callId,
-        cseq: { method: "REGISTER", seq: 1 },
+        cseq: { method: "REGISTER", seq: cseq },
         contact: [{ uri: this.localContact }],
         via: [
           {
             version: "2.0",
             protocol: this.usesTcp() ? "TCP" : "UDP",
             host: "127.0.0.1",
-            params: { branch, rport: undefined },
+            params: {
+              branch: cseq === 1 ? branch : `z9hG4bK${crypto.randomBytes(6).toString("hex")}`,
+              rport: undefined,
+            },
           },
         ],
         "max-forwards": 70,
         "user-agent": "ChezRelaisAK-SIP/1.0",
         expires: 300,
-        ...(authorization
-          ? { authorization }
-          : {}),
+        ...(auth ? { [auth.header]: auth.value } : {}),
       },
     });
 
@@ -358,7 +368,10 @@ export class UdpSipUaClient implements SipUaClient {
       "a=sendrecv",
     ].join("\r\n");
 
-    const build = (authorization?: string): SipRequest => ({
+    const build = (
+      auth?: { header: "authorization" | "proxy-authorization"; value: string },
+      cseq = 1,
+    ): SipRequest => ({
       method: "INVITE",
       uri: requestUri,
       version: "2.0",
@@ -369,20 +382,23 @@ export class UdpSipUaClient implements SipUaClient {
           params: { tag: fromTag },
         },
         "call-id": callId,
-        cseq: { method: "INVITE", seq: 1 },
+        cseq: { method: "INVITE", seq: cseq },
         contact: [{ uri: this.localContact }],
         via: [
           {
             version: "2.0",
             protocol: this.usesTcp() ? "TCP" : "UDP",
             host: "127.0.0.1",
-            params: { branch, rport: undefined },
+            params: {
+              branch: cseq === 1 ? branch : `z9hG4bK${crypto.randomBytes(6).toString("hex")}`,
+              rport: undefined,
+            },
           },
         ],
         "max-forwards": 70,
         "user-agent": "ChezRelaisAK-SIP/1.0",
         "content-type": "application/sdp",
-        ...(authorization ? { authorization } : {}),
+        ...(auth ? { [auth.header]: auth.value } : {}),
       },
       content: sdp,
     });
