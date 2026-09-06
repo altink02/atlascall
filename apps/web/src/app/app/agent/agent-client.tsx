@@ -1525,6 +1525,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                   if (callState === "idle") setCallState("dialing");
                 }}
                 onCallEnd={() => {
+                  const callId = currentCallIdRef.current;
+                  if (!callAnsweredRef.current && callId) {
+                    void autoWrapUnanswered(callId, "no_answer");
+                    return;
+                  }
                   setCallState("ending");
                   window.setTimeout(() => {
                     setCallState("idle");
