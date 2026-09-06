@@ -24,7 +24,7 @@ import { EntitlementService } from "../billing/entitlement.service.js";
 
 const prisma = new PrismaClient();
 
-const LIVE_NUMBER_DEFS = ["numbers.telnyx", "numbers.twilio"] as const;
+const LIVE_NUMBER_DEFS = ["numbers.telnyx", "numbers.twilio", "numbers.ovh"] as const;
 
 /** Demo DID catalog: on in test/dev unless explicitly disabled; off in production unless enabled. */
 function allowDemoNumbers(): boolean {
@@ -153,6 +153,37 @@ export class NumbersService {
             storeId: cfg.id,
           };
         }
+        if (cfg.definitionId === "numbers.ovh") {
+          const appKey = store.revealSecret(cfg.id, "appKey") ?? "";
+          const appSecret = store.revealSecret(cfg.id, "appSecret") ?? "";
+          const consumerKey = store.revealSecret(cfg.id, "consumerKey") ?? "";
+          if (!appKey || !appSecret || !consumerKey) continue;
+          const billingAccount = String(cfg.settings.billingAccount ?? "").trim() || undefined;
+          const endpoint = String(cfg.settings.endpoint ?? "ovh-eu").trim() || "ovh-eu";
+          const legalform = String(cfg.settings.legalform ?? "individual").trim() || "individual";
+          return {
+            provider: createNumberProvider({
+              type: "ovh",
+              ovh: {
+                appKey,
+                appSecret,
+                consumerKey,
+                endpoint,
+                ...(billingAccount ? { billingAccount } : {}),
+                contact: {
+                  legalform,
+                  city: String(cfg.settings.contactCity ?? "Paris").trim() || "Paris",
+                  zip: String(cfg.settings.contactZip ?? "75001").trim() || "75001",
+                  ...(cfg.settings.contactEmail
+                    ? { email: String(cfg.settings.contactEmail).trim() }
+                    : {}),
+                },
+              },
+            }),
+            definitionId: cfg.definitionId,
+            storeId: cfg.id,
+          };
+        }
       } catch {
         continue;
       }
@@ -172,7 +203,7 @@ export class NumbersService {
     throw new BadRequestException({
       code: "NO_NUMBER_PROVIDER",
       message:
-        "No DID provider configured. Enable Telnyx or Twilio under Integrations and add API credentials, or set ALLOW_DEMO_NUMBERS=true for the mock catalog.",
+        "No DID provider configured. Enable Telnyx, Twilio, or OVH under Integrations and add API credentials, or set ALLOW_DEMO_NUMBERS=true for the mock catalog.",
     });
   }
 
@@ -314,7 +345,13 @@ export class NumbersService {
           message: "That number is no longer available.",
         });
       }
-      if (msg.includes("CONFIG_REQUIRED") || msg.includes("NO_NUMBER_PROVIDER")) {
+      if (msg.includes("OVH_ORDER_PAYMENT_REQUIRED")) {
+        throw new BadRequestException({
+          code: "OVH_ORDER_PAYMENT_REQUIRED",
+          message: msg.replace(/^OVH_ORDER_PAYMENT_REQUIRED:\s*/, "").slice(0, 500),
+        });
+      }
+      if (msg.includes("CONFIG_REQUIRED") || msg.includes("NO_NUMBER_PROVIDER") || msg.includes("BILLING_ACCOUNT_REQUIRED")) {
         throw new BadRequestException({
           code: "NO_NUMBER_PROVIDER",
           message: "DID provider credentials are missing or invalid.",

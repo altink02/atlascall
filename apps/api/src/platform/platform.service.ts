@@ -3,6 +3,8 @@ import {
   ForbiddenException,
   NotFoundException,
   BadRequestException,
+  Inject,
+  Optional,
 } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -12,11 +14,15 @@ import type {
   ResetPasswordDto,
   UpdateOrganizationDto,
 } from './dto/platform.dto.js';
+import { AuthService } from '../auth/auth.service.js';
+import { isOrgOperable } from '../common/org-operable.js';
 
 const prisma = new PrismaClient();
 
 @Injectable()
 export class PlatformService {
+  constructor(@Optional() @Inject(AuthService) private readonly auth?: AuthService) {}
+
   private assertPlatform(role: string) {
     if (role !== 'PLATFORM_SUPER_ADMIN') {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Platform admin only' });
@@ -262,6 +268,14 @@ export class PlatformService {
     }
 
     await this.logAudit(adminId, 'ORG_UPDATED', 'Organization', orgId, dto as Record<string, unknown>);
+
+    const wasOperable = isOrgOperable(org);
+    const nowOperable = isOrgOperable(updated);
+    if (wasOperable && !nowOperable && this.auth) {
+      const revoked = await this.auth.revokeOrganizationAccess(orgId);
+      await this.logAudit(adminId, 'ORG_ACCESS_REVOKED', 'Organization', orgId, revoked);
+    }
+
     return updated;
   }
 

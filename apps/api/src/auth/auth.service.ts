@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -14,6 +14,10 @@ function jwtSecret(): string {
   return getJwtSecret();
 }
 const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
+
+function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 @Injectable()
 export class AuthService {
@@ -173,6 +177,10 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.active) {
       throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    if (!user.refreshTokenHash || user.refreshTokenHash !== hashRefreshToken(refreshToken)) {
+      throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid refresh token' });
     }
 
     if (user.organizationId) {
@@ -343,6 +351,11 @@ export class AuthService {
 
   private async storeRefreshToken(userId: string, token: string) {
     const payload = JSON.stringify({ userId, createdAt: Date.now() });
+    const tokenHash = hashRefreshToken(token);
+    await prisma.user
+      .update({ where: { id: userId }, data: { refreshTokenHash: tokenHash } })
+      .catch(() => undefined);
+
     if (this.redis) {
       try {
         await this.redis.setex(`refresh:${token}`, REFRESH_EXPIRY, payload);
@@ -355,6 +368,31 @@ export class AuthService {
       userId,
       expiresAt: Date.now() + REFRESH_EXPIRY * 1000,
     });
+  }
+
+  /** Clear refresh sessions + revoke API keys when an org is suspended. */
+  async revokeOrganizationAccess(organizationId: string): Promise<{ users: number; apiKeys: number }> {
+    const users = await prisma.user.findMany({
+      where: { organizationId },
+      select: { id: true },
+    });
+    const userIds = new Set(users.map((u) => u.id));
+
+    const userResult = await prisma.user.updateMany({
+      where: { organizationId },
+      data: { refreshTokenHash: null },
+    });
+
+    const keyResult = await prisma.apiKey.updateMany({
+      where: { organizationId, status: 'active' },
+      data: { status: 'revoked', revokedAt: new Date() },
+    });
+
+    for (const [token, mem] of this.memoryRefresh.entries()) {
+      if (userIds.has(mem.userId)) this.memoryRefresh.delete(token);
+    }
+
+    return { users: userResult.count, apiKeys: keyResult.count };
   }
 
   private async recordFailedLogin(email: string, ip: string) {

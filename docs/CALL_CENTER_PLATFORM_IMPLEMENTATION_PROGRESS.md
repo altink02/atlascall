@@ -67,10 +67,12 @@
 | Team delegated quotas | [x] | `Team.maxAgents`; sum capped by org agent quota; add-member enforced |
 | Notification preferences | [x] | Server `NotificationPreference`; Settings UI; create gated by prefs |
 | Background job queue | [x] | `BackgroundJob` + worker polls webhook retries (no Redis required) |
-| Live DID adapters (Twilio/Telnyx) | [x] | `createNumberProvider`; purchase persists `DidNumber`; quota `assertCanAssignDid`; OVH still stub |
+| Live DID adapters (Twilio/Telnyx) | [x] | `createNumberProvider`; purchase persists `DidNumber`; quota `assertCanAssignDid` |
+| OVH Telecom DID adapter | [x] | Signed OVH API; public zones/specificNumbers search; claim/order with payment URL honesty |
 | Wholesale / manual DID attach | [x] | `POST /numbers/attach`; E.164 normalize; Prisma + `DID_ATTACHED` audit; Numbers UI |
 | Audit CSV export | [x] | `GET /audit/export.csv`; Platform Audit tab export |
 | Org suspend enforcement | [x] | Shared `assertOrgOperable*`; login/refresh/JWT/API keys/wallet/dial blocked |
+| Suspend force-logout | [x] | On suspend transition: clear refresh hashes + revoke org API keys |
 | Recording retention purge | [x] | 90-day policy; `retainedUntil` index; worker purge; stream/get reject expired |
 
 ## Seed accounts (created by `runSeed`)
@@ -102,9 +104,9 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 14. Platform Clients: create reseller / assign parent; Agent pause uses break codes; dial blocked when paused
 15. Reports → Margin & usage charges; create VIEWER users on Users / Platform
 16. Settings → Notifications prefs; run `pnpm --filter @atlascall/worker run dev` for webhook retries
-17. Integrations → Telnyx/Twilio numbers: save keys + enable → Numbers catalog searches live; purchase writes Prisma DID
+17. Integrations → Telnyx/Twilio/OVH numbers: save keys + enable → Numbers catalog; OVH unpaid orders return payment URL (no fake assign)
 18. Numbers → Attach number (wholesale E.164); Platform Audit → Export audit CSV
-19. Suspend a client → login/API key/dial/wallet blocked; unsuspend restores access
+19. Suspend a client → sessions + API keys revoked; login/dial/wallet blocked; unsuspend restores after re-login
 20. Worker purge: expired recordings removed after 90 days (`pnpm --filter @atlascall/worker run dev`)
 
 ## Decisions
@@ -125,3 +127,5 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 14. Audit CSV is scoped (platform-wide vs tenant users) and capped at 5000 rows
 15. Org operable = not `manualSuspend` and status not `suspended`/`archived` (synced on platform update)
 16. Recording retention default is 90 days; worker purges expired rows + demo audio files
+17. OVH purchase never fakes assignment — unpaid orders return `OVH_ORDER_PAYMENT_REQUIRED` with checkout URL; re-purchase claims after payment
+18. Suspending an org revokes refresh tokens and active API keys (`ORG_ACCESS_REVOKED` audit)

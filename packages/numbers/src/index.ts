@@ -30,6 +30,9 @@ export type { TelnyxNumbersConfig } from "./telnyx-provider.js";
 
 export { WholesaleNumberProvider } from "./wholesale-provider.js";
 
+export { OvhNumberProvider } from "./ovh-provider.js";
+export type { OvhNumbersConfig } from "./ovh-provider.js";
+
 export { normalizeDidE164, inferDidMeta } from "./e164.js";
 
 export {

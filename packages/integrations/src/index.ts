@@ -136,9 +136,10 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     id: "numbers.ovh",
     category: "numbers",
     name: "OVH Telecom",
-    description: "Numéros FR via API OVH. Prêt à brancher — pas d’appel API tant que non configuré.",
+    description:
+      "Numéros FR via API OVH (zones + specificNumbers + order/claim). Nécessite AK/AS/CK + billingAccount.",
     docsUrl: "https://api.ovh.com/",
-    adapterImplemented: false,
+    adapterImplemented: true,
     fields: [
       {
         key: "appKey",
@@ -169,6 +170,43 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
         options: [
           { value: "ovh-eu", label: "OVH Europe" },
           { value: "ovh-ca", label: "OVH Canada" },
+        ],
+      },
+      {
+        key: "billingAccount",
+        label: "Telephony billing account",
+        type: "text",
+        required: true,
+        help: "OVH telephony billingAccount used to claim/order numbers",
+      },
+      {
+        key: "contactCity",
+        label: "Order contact city",
+        type: "text",
+        required: false,
+        placeholder: "Paris",
+      },
+      {
+        key: "contactZip",
+        label: "Order contact ZIP",
+        type: "text",
+        required: false,
+        placeholder: "75001",
+      },
+      {
+        key: "contactEmail",
+        label: "Order contact email",
+        type: "text",
+        required: false,
+      },
+      {
+        key: "legalform",
+        label: "Legal form",
+        type: "select",
+        required: false,
+        options: [
+          { value: "individual", label: "Individual" },
+          { value: "corporation", label: "Corporation" },
         ],
       },
     ],

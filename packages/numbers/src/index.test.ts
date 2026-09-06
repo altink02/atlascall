@@ -61,4 +61,20 @@ describe("@atlascall/numbers", () => {
       wholesale.purchase({ providerNumberId: "x", organizationId: "o" }),
     ).rejects.toThrow(/USE_ATTACH/);
   });
+
+  it("builds OVH provider from factory", async () => {
+    const { createNumberProvider, OvhNumberProvider } = await import("./index.js");
+    const ovh = createNumberProvider({
+      type: "ovh",
+      ovh: {
+        appKey: "ak",
+        appSecret: "as",
+        consumerKey: "ck",
+        endpoint: "ovh-eu",
+        billingAccount: "ba-test",
+      },
+    });
+    expect(ovh).toBeInstanceOf(OvhNumberProvider);
+    expect(ovh.name).toBe("ovh");
+  });
 });
