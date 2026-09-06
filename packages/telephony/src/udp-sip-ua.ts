@@ -356,9 +356,16 @@ export class UdpSipUaClient implements SipUaClient {
     ].join("\r\n");
 
     // Prefer per-call CLI (integrations / dialer / agent), then trunk config / env.
-    const callerId =
+    // Never put destination in From (From=To often → CommPeak 503).
+    let callerId =
       normalizeSipCallerId(options?.callerId, this.config.username) ??
       this.outboundCallerId();
+    const destNorm = destination.replace(/[\s()-]/g, "");
+    const destE164 = destNorm.startsWith("+") ? destNorm : `+${destNorm.replace(/\D/g, "")}`;
+    if (callerId && callerId === destE164) {
+      this.log(`refusing From=To CLI ${callerId}; using SIP username From`);
+      callerId = null;
+    }
     const identityHeaders: Record<string, unknown> = {};
     // CommPeak Allowed Caller IDs inspect From — put E.164 digits there when we have a real CLI.
     const fromUser = callerId ? callerId.replace(/^\+/, "") : this.config.username;

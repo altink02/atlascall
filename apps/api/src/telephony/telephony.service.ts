@@ -27,29 +27,48 @@ const prisma = new PrismaClient();
 /** Seeded demo numbers — never use as live CommPeak From / Allowed Caller ID. */
 const DEMO_CLI_E164 = new Set(["+33158990001", "+33000000000"]);
 
-/**
- * Default live CLI when the request omits callerId and SIP_CALLER_ID is unset.
- * Must be an Allowed / verified Caller ID on the CommPeak SIP account.
- */
-const DEFAULT_LIVE_CALLER_ID = "+38344425648";
+function normalizeE164Phone(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const compact = raw.trim().replace(/[\s()-]/g, "");
+  if (!compact) return null;
+  const normalized = compact.startsWith("+")
+    ? compact
+    : `+${compact.replace(/\D/g, "")}`;
+  return /^\+[1-9]\d{6,14}$/.test(normalized) ? normalized : null;
+}
 
 function isLiveCallerId(e164: string | null | undefined): boolean {
-  if (!e164) return false;
-  const compact = e164.trim().replace(/[\s()-]/g, "");
-  const normalized = compact.startsWith("+") ? compact : `+${compact.replace(/\D/g, "")}`;
+  const normalized = normalizeE164Phone(e164);
+  if (!normalized) return false;
   if (DEMO_CLI_E164.has(normalized)) return false;
-  if (!/^\+[1-9]\d{6,14}$/.test(normalized)) return false;
   // SIP usernames are not phone CLIs
   if (normalized === process.env.SIP_USERNAME?.trim()) return false;
+  if (normalized.replace(/^\+/, "") === process.env.SIP_USERNAME?.trim()) return false;
   return true;
 }
 
+/** Env SIP_CALLER_ID only — never hardcode a test destination as From. */
 function resolveDefaultCallerId(): string | null {
   const envCli = (process.env.SIP_CALLER_ID ?? "").trim();
-  if (isLiveCallerId(envCli)) {
-    return envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
+  if (!isLiveCallerId(envCli)) return null;
+  return normalizeE164Phone(envCli);
+}
+
+/** Destination ≠ CLI. Using the same E.164 as From and To often yields CommPeak SIP 503. */
+function resolveOutboundCallerId(
+  requested: string | null | undefined,
+  destination: string,
+): string | null {
+  const dest = normalizeE164Phone(destination);
+  let callerId = isLiveCallerId(requested) ? normalizeE164Phone(requested) : null;
+  if (!callerId) callerId = resolveDefaultCallerId();
+  if (callerId && dest && callerId === dest) {
+    console.warn(
+      `[telephony] refusing From=To (${callerId}); omitting phone CLI so CommPeak SIP-account default applies`,
+    );
+    return null;
   }
-  return isLiveCallerId(DEFAULT_LIVE_CALLER_ID) ? DEFAULT_LIVE_CALLER_ID : null;
+  return callerId;
 }
 
 
@@ -61,7 +80,7 @@ export type OutboundCallInput = {
   integrationId?: string | undefined;
   organizationId?: string | null | undefined;
   agentId?: string | null | undefined;
-  /** Omit or null → env SIP_CALLER_ID or default +38344425648 (CommPeak Allowed CLI). */
+  /** Omit or null → env SIP_CALLER_ID if set and ≠ destination; else CommPeak account default. */
   callerId?: string | null | undefined;
   leadId?: string | null | undefined;
   campaignId?: string | null | undefined;
@@ -287,7 +306,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     let integrationId = input.integrationId ?? null;
     let callerId = input.callerId ?? null;
 
-    // Platform admins often have no org — use env / default live CLI (never seeded demo +33).
+    // Platform admins often have no org — use env SIP_CALLER_ID only (never a hardcoded test dest).
     if (!callerId && !input.organizationId) {
       callerId = resolveDefaultCallerId();
     }
@@ -535,14 +554,10 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Never send seeded demo CLIs on a live CommPeak trunk.
-    // Prefer SIP_CALLER_ID / DEFAULT_LIVE_CALLER_ID (+38344425648) so From is a
-    // verified Allowed Caller ID. Docs: https://docs.commpeak.com/docs/configuring-sip-accounts
-    if (callerId && !isLiveCallerId(callerId)) {
-      callerId = null;
-    }
-    if (!callerId) {
-      callerId = resolveDefaultCallerId();
-    }
+    // Never From=To (common misconfig when test destination was hardcoded as default CLI).
+    // Prefer SIP_CALLER_ID when it is a real Allowed CLI distinct from destination.
+    // Docs: https://docs.commpeak.com/docs/configuring-sip-accounts
+    callerId = resolveOutboundCallerId(callerId, input.destination);
 
     let estimatedCents = 0;
     let rateId: string | null = null;

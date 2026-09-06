@@ -22,6 +22,7 @@ import {
 } from "@/demo/agent-data";
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
 import { AgentNotes } from "@/components/agent-notes";
+import { MediaDiagnosticsPanel } from "@/components/telephony/media-diagnostics-panel";
 import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
 import { formatDialError } from "@/lib/telephony/format-dial-error";
 import {
@@ -1485,6 +1486,20 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 </div>
                 <div className={styles.cardBody}>
                   <Dialer authMode={authMode} destination={lead.phone} />
+                </div>
+              </div>
+            ) : null}
+
+            {authMode === "real" ? (
+              <div className={styles.card} data-testid="agent-media-diagnostics">
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>Mic / speakers check</h2>
+                </div>
+                <div className={styles.cardBody}>
+                  <p className={styles.wrapupHint}>
+                    Browser devices only — SIP talk path is still MEDIA_UNAVAILABLE until the media bridge ships.
+                  </p>
+                  <MediaDiagnosticsPanel />
                 </div>
               </div>
             ) : null}

@@ -153,9 +153,9 @@ See also `docs/LIVE_MODE_FAKE_FEATURE_AUDIT.md` (detailed file list).
 |-------|--------|
 | API health | OK on Render when awake |
 | SIP REGISTER TCP | Healthy with account `9z6eosso` |
-| SIP INVITE to `+38344425648` | **503** after digest (CommPeak reject / routing / CLI / plan) |
-| Agent media | Not implemented |
-| Structured error | Partial (`provider_unavailable` / SIP 503) |
+| SIP INVITE to `+38344425648` | **503** after digest (CommPeak reject / routing / CLI / plan). App no longer sets From=To via hardcoded default CLI. |
+| Agent media | Diagnostics panel on agent desk; talk path not implemented |
+| Structured error | Status poll returns `diagnostic.operatorAction` |
 | CommPeak portal | Operator must check Failed SIP Calls, Allowed Caller IDs, tech prefix, balance |
 
 ---
