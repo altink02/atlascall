@@ -47,6 +47,18 @@ export class IntegrationsService implements OnModuleInit {
     return this.store.upsertDurable(input);
   }
 
+  /** Platform-only: reveal sealed secrets so global admin can see SIP password. */
+  revealSecrets(id: string) {
+    const pub = this.store.getPublic(id);
+    const secrets = this.store.revealAllSecrets(id);
+    return {
+      id: pub.id,
+      definitionId: pub.definitionId,
+      settings: pub.settings,
+      secrets,
+    };
+  }
+
   async assignTrunk(organizationId: string, definitionId: string, enabled = true) {
     return this.store.assignToOrganization({ organizationId, definitionId, enabled });
   }

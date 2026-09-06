@@ -1,4 +1,5 @@
 export type SipClientConfig = {
+  /** True when live outbound should use the server dialer (not browser SIP UA). */
   configured: boolean;
   /** Never includes password — server dial APIs own credentials. */
   wsUrl?: string;
@@ -12,14 +13,10 @@ export type SipClientConfig = {
 
 export type SipEnv = Record<string, string | undefined>;
 
-function present(value: string | undefined): string {
-  return (value ?? "").trim();
-}
-
 /**
  * Softphone bootstrap for the browser.
- * NEVER returns SIP passwords. Browser softphone is not used for live carrier dial;
- * agents/admins place calls through authenticated server APIs.
+ * NEVER returns SIP passwords. Live carrier dial uses authenticated server APIs.
+ * Real mode reports dialMode=server so the UI does not show a false "SIP not configured" block.
  */
 export function buildSipClientConfig(
   authMode: string | undefined,
@@ -28,6 +25,5 @@ export function buildSipClientConfig(
   if (authMode !== "real") {
     return { configured: false };
   }
-  // Intentionally do not expose carrier credentials to the browser.
-  return { configured: false, dialMode: "server" };
+  return { configured: true, dialMode: "server" };
 }

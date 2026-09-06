@@ -34,6 +34,13 @@ export class IntegrationsController {
     return this.integrations.get(id);
   }
 
+  /** Platform global admin only — returns plaintext SIP/password secrets. */
+  @Get(":id/secrets")
+  @RequirePermissions('platform.integrations.manage')
+  revealSecrets(@Param("id") id: string) {
+    return this.integrations.revealSecrets(id);
+  }
+
   @Put(":id")
   @RequirePermissions('platform.integrations.manage', 'tenant.telephony.manage')
   upsert(

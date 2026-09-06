@@ -330,7 +330,10 @@ export class IntegrationStore {
     await this.persistRow(row);
   }
 
-  /** Hydrate CommPeak (and related) from SIP_* env when DB/file has no row yet. */
+  /** Hydrate CommPeak (and related) from SIP_* env when DB/file has no row yet.
+   *  When the saved username matches env, refresh the password from env so Render
+   *  credential rotations apply after redeploy.
+   */
   async seedFromEnv(): Promise<void> {
     const username = process.env.SIP_USERNAME?.trim();
     const password = process.env.SIP_PASSWORD?.trim();
@@ -338,33 +341,56 @@ export class IntegrationStore {
 
     const store = this.read();
     const existing = store.rows["sip.commpeak"];
-    const alreadyConfigured =
-      existing?.enabled &&
-      Object.keys(existing.sealedSecrets).length > 0 &&
-      Boolean(existing.settings.username);
-    if (alreadyConfigured) return;
+    const settings = {
+      domain: process.env.SIP_DOMAIN?.trim() || "sip.commpeak.com",
+      port: process.env.SIP_PORT?.trim() || "5060",
+      transport: process.env.SIP_TRANSPORT?.trim() || "tcp",
+      username,
+      wsUrl: process.env.SIP_WS_URL?.trim() || "wss://sip.commpeak.com:7443",
+    };
+
+    if (existing?.enabled && Object.keys(existing.sealedSecrets).length > 0) {
+      const existingUser = String(existing.settings.username ?? "").trim();
+      if (existingUser && existingUser !== username) return;
+      await this.upsertDurable({
+        definitionId: "sip.commpeak",
+        enabled: true,
+        settings: { ...existing.settings, ...settings },
+        secrets: { password },
+      });
+      return;
+    }
 
     await this.upsertDurable({
       definitionId: "sip.commpeak",
       enabled: true,
-      settings: {
-        domain: process.env.SIP_DOMAIN?.trim() || "sip.commpeak.com",
-        port: process.env.SIP_PORT?.trim() || "5060",
-        transport: process.env.SIP_TRANSPORT?.trim() || "tcp",
-        username,
-        wsUrl: process.env.SIP_WS_URL?.trim() || "wss://sip.commpeak.com:7443",
-      },
+      settings,
       secrets: { password },
     });
   }
 
-  /** Internal — adapters will call this later. Not exposed on HTTP. */
   revealSecret(id: string, key: string): string | undefined {
     const store = this.read();
     const row = store.rows[id];
     const sealed = row?.sealedSecrets[key];
     if (!sealed) return undefined;
     return unsealSecret(sealed, this.pepper);
+  }
+
+  /** Platform admin: return plaintext secrets for a trunk (never for tenants). */
+  revealAllSecrets(id: string): Record<string, string> {
+    const store = this.read();
+    const row = store.rows[id];
+    if (!row) return {};
+    const out: Record<string, string> = {};
+    for (const [k, sealed] of Object.entries(row.sealedSecrets)) {
+      try {
+        out[k] = unsealSecret(sealed, this.pepper);
+      } catch {
+        /* skip corrupt */
+      }
+    }
+    return out;
   }
 
   private toPublic(storeId: string, row: StoredRow): IntegrationConfigPublic {

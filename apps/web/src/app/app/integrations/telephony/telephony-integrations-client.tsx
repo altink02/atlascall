@@ -148,6 +148,25 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
           return first.id;
         });
         applyCredentialsFrom(first);
+        const revealId = first.id;
+        const secRes = await fetch(
+          `/api/proxy/admin/integrations/${encodeURIComponent(revealId)}/secrets`,
+          { cache: "no-store" },
+        );
+        if (secRes.ok) {
+          const secJson = (await secRes.json().catch(() => null)) as {
+            secrets?: Record<string, string>;
+            data?: { secrets?: Record<string, string>; settings?: Record<string, string | boolean> };
+            settings?: Record<string, string | boolean>;
+          } | null;
+          const secrets = secJson?.secrets ?? secJson?.data?.secrets ?? {};
+          const settings = secJson?.settings ?? secJson?.data?.settings;
+          if (settings?.username) setUsername(String(settings.username));
+          if (secrets.password) {
+            setPassword(secrets.password);
+            setPasswordSaved(true);
+          }
+        }
       }
 
       const healthRes = await fetch(
@@ -355,12 +374,12 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
                 {passwordSaved ? <em className={styles.savedBadge}> saved</em> : null}
               </span>
               <input
-                type="password"
+                type="text"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
+                autoComplete="off"
                 disabled={!isLive || saving}
-                placeholder={passwordSaved ? "•••••••• (leave blank to keep)" : "SIP password"}
+                placeholder={passwordSaved ? "Loaded from server — edit to change" : "SIP password"}
               />
             </label>
             <label className={styles.field}>

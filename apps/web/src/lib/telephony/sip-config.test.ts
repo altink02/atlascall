@@ -15,9 +15,9 @@ describe("buildSipClientConfig", () => {
     expect(buildSipClientConfig("demo", FULL_ENV)).toEqual({ configured: false });
   });
 
-  it("never returns SIP password even when env is fully set", () => {
+  it("marks real mode as server dial without exposing password", () => {
     const cfg = buildSipClientConfig("real", FULL_ENV);
-    expect(cfg.configured).toBe(false);
+    expect(cfg.configured).toBe(true);
     expect(cfg.dialMode).toBe("server");
     expect("password" in cfg).toBe(false);
     expect(JSON.stringify(cfg)).not.toContain("secret");

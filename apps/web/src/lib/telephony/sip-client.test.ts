@@ -6,7 +6,7 @@ import {
 } from "./sip-client.js";
 
 describe("sip-client", () => {
-  it("never accepts password-bearing payloads as configured", () => {
+  it("strips password-bearing payloads to server dial mode", () => {
     expect(
       parseSipConfigPayload({
         success: true,
@@ -18,17 +18,23 @@ describe("sip-client", () => {
           password: "secret",
         },
       }),
-    ).toEqual({ configured: false, dialMode: "server" });
+    ).toEqual({ configured: true, dialMode: "server" });
   });
 
-  it("parses server dial mode without secrets", () => {
+  it("parses server dial mode as ready for outbound", () => {
     expect(
       parseSipConfigPayload({ success: true, data: { configured: false, dialMode: "server" } }),
-    ).toEqual({ configured: false, dialMode: "server" });
+    ).toEqual({ configured: true, dialMode: "server" });
   });
 
-  it("blocks browser softphone in real mode always", () => {
-    expect(isRealModeBlocked("real", { status: "ok", config: { configured: false } })).toBe(true);
+  it("does not block real mode when dialMode is server", () => {
+    expect(
+      isRealModeBlocked("real", {
+        status: "ok",
+        config: { configured: true, dialMode: "server" },
+      }),
+    ).toBe(false);
+    expect(isRealModeBlocked("real", { status: "unauthorized", config: null })).toBe(true);
     expect(isRealModeBlocked("demo", { status: "ok", config: { configured: false } })).toBe(false);
   });
 

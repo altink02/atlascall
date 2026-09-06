@@ -48,9 +48,11 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
       if (/\/assign$/.test(path)) {
         return can(role, "platform.integrations.manage") || role === "PLATFORM_SUPER_ADMIN";
       }
+      // /secrets is platform-only on the API; proxy still allows the GET attempt.
       return (
         can(role, "platform.integrations.manage") ||
-        can(role, "tenant.telephony.manage")
+        can(role, "tenant.telephony.manage") ||
+        role === "PLATFORM_SUPER_ADMIN"
       );
     }
     return (

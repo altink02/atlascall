@@ -240,6 +240,14 @@ export function SoftphonePanel({
       } catch {
         return;
       }
+      // Server trunk: parent owns the live call; softphone only reflects intent.
+      if (sipConfig?.dialMode === "server") {
+        if (!onDialIntent) return;
+        setLineError(null);
+        setCallState("connecting");
+        onCallStart?.();
+        return;
+      }
       if (sipConfig?.configured) void startSipCall();
       else if (allowSimulation) simulateCall();
     })();
@@ -252,6 +260,7 @@ export function SoftphonePanel({
     simulateCall,
     allowSimulation,
     onDialIntent,
+    onCallStart,
   ]);
 
   const endCall = useCallback(() => {
@@ -289,7 +298,7 @@ export function SoftphonePanel({
   const onCall = callState !== "idle" && callState !== "ended";
   const badgeLabel = realModeBlocked
     ? blockedCopy(labels, result)
-    : sipReady
+    : sipConfig?.dialMode === "server" || sipReady
       ? labels.sipReady
       : labels.sipSimulated;
 

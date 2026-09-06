@@ -39,26 +39,33 @@ export function parseSipConfigPayload(json: unknown): SipClientConfig | null {
   if (typeof data.configured !== "boolean") return null;
   // Passwords are never accepted from the wire — server dial owns credentials.
   if ("password" in data && data.password) {
-    return { configured: false, dialMode: "server" };
+    return { configured: true, dialMode: "server" };
   }
-  if (!data.configured) {
-    return {
-      configured: false,
-      ...(data.dialMode === "server" ? { dialMode: "server" as const } : {}),
-    };
+  const dialMode = data.dialMode === "server" ? ("server" as const) : undefined;
+  // Server dial path: treat as ready for outbound (browser UA stays unused).
+  if (dialMode === "server") {
+    return { configured: true, dialMode };
   }
-  return { configured: false, dialMode: "server" };
+  return {
+    configured: Boolean(data.configured),
+    ...(dialMode ? { dialMode } : {}),
+  };
 }
 
-/** Softphone UA is never used for live carrier dial; agents use server APIs. */
+/**
+ * Block the softphone UI only when auth/config fetch failed.
+ * Real mode uses server dial — missing browser SIP secrets is NOT a block.
+ */
 export function isRealModeBlocked(
   authMode: SoftphoneAuthMode,
   result: Pick<SipLoadResult, "status" | "config">,
 ): boolean {
   if (authMode !== "real") return false;
-  // Real mode always blocks browser SIP UA (no secrets in browser).
-  void result;
-  return true;
+  if (result.config?.dialMode === "server") return false;
+  if (result.status === "unauthorized") return true;
+  if (result.status === "timeout" || result.status === "network") return true;
+  if (result.status === "malformed" || result.status === "http") return true;
+  return false;
 }
 
 export function allowSoftphoneSimulation(authMode: SoftphoneAuthMode): boolean {

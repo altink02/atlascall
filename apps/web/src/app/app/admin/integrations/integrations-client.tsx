@@ -216,7 +216,28 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
     }
     setFormSecrets({});
     setMessage("");
-  }, [selectedDef, selectedCfg]);
+
+    if (!isLive || !selectedCfg) return;
+    const storeId = selectedCfg.id;
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch(`${API}/admin/integrations/${encodeURIComponent(storeId)}/secrets`, {
+        cache: "no-store",
+      });
+      if (!res.ok || cancelled) return;
+      const json = (await res.json().catch(() => null)) as {
+        secrets?: Record<string, string>;
+        data?: { secrets?: Record<string, string> };
+      } | null;
+      const secrets = json?.secrets ?? json?.data?.secrets ?? {};
+      if (!cancelled && Object.keys(secrets).length) {
+        setFormSecrets(secrets);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDef, selectedCfg, isLive]);
 
   const selectProvider = useCallback((id: string) => {
     setSelectedId(id);
@@ -504,7 +525,13 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
                       </label>
                     ) : (
                       <input
-                        type={field.type === "password" ? "password" : "text"}
+                        type={
+                          field.secret && formSecrets[field.key]
+                            ? "text"
+                            : field.type === "password"
+                              ? "password"
+                              : "text"
+                        }
                         placeholder={
                           field.secret && selectedCfg?.secretsConfigured.includes(field.key)
                             ? "••••••••"

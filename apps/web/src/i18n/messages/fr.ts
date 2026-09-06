@@ -730,7 +730,7 @@ const fr = {
     callbackIn1h: "Dans 1 h",
     callbackIn3h: "Dans 3 h",
     callbackTomorrow: "Demain 10h",
-    sipLive: "SIP navigateur",
+    sipLive: "Tronc serveur",
     sipSimulated: "Ligne simulée",
     transferSoon: "Le transfert exige une connexion téléphonie live (indisponible en démo).",
     dtmfSoon: "Le clavier DTMF exige un appel live (indisponible en démo).",
@@ -770,7 +770,8 @@ const fr = {
     deskSubtitle: "Appel · Script · Qualification",
     openAutodialer: "File campagne",
     lineLabel: "Ligne",
-    sipRequired: "SIP n’est pas configuré. Les appels live sont bloqués tant que SIP_WS_URL, SIP_DOMAIN, SIP_USERNAME et SIP_PASSWORD ne sont pas définis.",
+    sipRequired:
+      "Les appels live passent par le tronc SIP serveur. Ouvrez SIP & test calls, enregistrez user/mot de passe CommPeak, puis Test SIP registration.",
     sipConfigError: "Impossible de charger la configuration SIP.",
     sipUnauthorized: "Session expirée. Reconnectez-vous pour utiliser le softphone.",
     sipTimeout: "Délai dépassé pour la configuration SIP.",

@@ -730,7 +730,7 @@ const en = {
     callbackIn1h: "In 1 hour",
     callbackIn3h: "In 3 hours",
     callbackTomorrow: "Tomorrow 10:00",
-    sipLive: "Browser SIP",
+    sipLive: "Server trunk",
     sipSimulated: "Simulated line",
     transferSoon: "Transfer requires a live telephony connection (not available in demo).",
     dtmfSoon: "DTMF keypad requires a live call (not available in demo).",
@@ -770,7 +770,8 @@ const en = {
     deskSubtitle: "Call · Script · Disposition",
     openAutodialer: "Campaign queue",
     lineLabel: "Line",
-    sipRequired: "SIP is not configured. Live calling is blocked until SIP_WS_URL, SIP_DOMAIN, SIP_USERNAME, and SIP_PASSWORD are set.",
+    sipRequired:
+      "Live calling uses the server SIP trunk. Open SIP & test calls, save CommPeak username/password, then Test SIP registration.",
     sipConfigError: "Could not load SIP configuration.",
     sipUnauthorized: "Session expired. Sign in again to use the softphone.",
     sipTimeout: "SIP configuration timed out.",

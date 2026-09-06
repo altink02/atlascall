@@ -730,7 +730,7 @@ const sq = {
     callbackIn1h: "Në 1 orë",
     callbackIn3h: "Në 3 orë",
     callbackTomorrow: "Nesër 10:00",
-    sipLive: "SIP në shfletues",
+    sipLive: "Trunk server",
     sipSimulated: "Linjë e simuluar",
     transferSoon: "Transferimi kërkon lidhje telefonie live (jo në demo).",
     dtmfSoon: "DTMF kërkon thirrje live (jo në demo).",
@@ -770,7 +770,8 @@ const sq = {
     deskSubtitle: "Thirrje · Script · Disposition",
     openAutodialer: "Radha e fushatës",
     lineLabel: "Linja",
-    sipRequired: "SIP nuk është konfiguruar. Thirrjet live bllokohen derisa SIP_WS_URL, SIP_DOMAIN, SIP_USERNAME dhe SIP_PASSWORD të vendosen.",
+    sipRequired:
+      "Thirrjet live përdorin trunk SIP në server. Hapni SIP & test calls, ruani user/fjalëkalimin CommPeak, pastaj Test SIP registration.",
     sipConfigError: "Nuk u ngarkua konfigurimi SIP.",
     sipUnauthorized: "Sesioni skadoi. Hyni sërish për të përdorur softphone.",
     sipTimeout: "Koha e konfigurimit SIP skadoi.",

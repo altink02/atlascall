@@ -53,6 +53,20 @@ export class CallerIdsService {
 
   async list(userRole: string, userOrgId: string | null, query: unknown) {
     const dto = ListCallerIdsSchema.parse(query);
+    // Platform admin with no org context: list all CLIs (dialer / numbers pages).
+    if (userRole === 'PLATFORM_SUPER_ADMIN' && !dto.orgId && !userOrgId) {
+      const items = await prisma.callerId.findMany({
+        orderBy: [{ isDefault: 'desc' }, { label: 'asc' }, { e164: 'asc' }],
+        take: 500,
+      });
+      return {
+        items: items.map((row) => ({
+          ...row,
+          usedByCount: 0,
+          usedByPreview: [] as string[],
+        })),
+      };
+    }
     const organizationId = this.resolveOrganizationId(userRole, userOrgId, dto.orgId);
     const items = await prisma.callerId.findMany({
       where: { organizationId },
