@@ -725,6 +725,10 @@ export type Dictionary = {
     adminBanner: string;
     demoSimulatedCall: string;
     dispositionSaved: string;
+    autoNoAnswerSaved: string;
+    autoBusySaved: string;
+    autoNoAnswerNext: string;
+    autoBusyNext: string;
     callbackScheduled: string;
     quickCallback: string;
     callbackIn1h: string;
@@ -806,6 +810,8 @@ export type Dictionary = {
     moreLeads: string;
     interested: string;
     callback: string;
+    notInterested: string;
+    doNotCall: string;
     noAnswer: string;
     busy: string;
     modeManual: string;

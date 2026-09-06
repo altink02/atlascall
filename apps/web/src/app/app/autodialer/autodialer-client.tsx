@@ -11,6 +11,11 @@ import { useDictionary } from "@/i18n/client-dict";
 import { t } from "@/i18n/format";
 import type { AuthMode } from "@/auth/session-config";
 import { mapApiCampaign, proxyJson, type ApiCampaign } from "@/lib/live-api";
+import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
+import {
+  dispositionForUnansweredStatus,
+  isAnsweredTelephonyStatus,
+} from "@/lib/telephony/auto-disposition";
 
 type DialState = "idle" | "queued" | "dialing" | "ringing" | "connected" | "failed";
 
@@ -44,6 +49,13 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
   const [loading, setLoading] = useState(isLive);
   const [telephonyHint, setTelephonyHint] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const callAnsweredRef = useRef(false);
+  const autoWrappingRef = useRef(false);
+  const campaignIdRef = useRef(campaignId);
+  campaignIdRef.current = campaignId;
+  const dialStateRef = useRef(dialState);
+  dialStateRef.current = dialState;
+  const autoContinueRef = useRef(true);
 
   const loadCampaign = useCallback(async () => {
     if (!isLive) return;
@@ -104,6 +116,86 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
     };
   }, [dialState]);
 
+  const handleDisposition = async (
+    disposition: string,
+    opts?: { autoNext?: boolean; silent?: boolean; callId?: string | null },
+  ) => {
+    const callId = opts?.callId ?? currentCallId;
+    if (isLive && callId) {
+      await proxyJson("dialer/wrap-up", {
+        method: "POST",
+        body: JSON.stringify({ callId, disposition }),
+      });
+    }
+    setDialState("idle");
+    setCurrentLead(null);
+    setCurrentCallId(null);
+    callAnsweredRef.current = false;
+    if (isLive) void loadCampaign();
+    if (!opts?.silent) {
+      if (disposition === "busy") notify("Busy — saved, next lead…", "info");
+      else if (disposition === "no_answer") notify("No answer — saved, next lead…", "info");
+    }
+    const shouldNext = opts?.autoNext !== false && autoContinueRef.current && isLive;
+    if (shouldNext) {
+      window.setTimeout(() => {
+        if (dialStateRef.current === "idle") void startQueueRef.current();
+      }, 500);
+    }
+  };
+
+  const autoWrapUnanswered = async (callId: string, disposition: "busy" | "no_answer") => {
+    if (autoWrappingRef.current) return;
+    autoWrappingRef.current = true;
+    try {
+      setFailedCount((c) => c + 1);
+      setDialState("failed");
+      await handleDisposition(disposition, { autoNext: true, silent: false, callId });
+    } finally {
+      autoWrappingRef.current = false;
+    }
+  };
+
+  const startQueueRef = useRef<() => Promise<void>>(async () => undefined);
+
+  useEffect(() => {
+    if (!isLive || !currentCallId) return;
+    if (dialState !== "dialing" && dialState !== "ringing" && dialState !== "queued") return;
+    const ac = new AbortController();
+    const callId = currentCallId;
+    void pollTestCallStatus({
+      callId,
+      signal: ac.signal,
+      intervalMs: 2500,
+      onStatus: (status) => {
+        if (isAnsweredTelephonyStatus(status)) {
+          callAnsweredRef.current = true;
+          setDialState("connected");
+          setConnectedCount((c) => c + 1);
+          return false;
+        }
+        const unanswered = dispositionForUnansweredStatus(status);
+        if (unanswered && !callAnsweredRef.current) {
+          void autoWrapUnanswered(callId, unanswered);
+          return false;
+        }
+        if (status === "failed" || status === "ended" || status === "completed") {
+          if (!callAnsweredRef.current) {
+            void autoWrapUnanswered(callId, "no_answer");
+          } else {
+            setDialState("idle");
+            setCurrentCallId(null);
+          }
+          return false;
+        }
+        setDialState("ringing");
+        return true;
+      },
+    });
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLive, currentCallId, dialState]);
+
   const startQueue = async () => {
     if (isLive) {
       if (!campaignId) {
@@ -111,6 +203,7 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
         return;
       }
       setDialState("queued");
+      callAnsweredRef.current = false;
       const res = await proxyJson<{
         blocked?: boolean;
         reasons?: string[];
@@ -155,34 +248,21 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
       setCurrentCallId(data.call.id);
       setCallCount((c) => c + 1);
 
-      const st = data.call.status;
-      if (st === "answered" || data.provider?.status === "answered") {
+      const st = data.call.status ?? data.provider?.status ?? "";
+      if (isAnsweredTelephonyStatus(st)) {
+        callAnsweredRef.current = true;
         setDialState("connected");
         setConnectedCount((c) => c + 1);
-      } else if (st === "ringing" || data.provider?.status === "ringing") {
-        setDialState("ringing");
-        window.setTimeout(() => {
-          setDialState("connected");
-          setConnectedCount((c) => c + 1);
-        }, 2000);
-      } else if (st === "failed" || st === "busy" || st === "no_answer") {
-        setDialState("failed");
-        setFailedCount((c) => c + 1);
-        window.setTimeout(() => {
-          setDialState("idle");
-          setCurrentLead(null);
-          setCurrentCallId(null);
-          void loadCampaign();
-        }, 800);
+      } else if (st === "busy" || st === "no_answer" || st === "failed") {
+        void autoWrapUnanswered(data.call.id, st === "busy" ? "busy" : "no_answer");
       } else {
-        setDialState("connected");
-        setConnectedCount((c) => c + 1);
+        setDialState("ringing");
       }
       setQueueSize((q) => Math.max(0, q - 1));
       return;
     }
 
-    // Demo mode
+    // Demo mode — sometimes simulate no-answer so agents see auto-disposition
     const lead = DEMO_LEADS[Math.max(0, DEMO_LEADS.length - queueSize)] ?? DEMO_LEADS[0];
     if (queueSize <= 0 || !lead) return;
     setDialState("queued");
@@ -191,41 +271,61 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
       setDialState("dialing");
       window.setTimeout(() => {
         setDialState("ringing");
+        const noAnswer = queueSize % 3 === 0;
         window.setTimeout(() => {
-          setDialState("connected");
           setCallCount((c) => c + 1);
-          setConnectedCount((c) => c + 1);
+          if (noAnswer) {
+            setFailedCount((c) => c + 1);
+            setDialState("failed");
+            notify("No answer — saved, next lead…", "info");
+            window.setTimeout(() => {
+              setDialState("idle");
+              setCurrentLead(null);
+              setQueueSize((q) => Math.max(0, q - 1));
+            }, 600);
+          } else {
+            callAnsweredRef.current = true;
+            setDialState("connected");
+            setConnectedCount((c) => c + 1);
+          }
         }, 2000);
       }, 1000);
     }, 500);
   };
+  startQueueRef.current = startQueue;
 
   const hangup = () => {
-    if (dialState === "connected" || dialState === "ringing" || dialState === "dialing") {
+    const callId = currentCallId;
+    if (dialState === "connected") {
+      // Answered call — agent must pick a real disposition (no auto no_answer).
+      if (isLive && callId) {
+        void fetch(`/api/telephony/test-call/${encodeURIComponent(callId)}/hangup`, {
+          method: "POST",
+        }).catch(() => undefined);
+      }
+      setDialState("connected");
+      notify("Pick a disposition to continue", "info");
+      return;
+    }
+    if (dialState === "ringing" || dialState === "dialing" || dialState === "queued") {
+      if (isLive && callId) {
+        void fetch(`/api/telephony/test-call/${encodeURIComponent(callId)}/hangup`, {
+          method: "POST",
+        }).catch(() => undefined);
+        void autoWrapUnanswered(callId, "no_answer");
+        return;
+      }
       setDialState("failed");
       setFailedCount((c) => c + 1);
       window.setTimeout(() => {
         setDialState("idle");
         setCurrentLead(null);
         setCurrentCallId(null);
-        if (isLive) void loadCampaign();
       }, 500);
     }
   };
 
-  const handleDisposition = async (disposition: string) => {
-    if (isLive && currentCallId) {
-      await proxyJson("dialer/wrap-up", {
-        method: "POST",
-        body: JSON.stringify({ callId: currentCallId, disposition }),
-      });
-    }
-    setQueueSize((q) => Math.max(0, q - 1));
-    setDialState("idle");
-    setCurrentLead(null);
-    setCurrentCallId(null);
-    if (isLive) void loadCampaign();
-  };
+  // handleDisposition defined above
 
   const fmtTime = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
@@ -344,14 +444,21 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
                         {demo.hangup}
                       </button>
                       <div className={styles.dispGrid}>
-                        {[au.interested, au.callback, au.noAnswer, au.busy].map((disp, i) => {
-                          const codes = ["interested", "callback", "no_answer", "busy"];
-                          return (
-                            <button key={disp} type="button" className={styles.dispBtn} onClick={() => void handleDisposition(codes[i] ?? "contacted")}>
-                              {disp}
-                            </button>
-                          );
-                        })}
+                        {[
+                          { label: au.interested, code: "interested" },
+                          { label: au.callback, code: "callback" },
+                          { label: au.notInterested, code: "not_interested" },
+                          { label: au.doNotCall, code: "do_not_call" },
+                        ].map(({ label, code }) => (
+                          <button
+                            key={code}
+                            type="button"
+                            className={styles.dispBtn}
+                            onClick={() => void handleDisposition(code, { autoNext: true })}
+                          >
+                            {label}
+                          </button>
+                        ))}
                       </div>
                     </>
                   )}

@@ -427,7 +427,10 @@ export class DialerService {
     await prisma.call.update({
       where: { id: data.callId },
       data: {
-        status: 'completed',
+        status:
+          data.disposition === 'no_answer' || data.disposition === 'busy'
+            ? data.disposition
+            : 'completed',
         disposition: data.disposition,
         notes: data.notes ?? null,
         endedAt,
@@ -436,11 +439,28 @@ export class DialerService {
     });
 
     if (call.leadId) {
+      const leadStatus =
+        data.disposition === 'sale'
+          ? 'won'
+          : data.disposition === 'interested'
+            ? 'interested'
+            : data.disposition === 'callback'
+              ? 'callback'
+              : data.disposition === 'no_answer'
+                ? 'no_answer'
+                : data.disposition === 'busy'
+                  ? 'busy'
+                  : data.disposition === 'do_not_call'
+                    ? 'do_not_call'
+                    : data.disposition === 'not_interested' || data.disposition === 'wrong_number'
+                      ? 'lost'
+                      : 'contacted';
+
       await prisma.lead.update({
         where: { id: call.leadId },
         data: {
           lastContactAt: endedAt,
-          status: data.disposition === 'sale' ? 'won' : 'contacted',
+          status: leadStatus,
         },
       });
     }
@@ -469,9 +489,18 @@ export class DialerService {
     }
 
     if (call.campaignId && call.leadId) {
-      await prisma.dialerHopperEntry.deleteMany({
-        where: { campaignId: call.campaignId, leadId: call.leadId },
-      });
+      const unanswered = data.disposition === 'no_answer' || data.disposition === 'busy';
+      if (unanswered) {
+        // Keep in hopper for retry — unlock so the next agent/cycle can pick it up.
+        await prisma.dialerHopperEntry.updateMany({
+          where: { campaignId: call.campaignId, leadId: call.leadId },
+          data: { lockedByAgent: null, lockedAt: null, priority: { increment: 5 } },
+        });
+      } else {
+        await prisma.dialerHopperEntry.deleteMany({
+          where: { campaignId: call.campaignId, leadId: call.leadId },
+        });
+      }
     }
 
     await prisma.agentPresence.updateMany({

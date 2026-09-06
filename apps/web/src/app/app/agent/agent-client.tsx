@@ -21,6 +21,10 @@ import {
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
 import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
 import {
+  dispositionForUnansweredStatus,
+  isAnsweredTelephonyStatus,
+} from "@/lib/telephony/auto-disposition";
+import {
   IconHold,
   IconKeypad,
   IconMic,
@@ -478,6 +482,12 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const callAnsweredRef = useRef(false);
+  const autoWrappingRef = useRef(false);
+  const activeCampaignIdRef = useRef(activeCampaignId);
+  activeCampaignIdRef.current = activeCampaignId;
+  const currentCallIdRef = useRef(currentCallId);
+  currentCallIdRef.current = currentCallId;
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -614,25 +624,88 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     Boolean(currentCallId) &&
     (callState === "dialing" || callState === "ringing");
 
+  const dialNextLead = async () => {
+    const campaignId = activeCampaignIdRef.current;
+    if (authMode !== "real" || !campaignId) return;
+    setCallState("dialing");
+    setPhoneStatus("connecting");
+    callAnsweredRef.current = false;
+    const res = await fetch("/api/proxy/dialer/dial", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ campaignId }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      notify(json?.error?.message ?? ui.phoneError, "error");
+      setCallState("idle");
+      setPhoneStatus("connected");
+      return;
+    }
+    applyDialResponse(json.data ?? {});
+  };
+
+  const autoWrapUnanswered = async (callId: string, disposition: "busy" | "no_answer") => {
+    if (autoWrappingRef.current) return;
+    autoWrappingRef.current = true;
+    try {
+      setShowDisposition(false);
+      setCallState("idle");
+      setPhoneStatus("connected");
+      const res = await fetch("/api/proxy/dialer/wrap-up", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callId, disposition }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        // Free test-calls may not be dialer-owned — still clear the desk.
+        setCurrentCallId(null);
+        notify(
+          disposition === "busy" ? ui.autoBusySaved : ui.autoNoAnswerSaved,
+          "info",
+        );
+        return;
+      }
+      setCurrentCallId(null);
+      setCallSeconds(0);
+      notify(
+        disposition === "busy" ? ui.autoBusyNext : ui.autoNoAnswerNext,
+        "info",
+      );
+      if (activeCampaignIdRef.current) {
+        window.setTimeout(() => {
+          void dialNextLead();
+        }, 400);
+      }
+    } finally {
+      autoWrappingRef.current = false;
+    }
+  };
+
   useEffect(() => {
     if (!needsAgentStatusPoll || !currentCallId) return;
     const ac = new AbortController();
+    const callId = currentCallId;
     void pollTestCallStatus({
-      callId: currentCallId,
+      callId,
       signal: ac.signal,
       intervalMs: 2500,
-      onStatus: (status, payload) => {
-        if (status === "answered" || status === "connected") {
+      onStatus: (status) => {
+        if (isAnsweredTelephonyStatus(status)) {
+          callAnsweredRef.current = true;
           setCallState("connected");
+          return false;
+        }
+        const unanswered = dispositionForUnansweredStatus(status);
+        if (unanswered && !callAnsweredRef.current) {
+          void autoWrapUnanswered(callId, unanswered);
           return false;
         }
         if (status === "failed" || status === "ended" || status === "completed") {
           setCallState("idle");
           setPhoneStatus("connected");
           setCurrentCallId(null);
-          if (status === "failed") {
-            notify(payload.detail || ui.phoneError, "error");
-          }
           return false;
         }
         setCallState("ringing");
@@ -640,7 +713,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       },
     });
     return () => ac.abort();
-  }, [needsAgentStatusPoll, currentCallId, notify, ui.phoneError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wrap helpers use refs
+  }, [needsAgentStatusPoll, currentCallId]);
 
   useEffect(() => {
     if (showDisposition) {
@@ -708,6 +782,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       setPhoneStatus("connected");
       return false;
     }
+    callAnsweredRef.current = false;
+    setShowDisposition(false);
     setCurrentCallId(data?.call?.id ?? data?.callId ?? null);
     if (data?.lead) {
       const mapped = mapApiLead(data.lead);
@@ -716,9 +792,24 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     }
     setPhoneStatus("connected");
     const status = data?.call?.status ?? data?.status;
-    if (status === "answered" || status === "connected") setCallState("connected");
-    else if (status === "ended" || status === "failed" || status === "completed") setCallState("idle");
-    else setCallState("ringing");
+    if (isAnsweredTelephonyStatus(status ?? "")) {
+      callAnsweredRef.current = true;
+      setCallState("connected");
+    } else if (status === "busy" || status === "no_answer") {
+      const callId = data?.call?.id ?? data?.callId;
+      setCallState("idle");
+      if (callId) {
+        void autoWrapUnanswered(callId, status === "busy" ? "busy" : "no_answer");
+      }
+    } else if (status === "ended" || status === "failed" || status === "completed") {
+      const callId = data?.call?.id ?? data?.callId;
+      setCallState("idle");
+      if (callId && status === "failed") {
+        void autoWrapUnanswered(callId, "no_answer");
+      }
+    } else {
+      setCallState("ringing");
+    }
     return true;
   };
 
@@ -865,24 +956,28 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   };
 
   const handleHangup = () => {
-    const isActive =
-      callState === "connected" || callState === "ringing" || callState === "dialing";
-    if (authMode === "real" && currentCallId) {
-      void fetch(`/api/telephony/test-call/${encodeURIComponent(currentCallId)}/hangup`, {
+    const wasConnected = callState === "connected" || callState === "on_hold";
+    const wasSetup = callState === "ringing" || callState === "dialing";
+    const callId = currentCallIdRef.current;
+    if (authMode === "real" && callId) {
+      void fetch(`/api/telephony/test-call/${encodeURIComponent(callId)}/hangup`, {
         method: "POST",
       }).catch(() => undefined);
       void fetch("/api/proxy/calls/hangup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ callId: currentCallId }),
+        body: JSON.stringify({ callId }),
       }).catch(() => undefined);
     }
-    if (isActive) {
+    if (wasConnected) {
       setCallState("ending");
       window.setTimeout(() => {
         setCallState("idle");
         setShowDisposition(true);
       }, 800);
+    } else if (wasSetup && callId && !callAnsweredRef.current) {
+      setCallState("ending");
+      void autoWrapUnanswered(callId, "no_answer");
     } else {
       setCallState("idle");
     }
@@ -916,10 +1011,16 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     setShowDisposition(false);
     setCallSeconds(0);
     setCallState("idle");
+    callAnsweredRef.current = false;
     notify(
       disposition === "callback" && callbackDate ? ui.callbackScheduled : ui.dispositionSaved,
       "success",
     );
+    if (authMode === "real" && activeCampaignIdRef.current) {
+      window.setTimeout(() => {
+        void dialNextLead();
+      }, 400);
+    }
   };
 
   const handleCopyPhone = () => {
