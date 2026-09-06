@@ -47,7 +47,7 @@ export type OutboundCallInput = {
   integrationId?: string;
   organizationId?: string | null;
   agentId?: string | null;
-  callerId?: string | null;
+  callerId: string | null;
   leadId?: string | null;
   campaignId?: string | null;
   /** When PLATFORM_SUPER_ADMIN, campaign agent roster is not required. */
@@ -225,7 +225,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     agentId?: string | null;
     leadId?: string | null;
     campaignId?: string | null;
-    callerId?: string | null;
+    callerId: string | null;
     integrationId?: string | null;
     rateId?: string | null;
     scriptVersion?: string | null;
@@ -776,7 +776,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       agentId: input.agentId ?? "system",
       leadId: input.leadId ?? "manual",
       campaignId: input.campaignId ?? "manual",
-      callerId: callerId ?? undefined,
+      callerId: callerId ?? null,
     }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);
@@ -845,7 +845,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     agentId: string;
     leadId: string;
     campaignId: string;
-    callerId?: string | null;
+    callerId: string | null;
   }): Promise<void> {
     const { callId, requestId, integrationId, providerName, provider, sip } = args;
     try {
