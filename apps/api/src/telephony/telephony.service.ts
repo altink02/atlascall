@@ -25,6 +25,8 @@ const prisma = new PrismaClient();
 
 export type OutboundCallInput = {
   destination: string;
+  /** Reuse an existing Call row (dialer provisional) — one id end-to-end. */
+  callId?: string;
   idempotencyKey?: string;
   integrationId?: string;
   organizationId?: string | null;
@@ -186,7 +188,63 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       return { provider: trunk, sip: trunk, name: type };
     }
 
-    return { provider: new MockTelephonyProvider(), name: "mock" };
+    return {
+      provider: process.env.ALLOW_MOCK_TELEPHONY === "true" || process.env.NODE_ENV !== "production"
+        ? new MockTelephonyProvider()
+        : new UnconfiguredTelephonyProvider(),
+      name:
+        process.env.ALLOW_MOCK_TELEPHONY === "true" || process.env.NODE_ENV !== "production"
+          ? "mock"
+          : "unconfigured",
+    };
+  }
+
+  /** Create or reuse Call row so dialer + telephony share one id. */
+  private async upsertCallRow(args: {
+    callId?: string;
+    destination: string;
+    status: string;
+    providerName: string;
+    requestId: string;
+    organizationId?: string | null;
+    agentId?: string | null;
+    leadId?: string | null;
+    campaignId?: string | null;
+    callerId?: string | null;
+    integrationId?: string | null;
+    rateId?: string | null;
+    diagnosticJson?: unknown;
+    endedAt?: Date | null;
+    chargeStatus?: string;
+  }) {
+    const data: Record<string, unknown> = {
+      toNumber: args.destination,
+      status: args.status,
+      provider: args.providerName,
+      requestId: args.requestId,
+      chargeStatus: args.chargeStatus ?? "none",
+    };
+    if (args.rateId) data.rateId = args.rateId;
+    if (args.organizationId) data.organizationId = args.organizationId;
+    if (args.agentId) data.agentId = args.agentId;
+    if (args.leadId) data.leadId = args.leadId;
+    if (args.campaignId) data.campaignId = args.campaignId;
+    if (args.callerId) data.fromNumber = args.callerId;
+    if (args.integrationId) data.integrationId = args.integrationId;
+    if (args.diagnosticJson !== undefined) data.diagnosticJson = args.diagnosticJson;
+    if (args.endedAt) data.endedAt = args.endedAt;
+
+    if (args.callId) {
+      return prisma.call.update({
+        where: { id: args.callId },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        data: data as any,
+      });
+    }
+    return prisma.call.create({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: data as any,
+    });
   }
 
   async placeOutbound(input: OutboundCallInput): Promise<OutboundCallResult> {
@@ -313,20 +371,19 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         } catch {
           /* ignore */
         }
-        const call = await prisma.call.create({
-          data: {
-            organizationId: input.organizationId,
-            toNumber: input.destination,
-            status: "failed",
-            provider: providerName,
-            requestId,
-            diagnosticJson: diagnostic,
-            endedAt: new Date(),
-            ...(input.agentId ? { agentId: input.agentId } : {}),
-            ...(input.leadId ? { leadId: input.leadId } : {}),
-            ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-            ...(integrationId ? { integrationId } : {}),
-          },
+        const call = await this.upsertCallRow({
+          destination: input.destination,
+          status: "failed",
+          providerName,
+          requestId,
+          organizationId: input.organizationId,
+          diagnosticJson: diagnostic,
+          endedAt: new Date(),
+          ...(input.callId ? { callId: input.callId } : {}),
+          ...(input.agentId ? { agentId: input.agentId } : {}),
+          ...(input.leadId ? { leadId: input.leadId } : {}),
+          ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+          ...(integrationId ? { integrationId } : {}),
         });
         await prisma.callEvent.create({
           data: { callId: call.id, phase: "failed", detail: message },
@@ -403,21 +460,20 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         diagnostic.requestId = requestId;
         if (integrationId) diagnostic.integrationId = integrationId;
         diagnostic.provider = providerName;
-        const call = await prisma.call.create({
-          data: {
-            organizationId: input.organizationId,
-            toNumber: input.destination,
-            fromNumber: callerId,
-            status: "failed",
-            provider: providerName,
-            requestId,
-            diagnosticJson: diagnostic,
-            endedAt: new Date(),
-            ...(input.agentId ? { agentId: input.agentId } : {}),
-            ...(input.leadId ? { leadId: input.leadId } : {}),
-            ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-            ...(integrationId ? { integrationId } : {}),
-          },
+        const call = await this.upsertCallRow({
+          destination: input.destination,
+          status: "failed",
+          providerName,
+          requestId,
+          organizationId: input.organizationId,
+          callerId,
+          diagnosticJson: diagnostic,
+          endedAt: new Date(),
+          ...(input.callId ? { callId: input.callId } : {}),
+          ...(input.agentId ? { agentId: input.agentId } : {}),
+          ...(input.leadId ? { leadId: input.leadId } : {}),
+          ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+          ...(integrationId ? { integrationId } : {}),
         });
         await prisma.callEvent.create({
           data: { callId: call.id, phase: "failed", detail: diagnostic.message },
@@ -536,21 +592,19 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       providerName = resolved.name;
     }
 
-    const callRow = await prisma.call.create({
-      data: {
-        toNumber: input.destination,
-        status: "initiated",
-        provider: providerName,
-        requestId,
-        chargeStatus: "none",
-        ...(rateId ? { rateId } : {}),
-        ...(input.organizationId ? { organizationId: input.organizationId } : {}),
-        ...(input.agentId ? { agentId: input.agentId } : {}),
-        ...(input.leadId ? { leadId: input.leadId } : {}),
-        ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-        ...(callerId ? { fromNumber: callerId } : {}),
-        ...(integrationId ? { integrationId } : {}),
-      },
+    const callRow = await this.upsertCallRow({
+      destination: input.destination,
+      status: "initiated",
+      providerName,
+      requestId,
+      ...(input.callId ? { callId: input.callId } : {}),
+      ...(input.organizationId ? { organizationId: input.organizationId } : {}),
+      ...(input.agentId ? { agentId: input.agentId } : {}),
+      ...(input.leadId ? { leadId: input.leadId } : {}),
+      ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+      ...(callerId ? { callerId } : {}),
+      ...(integrationId ? { integrationId } : {}),
+      ...(rateId ? { rateId } : {}),
     });
     await prisma.callEvent.create({
       data: { callId: callRow.id, phase: "initiating", detail: `requestId=${requestId}` },
@@ -885,6 +939,15 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
                   ? { endedAt: new Date() }
                   : {}),
                 ...(!providerCallId ? { providerCallId: sipKey } : {}),
+              },
+            })
+            .catch(() => undefined);
+          await prisma.callEvent
+            .create({
+              data: {
+                callId: row.id,
+                phase,
+                detail: `poll sync ${phase}`,
               },
             })
             .catch(() => undefined);

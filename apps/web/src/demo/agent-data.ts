@@ -25,6 +25,29 @@ export type CurrentLead = {
   jobTitle?: string;
 };
 
+export const EMPTY_LEAD: CurrentLead = {
+  id: "",
+  firstName: "",
+  lastName: "",
+  company: null,
+  phone: "",
+  email: null,
+  status: "",
+  priority: "",
+  consentStatus: "",
+  tags: [],
+  lastContactAt: null,
+  attemptCount: 0,
+};
+
+export const EMPTY_AGENT_STATS = {
+  callsToday: 0,
+  talkTimeMinutes: 0,
+  conversions: 0,
+  callbacksDue: 0,
+  leadsAssigned: 0,
+};
+
 export const CURRENT_LEAD: CurrentLead = {
   id: "lead_1",
   firstName: "Camille",

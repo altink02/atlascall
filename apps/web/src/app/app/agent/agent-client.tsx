@@ -12,7 +12,9 @@ import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/types";
 import {
   AGENT_STATS,
+  EMPTY_AGENT_STATS,
   CURRENT_LEAD,
+  EMPTY_LEAD,
   CALL_HISTORY,
   NEXT_LEAD,
   CURRENT_CAMPAIGN,
@@ -457,10 +459,14 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     role === "PLATFORM_SUPER_ADMIN";
   const usePersonalCopy = role === "AGENT";
 
-  const [lead, setLead] = useState<CurrentLead>(CURRENT_LEAD);
-  const [callHistory, setCallHistory] = useState<CallHistoryItem[]>(CALL_HISTORY);
-  const [stats, setStats] = useState(AGENT_STATS);
-  const [campaignName, setCampaignName] = useState(CURRENT_CAMPAIGN.name);
+  const [lead, setLead] = useState<CurrentLead>(authMode === "real" ? EMPTY_LEAD : CURRENT_LEAD);
+  const [callHistory, setCallHistory] = useState<CallHistoryItem[]>(
+    authMode === "real" ? [] : CALL_HISTORY,
+  );
+  const [stats, setStats] = useState(authMode === "real" ? EMPTY_AGENT_STATS : AGENT_STATS);
+  const [campaignName, setCampaignName] = useState(
+    authMode === "real" ? "—" : CURRENT_CAMPAIGN.name,
+  );
 
   const [callState, setCallState] = useState<CallState>("idle");
   const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>(
@@ -478,7 +484,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [pauseReason, setPauseReason] = useState<string>("");
   const [sipResult, setSipResult] = useState<SipLoadResult>({ status: "loading", config: null });
   const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
-  const [manualPhone, setManualPhone] = useState(CURRENT_LEAD.phone);
+  const [manualPhone, setManualPhone] = useState(authMode === "real" ? "" : CURRENT_LEAD.phone);
   const [dialDefaults, setDialDefaults] = useState<{
     trunk: string | null;
     callerId: string | null;
@@ -1107,7 +1113,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isAgentRole, callState, showDisposition, agentPaused]);
 
-  const leadDisplayName = `${lead.firstName} ${lead.lastName}`.trim();
+  const leadDisplayName =
+    `${lead.firstName} ${lead.lastName}`.trim() ||
+    (authMode === "real" ? "No lead loaded" : "—");
 
   return (
     <div className={shared.page}>

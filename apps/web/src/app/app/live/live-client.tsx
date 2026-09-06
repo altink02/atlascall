@@ -51,7 +51,7 @@ function formatDuration(seconds: number): string {
   return `${m}:${s}`;
 }
 
-function LiveAgentRow({ agent }: { agent: Agent }) {
+function LiveAgentRow({ agent, allowUnsupportedActions }: { agent: Agent; allowUnsupportedActions: boolean }) {
   const dict = useDictionary();
   const lp = dict.livePage;
   const statusColor = STATUS_COLORS[agent.status] ?? "#6b7280";
@@ -78,19 +78,32 @@ function LiveAgentRow({ agent }: { agent: Agent }) {
       </td>
       <td className={styles.muted}>{agent.disposition || "—"}</td>
       <td>
-        {agent.status === "on_call" && (
+        {allowUnsupportedActions && agent.status === "on_call" ? (
           <>
-            <button className={styles.rowBtn} type="button">{lp.listen}</button>
-            <button className={styles.rowBtn} type="button">{lp.coach}</button>
+            <button className={styles.rowBtn} type="button" disabled title="NOT_SUPPORTED">
+              {lp.listen}
+            </button>
+            <button className={styles.rowBtn} type="button" disabled title="NOT_SUPPORTED">
+              {lp.coach}
+            </button>
           </>
-        )}
-        {agent.status === "available" && <button className={`${styles.rowBtn} ${styles.rowBtnSuccess}`} type="button">{lp.transfer}</button>}
+        ) : null}
+        {allowUnsupportedActions && agent.status === "available" ? (
+          <button className={`${styles.rowBtn} ${styles.rowBtnSuccess}`} type="button" disabled title="NOT_SUPPORTED">
+            {lp.transfer}
+          </button>
+        ) : null}
+        {!allowUnsupportedActions ? (
+          <span className={styles.muted} title="Whisper/barge/transfer require a media bridge">
+            —
+          </span>
+        ) : null}
       </td>
     </tr>
   );
 }
 
-function WallTile({ agent }: { agent: Agent }) {
+function WallTile({ agent, allowUnsupportedActions }: { agent: Agent; allowUnsupportedActions: boolean }) {
   const dict = useDictionary();
   const lp = dict.livePage;
   const statusColor = STATUS_COLORS[agent.status] ?? "#6b7280";
@@ -104,10 +117,14 @@ function WallTile({ agent }: { agent: Agent }) {
       </div>
       <div className={styles.wallTileMeta}>{agent.campaign}</div>
       <div className={`${styles.wallTileDetail} ${styles.mono}`}>{agent.duration > 0 ? formatDuration(agent.duration) : "—"} · {agent.lead}</div>
-      {(agent.status === "on_call" || agent.status === "dialing") ? (
+      {allowUnsupportedActions && (agent.status === "on_call" || agent.status === "dialing") ? (
         <div className={styles.wallTileActions}>
-          <button className={styles.rowBtn} type="button">{lp.listen}</button>
-          <button className={styles.rowBtn} type="button">{lp.coach}</button>
+          <button className={styles.rowBtn} type="button" disabled title="NOT_SUPPORTED">
+            {lp.listen}
+          </button>
+          <button className={styles.rowBtn} type="button" disabled title="NOT_SUPPORTED">
+            {lp.coach}
+          </button>
         </div>
       ) : null}
     </div>
@@ -256,7 +273,9 @@ export function LiveClient({ authMode = "demo" }: Props) {
             <span className={styles.muted}>{t(dict, "livePage.onlineCount", { count: String(online.length) })}</span>
           </div>
           <div className={styles.wallGrid}>
-            {agents.map((agent) => <WallTile key={agent.id} agent={agent} />)}
+            {agents.map((agent) => (
+              <WallTile key={agent.id} agent={agent} allowUnsupportedActions={false} />
+            ))}
           </div>
 
           <div className={styles.tableWrap}>
@@ -273,7 +292,9 @@ export function LiveClient({ authMode = "demo" }: Props) {
                   {agents.length === 0 ? (
                     <tr><td colSpan={8}>{dict.common.loading}</td></tr>
                   ) : (
-                    agents.map((agent) => <LiveAgentRow key={agent.id} agent={agent} />)
+                    agents.map((agent) => (
+                      <LiveAgentRow key={agent.id} agent={agent} allowUnsupportedActions={false} />
+                    ))
                   )}
                 </tbody>
               </table>

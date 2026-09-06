@@ -320,6 +320,7 @@ export class DialerService {
         }
       }
       const out = await this.telephony.placeOutbound({
+        callId,
         destination: lead.phoneNormalized,
         agentId: userId,
         leadId: lead.id,
@@ -339,14 +340,6 @@ export class DialerService {
         hangup: 'completed',
         transferred: 'completed',
       };
-
-      // placeOutbound also creates a Call — prefer its id and mark our provisional row failed/orphan cleanup
-      if (out.callId !== callId) {
-        await prisma.call.update({
-          where: { id: callId },
-          data: { status: 'failed', endedAt: new Date(), notes: 'superseded_by_telephony_outbound' },
-        }).catch(() => undefined);
-      }
 
       const updated = await prisma.call.update({
         where: { id: out.callId },
