@@ -4,7 +4,6 @@ import { ACCESS_TOKEN_COOKIE, AUTH_MODE_COOKIE } from "@/auth/session-config";
 
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 
 export async function GET() {
   try {
@@ -18,7 +17,7 @@ export async function GET() {
       );
     }
 
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

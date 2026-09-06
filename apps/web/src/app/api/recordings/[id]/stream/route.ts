@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,7 +9,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(request: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const qs = request.nextUrl.searchParams.toString();
-  const url = `${API_BASE}/recordings/${id}/stream${qs ? `?${qs}` : ""}`;
+  const url = `${getApiBaseUrl()}/recordings/${id}/stream${qs ? `?${qs}` : ""}`;
 
   try {
     const upstream = await fetch(url, { cache: "no-store" });

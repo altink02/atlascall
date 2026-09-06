@@ -11,7 +11,6 @@ import { getApiBaseUrl } from "@/lib/api-base";
 
 export const maxDuration = 60;
 
-const API_BASE = getApiBaseUrl();
 
 type Ctx = { params: Promise<{ callId: string }> };
 
@@ -50,7 +49,7 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
   const headers: HeadersInit = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const upstream = await fetch(`${API_BASE}/telephony/test-call/${encodeURIComponent(callId)}`, {
+    const upstream = await fetch(`${getApiBaseUrl()}/telephony/test-call/${encodeURIComponent(callId)}`, {
       headers,
       cache: "no-store",
     });

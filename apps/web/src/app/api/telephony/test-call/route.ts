@@ -12,7 +12,6 @@ import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-s
 
 export const maxDuration = 60;
 
-const API_BASE = getApiBaseUrl();
 const UPSTREAM_TIMEOUT_MS = 55_000;
 
 async function resolveRole(token: string | undefined, cookieRole: string | undefined): Promise<RoleCode | null> {
@@ -20,7 +19,7 @@ async function resolveRole(token: string | undefined, cookieRole: string | undef
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8_000);
-    const meRes = await fetch(`${API_BASE}/auth/me`, {
+    const meRes = await fetch(`${getApiBaseUrl()}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       signal: controller.signal,
@@ -98,7 +97,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await wakeTelephonyApi(API_BASE);
+    await wakeTelephonyApi(getApiBaseUrl());
     const payload =
       body && typeof body === "object" && !Array.isArray(body)
         ? { ...(body as Record<string, unknown>) }
@@ -108,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     const upstream = await fetchTelephonyUpstream(
-      `${API_BASE}/telephony/test-call`,
+      `${getApiBaseUrl()}/telephony/test-call`,
       {
         method: "POST",
         headers: {

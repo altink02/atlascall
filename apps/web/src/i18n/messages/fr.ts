@@ -529,7 +529,7 @@ const fr = {
     statConfigured: "Configurés",
     statPending: "Adaptateurs en attente",
     apiDown:
-      "Impossible de joindre l’API ({url}). Démarrez : pnpm --filter @ChezRelais AK/api dev",
+      "Impossible de joindre l’API ({url}). Vérifiez Render et la variable Vercel API_URL.",
     adapterPending:
       "Adaptateur live pas encore branché — les identifiants peuvent déjà être enregistrés.",
     alreadyStored: " · déjà enregistré",

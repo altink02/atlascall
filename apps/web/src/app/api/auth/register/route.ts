@@ -9,7 +9,6 @@ import { ROLE_COOKIE } from "@/auth/role-config";
 
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 
 async function safeJson(res: Response): Promise<Record<string, unknown> | null> {
   const text = await res.text();
@@ -24,7 +23,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const registerRes = await fetch(`${API_BASE}/auth/register`, {
+    const registerRes = await fetch(`${getApiBaseUrl()}/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -48,7 +47,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const loginRes = await fetch(`${API_BASE}/auth/login`, {
+    const loginRes = await fetch(`${getApiBaseUrl()}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email: body.email, password: body.password }),

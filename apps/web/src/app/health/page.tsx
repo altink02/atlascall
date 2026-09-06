@@ -1,5 +1,6 @@
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { getDictionary, getLocale, t } from "@/i18n/get-dictionary";
+import { getApiBaseUrl } from "@/lib/api-base";
 import styles from "./health.module.css";
 
 type ComponentHealth = {
@@ -16,7 +17,7 @@ type HealthPayload = {
 };
 
 async function fetchHealth(): Promise<HealthPayload | null> {
-  const base = process.env.API_URL ?? "http://localhost:4000";
+  const base = getApiBaseUrl();
   const token = process.env.HEALTH_INTERNAL_SECRET?.trim();
   try {
     if (token) {
@@ -47,7 +48,7 @@ export default async function HealthPage() {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const health = await fetchHealth();
-  const apiUrl = process.env.API_URL ?? "http://localhost:4000";
+  const apiUrl = getApiBaseUrl();
 
   return (
     <main className={styles.shell}>

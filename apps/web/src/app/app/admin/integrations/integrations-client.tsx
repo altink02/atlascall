@@ -163,8 +163,13 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
           (nextCatalog[0]?.id || "");
         return preferred;
       });
-    } catch {
-      setError(dict.integrations.apiDown.replace("{url}", "API (port 4000)"));
+    } catch (err) {
+      const host = "atlascall-api.onrender.com";
+      const detail = err instanceof Error ? err.message : "API down";
+      setError(
+        dict.integrations.apiDown.replace("{url}", host) +
+          (detail && detail !== "API down" ? ` (${detail})` : ""),
+      );
     } finally {
       setLoading(false);
     }

@@ -529,7 +529,7 @@ const en = {
     statConfigured: "Configured",
     statPending: "Adapters pending",
     apiDown:
-      "Cannot reach the API ({url}). Start: pnpm --filter @ChezRelais AK/api dev",
+      "Cannot reach the API ({url}). If this persists, check Render API health and Vercel API_URL.",
     adapterPending:
       "Live adapter not wired yet — credentials can already be saved.",
     alreadyStored: " · already saved",

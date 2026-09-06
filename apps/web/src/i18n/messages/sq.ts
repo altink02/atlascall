@@ -529,7 +529,7 @@ const sq = {
     statConfigured: "Të konfiguruar",
     statPending: "Adapterë në pritje",
     apiDown:
-      "Nuk arrihet API ({url}). Nise: pnpm --filter @ChezRelais AK/api dev",
+      "Nuk arrihet API ({url}). Kontrolloni Render dhe Vercel API_URL.",
     adapterPending:
       "Adapteri live nuk është lidhur — kredencialet mund të ruhen tani.",
     alreadyStored: " · e ruajtur",

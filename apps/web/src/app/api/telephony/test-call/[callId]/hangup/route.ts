@@ -11,7 +11,6 @@ import { getApiBaseUrl } from "@/lib/api-base";
 
 export const maxDuration = 60;
 
-const API_BASE = getApiBaseUrl();
 
 type Ctx = { params: Promise<{ callId: string }> };
 
@@ -44,7 +43,7 @@ export async function POST(_request: NextRequest, ctx: Ctx) {
 
   try {
     const upstream = await fetch(
-      `${API_BASE}/telephony/test-call/${encodeURIComponent(callId)}/hangup`,
+      `${getApiBaseUrl()}/telephony/test-call/${encodeURIComponent(callId)}/hangup`,
       { method: "POST", headers, cache: "no-store" },
     );
     const text = await upstream.text();

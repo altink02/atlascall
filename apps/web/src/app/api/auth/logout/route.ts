@@ -9,14 +9,13 @@ import {
 
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 
 export async function POST() {
   const jar = await cookies();
   const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
   if (token) {
     try {
-      await fetch(`${API_BASE}/auth/logout`, {
+      await fetch(`${getApiBaseUrl()}/auth/logout`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });

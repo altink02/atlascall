@@ -8,7 +8,6 @@ import {
 import { ROLE_COOKIE } from "@/auth/role-config";
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 const UPSTREAM_TIMEOUT_MS = 55_000;
 const MAX_ATTEMPTS = 3;
 
@@ -24,7 +23,7 @@ async function postLogin(body: unknown, attempt: number): Promise<UpstreamOk | U
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

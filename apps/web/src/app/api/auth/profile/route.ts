@@ -4,7 +4,6 @@ import { ACCESS_TOKEN_COOKIE, AUTH_MODE_COOKIE } from "@/auth/session-config";
 
 import { getApiBaseUrl } from "@/lib/api-base";
 
-const API_BASE = getApiBaseUrl();
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const res = await fetch(`${API_BASE}/auth/change-password`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/change-password`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -54,7 +53,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/me`, {
       method: "PATCH",
       headers: {
         "content-type": "application/json",
