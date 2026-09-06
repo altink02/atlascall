@@ -48,20 +48,40 @@ export class DialerService {
         userId,
         organizationId: userOrgId,
         status: data.status ?? 'offline',
-        pauseReason: data.pauseReason ?? null,
+        pauseReason: data.status === 'paused' ? (data.pauseReason ?? null) : null,
         campaignId: data.campaignId ?? null,
       },
       update: {
         ...(data.status !== undefined ? { status: data.status } : {}),
-        ...(data.pauseReason !== undefined ? { pauseReason: data.pauseReason } : {}),
+        ...(data.status === 'paused'
+          ? { pauseReason: data.pauseReason ?? null }
+          : data.status !== undefined
+            ? { pauseReason: null }
+            : data.pauseReason !== undefined
+              ? { pauseReason: data.pauseReason }
+              : {}),
         ...(data.campaignId !== undefined ? { campaignId: data.campaignId } : {}),
       },
     });
   }
 
+  /** Agents must be ready (or on_call/wrap_up mid-flow) to start outbound. */
+  private async assertReadyToDial(userId: string) {
+    const presence = await prisma.agentPresence.findUnique({ where: { userId } });
+    if (!presence || presence.status === 'offline' || presence.status === 'paused') {
+      throw new BadRequestException({
+        code: 'AGENT_NOT_READY',
+        message: presence?.status === 'paused'
+          ? `Agent is on break (${presence.pauseReason ?? 'paused'}). Set presence to ready before dialing.`
+          : 'Set presence to ready before dialing.',
+      });
+    }
+  }
+
   async getNextLead(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const { campaignId } = DialNextSchema.parse(dto);
     if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    await this.assertReadyToDial(userId);
 
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -118,6 +138,7 @@ export class DialerService {
   async manualDial(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const data = ManualDialSchema.parse(dto);
     if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    await this.assertReadyToDial(userId);
 
     const campaign = await prisma.campaign.findUnique({
       where: { id: data.campaignId },

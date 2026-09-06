@@ -21,6 +21,8 @@ export const UpdateOrganizationSchema = z.object({
   dailySpendLimitCents: z.number().int().min(0).nullable().optional(),
   monthlySpendLimitCents: z.number().int().min(0).nullable().optional(),
   planCode: z.enum(['starter', 'growth', 'scale', 'enterprise']).optional(),
+  orgKind: z.enum(['customer', 'reseller']).optional(),
+  parentOrganizationId: z.string().nullable().optional(),
 });
 
 export const PlatformUpdateUserSchema = z.object({
@@ -45,6 +47,8 @@ export const CreateTenantSchema = z.object({
   adminPassword: z.string().min(8),
   country: z.string().length(2).default('FR'),
   initialBalanceCents: z.number().int().min(0).default(0),
+  orgKind: z.enum(['customer', 'reseller']).default('customer'),
+  parentOrganizationId: z.string().nullable().optional(),
 });
 
 export const PlatformCreateUserSchema = z.object({

@@ -60,7 +60,15 @@ const HOTKEY_DISPOSITIONS = [
 
 type AgentPhase = "ready" | "on_call" | "wrapup";
 
-const PAUSE_REASON_CODES = ["break", "lunch", "training", "admin", "meeting"] as const;
+/** Must match API BREAK_CODES in dialer.dto.ts */
+const PAUSE_REASON_CODES = [
+  "lunch",
+  "break",
+  "meeting",
+  "training",
+  "technical_issue",
+  "after_call_work",
+] as const;
 
 function pauseReasonLabel(dict: Dictionary, code: string): string {
   const ui = dict.agentUi;
@@ -68,8 +76,9 @@ function pauseReasonLabel(dict: Dictionary, code: string): string {
     break: ui.pauseBreak,
     lunch: ui.pauseLunch,
     training: ui.pauseTraining,
-    admin: ui.pauseAdmin,
     meeting: ui.pauseMeeting,
+    technical_issue: "Technical issue",
+    after_call_work: "After-call work",
   };
   return map[code] ?? code;
 }

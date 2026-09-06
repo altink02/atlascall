@@ -46,8 +46,11 @@ type Organization = {
   planCode: string | null;
   userCount: number;
   leadCount: number;
+  childCount?: number;
   status: string;
   billingMode?: string;
+  orgKind?: string;
+  parentOrganizationId?: string | null;
   walletBalanceCents?: number;
   dailySpendLimitCents?: number | null;
   monthlySpendLimitCents?: number | null;
@@ -255,6 +258,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     adminPassword: "",
     country: "FR",
     initialBalanceCents: 10000,
+    orgKind: "customer",
+    parentOrganizationId: "",
   });
 
   const [createUserForm, setCreateUserForm] = useState({
@@ -624,13 +629,18 @@ export function PlatformConsole({ dict, authMode }: Props) {
       setMessage(p.demoCreateNote);
       return;
     }
+    const payload = {
+      ...tenantForm,
+      parentOrganizationId: tenantForm.parentOrganizationId || null,
+    };
     const res = await fetch(`${API}/platform/tenants`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(tenantForm),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      setError(p.createFailed);
+      const json = await res.json().catch(() => ({}));
+      setError(json?.error?.message ?? p.createFailed);
       return;
     }
     setMessage(p.tenantCreated);
@@ -644,6 +654,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
       adminPassword: "",
       country: "FR",
       initialBalanceCents: 10000,
+      orgKind: "customer",
+      parentOrganizationId: "",
     });
     await refresh();
   }
@@ -939,6 +951,37 @@ export function PlatformConsole({ dict, authMode }: Props) {
                     <option value="subscription">Subscription</option>
                   </select>
                 </label>
+                <label>Kind
+                  <select
+                    className={shared.input}
+                    value={tenantForm.orgKind}
+                    onChange={(e) =>
+                      setTenantForm({
+                        ...tenantForm,
+                        orgKind: e.target.value,
+                        parentOrganizationId: e.target.value === "reseller" ? "" : tenantForm.parentOrganizationId,
+                      })
+                    }
+                  >
+                    <option value="customer">Customer</option>
+                    <option value="reseller">Reseller</option>
+                  </select>
+                </label>
+                <label>Reseller parent
+                  <select
+                    className={shared.input}
+                    value={tenantForm.parentOrganizationId}
+                    disabled={tenantForm.orgKind === "reseller"}
+                    onChange={(e) => setTenantForm({ ...tenantForm, parentOrganizationId: e.target.value })}
+                  >
+                    <option value="">None (direct)</option>
+                    {orgs
+                      .filter((o) => o.orgKind === "reseller")
+                      .map((o) => (
+                        <option key={o.id} value={o.id}>{o.name}</option>
+                      ))}
+                  </select>
+                </label>
                 <label>Initial balance (€)
                   <input
                     className={shared.input}
@@ -1219,6 +1262,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
               <thead>
                 <tr>
                   <th>{p.colOrg}</th>
+                  <th>Kind</th>
+                  <th>Parent</th>
                   <th>{p.colPlan}</th>
                   <th>Billing</th>
                   <th>Wallet</th>
@@ -1231,7 +1276,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
               <tbody>
                 {orgs.length === 0 ? (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={10}>
                       <div className={shared.emptyState}>
                         <p>No customers yet</p>
                         <p className={styles.muted}>Use Create Customer above to provision the first organization and admin.</p>
@@ -1241,7 +1286,49 @@ export function PlatformConsole({ dict, authMode }: Props) {
                 ) : (
                   orgs.map((o) => (
                     <tr key={o.id}>
-                      <td><strong>{o.name}</strong><div className={styles.muted}>{o.slug}</div></td>
+                      <td>
+                        <strong>{o.name}</strong>
+                        <div className={styles.muted}>{o.slug}</div>
+                        {o.orgKind === "reseller" ? (
+                          <div className={styles.muted}>{o.childCount ?? 0} child orgs</div>
+                        ) : null}
+                      </td>
+                      <td>{o.orgKind ?? "customer"}</td>
+                      <td>
+                        {o.orgKind === "reseller" ? (
+                          "—"
+                        ) : (
+                          <select
+                            className={shared.input}
+                            value={o.parentOrganizationId ?? ""}
+                            disabled={!isReal}
+                            onChange={(e) =>
+                              void (async () => {
+                                const res = await fetch(`${API}/platform/organizations/${o.id}`, {
+                                  method: "PATCH",
+                                  headers: { "content-type": "application/json" },
+                                  body: JSON.stringify({
+                                    parentOrganizationId: e.target.value || null,
+                                  }),
+                                });
+                                const json = await res.json().catch(() => ({}));
+                                if (!res.ok) {
+                                  setError(json?.error?.message ?? "Parent update failed");
+                                  return;
+                                }
+                                await loadOrgs();
+                              })()
+                            }
+                          >
+                            <option value="">Direct</option>
+                            {orgs
+                              .filter((r) => r.orgKind === "reseller" && r.id !== o.id)
+                              .map((r) => (
+                                <option key={r.id} value={r.id}>{r.name}</option>
+                              ))}
+                          </select>
+                        )}
+                      </td>
                       <td>{o.planCode ?? "—"}</td>
                       <td>{o.billingMode ?? "hybrid"}</td>
                       <td>€{((o.walletBalanceCents ?? 0) / 100).toFixed(2)}</td>
@@ -1259,6 +1346,31 @@ export function PlatformConsole({ dict, authMode }: Props) {
                         >
                           Top up
                         </button>
+                        {o.orgKind !== "reseller" ? (
+                          <button
+                            type="button"
+                            className={shared.btnGhost}
+                            disabled={!isReal}
+                            onClick={() =>
+                              void (async () => {
+                                const res = await fetch(`${API}/platform/organizations/${o.id}`, {
+                                  method: "PATCH",
+                                  headers: { "content-type": "application/json" },
+                                  body: JSON.stringify({ orgKind: "reseller", parentOrganizationId: null }),
+                                });
+                                if (!res.ok) {
+                                  const json = await res.json().catch(() => ({}));
+                                  setError(json?.error?.message ?? "Promote failed");
+                                  return;
+                                }
+                                setMessage(`${o.name} promoted to reseller`);
+                                await loadOrgs();
+                              })()
+                            }
+                          >
+                            Make reseller
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   ))

@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/** Spec break codes — stored in AgentPresence.pauseReason when status=paused. */
+export const BREAK_CODES = [
+  'lunch',
+  'break',
+  'meeting',
+  'training',
+  'technical_issue',
+  'after_call_work',
+] as const;
+
 export const DialNextSchema = z.object({
   campaignId: z.string(),
 });
@@ -13,11 +23,21 @@ export const ManualDialSchema = z.object({
   lastName: z.string().max(80).optional(),
 });
 
-export const DialerStateSchema = z.object({
-  campaignId: z.string().optional(),
-  status: z.enum(['offline', 'ready', 'on_call', 'paused', 'wrap_up']).optional(),
-  pauseReason: z.string().optional(),
-});
+export const DialerStateSchema = z
+  .object({
+    campaignId: z.string().optional(),
+    status: z.enum(['offline', 'ready', 'on_call', 'paused', 'wrap_up']).optional(),
+    pauseReason: z.enum(BREAK_CODES).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.status === 'paused' && !val.pauseReason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `pauseReason required when paused (${BREAK_CODES.join(', ')})`,
+        path: ['pauseReason'],
+      });
+    }
+  });
 
 export const CompleteWrapUpSchema = z.object({
   callId: z.string(),

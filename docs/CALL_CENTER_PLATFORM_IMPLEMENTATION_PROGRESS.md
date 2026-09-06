@@ -60,7 +60,8 @@
 | Vouchers | [x] | Issue/disable on Platform; redeem on `/app/billing` → wallet BONUS ledger |
 | Invoices | [x] | Period statements from wallet usage + plan fee; mark paid/void; tenant list |
 | API key request auth | [x] | Bearer `ak_live_*` in JwtAuthGuard; read/write scopes; lastUsedAt |
-| Reseller hierarchy | [ ] | Not started |
+| Reseller hierarchy | [x] | `OrgKind` + `parentOrganizationId`; platform create/promote/assign parent; resellers cannot nest |
+| Agent break codes | [x] | Spec pause reasons enforced on `PATCH dialer/presence`; dial blocked when offline/paused |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -88,13 +89,15 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 11. Leads → Export CSV (server-scoped)
 12. Platform Vouchers / Invoices; Billing → Redeem voucher + invoice list
 13. External API: `Authorization: Bearer ak_live_…` (scopes: `read` / `write`)
+14. Platform Clients: create reseller / assign parent; Agent pause uses break codes; dial blocked when paused
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`
+3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`, `…reseller_hierarchy`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
 7. Invoices are statements only — wallet ledger remains money source of truth (no fake Stripe settlement)
+8. Reseller parents must be `orgKind=reseller`; resellers cannot have parents

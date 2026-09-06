@@ -8,6 +8,7 @@ const DEFAULT_FLAGS: Array<{ key: string; description: string; enabled: boolean 
   { key: "webhooks", description: "Allow tenants to manage webhooks", enabled: true },
   { key: "bulk_lead_import", description: "Allow CSV lead import", enabled: true },
   { key: "sales_crm", description: "Enable sales CRM module (when API exists)", enabled: false },
+  { key: "resellers", description: "Enable reseller org hierarchy", enabled: true },
 ];
 
 @Injectable()

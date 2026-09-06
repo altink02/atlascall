@@ -23,6 +23,33 @@ export class PlatformService {
     }
   }
 
+  /** Parent must exist, be a reseller, and not create cycles. */
+  private async assertValidParent(orgId: string | null, parentId: string | null) {
+    if (!parentId) return;
+    if (orgId && parentId === orgId) {
+      throw new BadRequestException({
+        code: 'INVALID_PARENT',
+        message: 'Organization cannot be its own parent',
+      });
+    }
+    const parent = await prisma.organization.findUnique({ where: { id: parentId } });
+    if (!parent) {
+      throw new NotFoundException({ code: 'PARENT_NOT_FOUND', message: 'Parent organization not found' });
+    }
+    if (parent.orgKind !== 'reseller') {
+      throw new BadRequestException({
+        code: 'PARENT_NOT_RESELLER',
+        message: 'Parent must be a reseller organization',
+      });
+    }
+    if (orgId && parent.parentOrganizationId === orgId) {
+      throw new BadRequestException({
+        code: 'INVALID_PARENT',
+        message: 'Circular parent relationship',
+      });
+    }
+  }
+
   async listPendingRegistrations(role: string) {
     this.assertPlatform(role);
     const users = await prisma.user.findMany({
@@ -122,7 +149,7 @@ export class PlatformService {
       include: {
         subscription: { select: { planCode: true, status: true } },
         wallet: { select: { balanceCents: true, reservedCents: true, currency: true } },
-        _count: { select: { users: true, leads: true } },
+        _count: { select: { users: true, leads: true, childOrganizations: true } },
       },
     });
 
@@ -136,6 +163,8 @@ export class PlatformService {
       contactEmail: o.contactEmail,
       contactPhone: o.contactPhone,
       billingMode: o.billingMode,
+      orgKind: o.orgKind,
+      parentOrganizationId: o.parentOrganizationId,
       manualSuspend: o.manualSuspend,
       suspensionReason: o.suspensionReason,
       notes: o.notes,
@@ -150,6 +179,7 @@ export class PlatformService {
       subscriptionStatus: o.subscription?.status ?? null,
       userCount: o._count.users,
       leadCount: o._count.leads,
+      childCount: o._count.childOrganizations,
       walletBalanceCents: o.wallet?.balanceCents ?? 0,
       status: o.manualSuspend || o.status === 'suspended' ? 'suspended' : o.status,
     }));
@@ -167,6 +197,19 @@ export class PlatformService {
         : dto.manualSuspend === false
           ? 'active'
           : undefined);
+
+    if (dto.parentOrganizationId !== undefined) {
+      await this.assertValidParent(orgId, dto.parentOrganizationId);
+    }
+    const nextKind = dto.orgKind ?? org.orgKind;
+    const nextParent =
+      dto.parentOrganizationId !== undefined ? dto.parentOrganizationId : org.parentOrganizationId;
+    if (nextKind === 'reseller' && nextParent) {
+      throw new BadRequestException({
+        code: 'RESELLER_NO_PARENT',
+        message: 'Reseller organizations cannot have a parent',
+      });
+    }
 
     const updated = await prisma.organization.update({
       where: { id: orgId },
@@ -191,6 +234,10 @@ export class PlatformService {
           : {}),
         ...(dto.monthlySpendLimitCents !== undefined
           ? { monthlySpendLimitCents: dto.monthlySpendLimitCents }
+          : {}),
+        ...(dto.orgKind !== undefined ? { orgKind: dto.orgKind } : {}),
+        ...(dto.parentOrganizationId !== undefined
+          ? { parentOrganizationId: dto.parentOrganizationId }
           : {}),
       },
     });
@@ -375,6 +422,16 @@ export class PlatformService {
       throw new BadRequestException({ code: 'SLUG_EXISTS', message: 'Slug already in use' });
     }
 
+    const orgKind = dto.orgKind ?? 'customer';
+    const parentOrganizationId = dto.parentOrganizationId ?? null;
+    if (orgKind === 'reseller' && parentOrganizationId) {
+      throw new BadRequestException({
+        code: 'RESELLER_NO_PARENT',
+        message: 'Reseller organizations cannot have a parent',
+      });
+    }
+    await this.assertValidParent(null, parentOrganizationId);
+
     const passwordHash = await bcrypt.hash(dto.adminPassword, 12);
 
     const org = await prisma.organization.create({
@@ -384,6 +441,8 @@ export class PlatformService {
         country: dto.country,
         billingMode: dto.billingMode,
         status: 'active',
+        orgKind,
+        parentOrganizationId,
         businessProfile: {
           planCode: dto.planCode,
           provisionedBy: adminId,
