@@ -523,6 +523,9 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Never send seeded demo CLIs on a live CommPeak trunk.
+    // If no live CLI is set, leave callerId null — CommPeak applies the SIP account
+    // default Caller ID (signup/verified number) when From is the SIP username.
+    // Docs: https://docs.commpeak.com/docs/configuring-sip-accounts
     if (callerId && !isLiveCallerId(callerId)) {
       callerId = null;
     }
@@ -531,13 +534,6 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       if (isLiveCallerId(envCli)) {
         callerId = envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
       }
-    }
-    if (!callerId) {
-      throw new BadRequestException({
-        code: "CALLER_ID_REQUIRED",
-        message:
-          "No verified Caller ID configured. Set SIP_CALLER_ID to a CommPeak Allowed Caller ID (E.164 DID), or select a real CLI — demo +33 numbers are not used for live calls.",
-      });
     }
 
     let estimatedCents = 0;
@@ -780,7 +776,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       agentId: input.agentId ?? "system",
       leadId: input.leadId ?? "manual",
       campaignId: input.campaignId ?? "manual",
-      callerId: callerId!,
+      callerId: callerId ?? undefined,
     }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);
@@ -849,7 +845,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     agentId: string;
     leadId: string;
     campaignId: string;
-    callerId: string;
+    callerId?: string | null;
   }): Promise<void> {
     const { callId, requestId, integrationId, providerName, provider, sip } = args;
     try {
@@ -875,7 +871,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           campaignId: args.campaignId,
           agentId: args.agentId,
           toNumber: args.destination,
-          fromNumber: args.callerId,
+          fromNumber: args.callerId ?? "",
         });
         result = {
           callId: placed.providerCallId,
