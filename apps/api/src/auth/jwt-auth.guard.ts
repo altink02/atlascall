@@ -1,4 +1,4 @@
-import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ExecutionContext, UnauthorizedException, ServiceUnavailableException, HttpException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
@@ -58,6 +58,10 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
         throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'Account disabled or not found' });
       }
       await assertOrganizationOperableAuth(user.organizationId);
+      const { assertRoleAllowedDuringMaintenance } = await import(
+        '../platform-settings/platform-settings.service.js'
+      );
+      await assertRoleAllowedDuringMaintenance(user.role);
       (request as Request & { user: AuthUser }).user = {
         ...payload,
         role: user.role,
@@ -68,6 +72,8 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       return true;
     } catch (err) {
       if (err instanceof UnauthorizedException) throw err;
+      if (err instanceof ServiceUnavailableException) throw err;
+      if (err instanceof HttpException) throw err;
       throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Invalid or expired token' });
     }
   }
@@ -90,6 +96,11 @@ async function authenticateApiKey(raw: string): Promise<AuthUser> {
   }
 
   await assertOrganizationOperableAuth(key.organizationId);
+
+  const { assertRoleAllowedDuringMaintenance } = await import(
+    '../platform-settings/platform-settings.service.js'
+  );
+  await assertRoleAllowedDuringMaintenance('TENANT_ADMIN');
 
   // Fire-and-forget last-used stamp
   void prisma.apiKey

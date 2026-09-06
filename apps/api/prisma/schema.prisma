@@ -1144,3 +1144,12 @@ model Invoice {
   @@index([organizationId, createdAt])
   @@index([status, createdAt])
 }
+
+/// Singleton-ish platform ops settings (maintenance mode, etc.). Key = "platform".
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}

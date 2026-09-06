@@ -14,6 +14,7 @@ type Tab =
     | "rates"
     | "providers"
     | "flags"
+    | "settings"
     | "vouchers"
     | "invoices"
     | "health"
@@ -190,6 +191,13 @@ export function PlatformConsole({ dict, authMode }: Props) {
   const [featureFlags, setFeatureFlags] = useState<
     Array<{ id?: string; key: string; description: string | null; enabled: boolean }>
   >([]);
+  const [platformSettings, setPlatformSettings] = useState<{
+    maintenanceMode: boolean;
+    maintenanceMessage: string;
+  } | null>(null);
+  const [settingsMessageDraft, setSettingsMessageDraft] = useState(
+    "The platform is under maintenance. Please try again later.",
+  );
   const [vouchers, setVouchers] = useState<
     Array<{
       id: string;
@@ -385,6 +393,22 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setFeatureFlags(json.data?.items ?? []);
   }, [isReal]);
 
+  const loadPlatformSettings = useCallback(async () => {
+    if (!isReal) {
+      setPlatformSettings({
+        maintenanceMode: false,
+        maintenanceMessage: "The platform is under maintenance. Please try again later.",
+      });
+      return;
+    }
+    const res = await fetch(`${API}/platform/settings`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load settings");
+    const json = await res.json();
+    const data = json.data as { maintenanceMode: boolean; maintenanceMessage: string };
+    setPlatformSettings(data);
+    setSettingsMessageDraft(data.maintenanceMessage);
+  }, [isReal]);
+
   const loadVouchers = useCallback(async () => {
     if (!isReal) {
       setVouchers([]);
@@ -476,6 +500,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
       if (tab === "support") await loadSupport();
       if (tab === "providers") await loadProviders();
       if (tab === "flags") await loadFlags();
+      if (tab === "settings") await loadPlatformSettings();
       if (tab === "vouchers") await loadVouchers();
       if (tab === "invoices") await loadInvoices();
       if (tab === "health") await loadHealth();
@@ -485,7 +510,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -501,6 +526,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
       void loadOrgs();
     }
     if (tab === "flags") void loadFlags();
+    if (tab === "settings") void loadPlatformSettings();
     if (tab === "vouchers") void loadVouchers();
     if (tab === "invoices") {
       void loadInvoices();
@@ -508,7 +534,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     }
     if (tab === "health") void loadHealth();
     if (tab === "rates") void loadRates();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadOrgs]);
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadOrgs]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -747,6 +773,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "rates", label: "Rates", badge: rates.length },
     { id: "providers", label: "Providers", badge: providers.length },
     { id: "flags", label: "Flags", badge: featureFlags.length },
+    { id: "settings", label: "Settings" },
     { id: "vouchers", label: "Vouchers", badge: vouchers.length },
     { id: "invoices", label: "Invoices", badge: invoices.length },
     { id: "health", label: "System health" },
@@ -1901,6 +1928,78 @@ export function PlatformConsole({ dict, authMode }: Props) {
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "settings" && (
+        <div className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Platform settings</span>
+          </div>
+          <div className={shared.panelBody} style={{ display: "grid", gap: "0.85rem", maxWidth: "36rem" }}>
+            <p className={styles.muted}>
+              Maintenance mode blocks tenant/agent login, refresh, API keys, and authenticated API calls.
+              Platform super admins can still sign in to turn it off.
+            </p>
+            {!platformSettings ? (
+              <p className={styles.muted}>{isReal ? "Loading…" : p.demoModeBanner}</p>
+            ) : (
+              <>
+                <label style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={platformSettings.maintenanceMode}
+                    disabled={!isReal}
+                    onChange={(e) =>
+                      setPlatformSettings({ ...platformSettings, maintenanceMode: e.target.checked })
+                    }
+                  />
+                  <span>Maintenance mode {platformSettings.maintenanceMode ? "(ON)" : "(off)"}</span>
+                </label>
+                <label>
+                  <span className={styles.muted}>Message shown on login</span>
+                  <textarea
+                    className={shared.input}
+                    rows={3}
+                    value={settingsMessageDraft}
+                    disabled={!isReal}
+                    onChange={(e) => setSettingsMessageDraft(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={shared.btnPrimary}
+                  disabled={!isReal}
+                  onClick={() =>
+                    void (async () => {
+                      const res = await fetch(`${API}/platform/settings`, {
+                        method: "PATCH",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({
+                          maintenanceMode: platformSettings.maintenanceMode,
+                          maintenanceMessage: settingsMessageDraft,
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        setError(json?.error?.message ?? "Settings update failed");
+                        return;
+                      }
+                      setPlatformSettings(json.data);
+                      setSettingsMessageDraft(json.data.maintenanceMessage);
+                      setMessage(
+                        json.data.maintenanceMode
+                          ? "Maintenance mode enabled — tenants are locked out"
+                          : "Maintenance mode disabled",
+                      );
+                    })()
+                  }
+                >
+                  Save settings
+                </button>
+              </>
             )}
           </div>
         </div>

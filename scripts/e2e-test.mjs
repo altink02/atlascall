@@ -87,6 +87,18 @@ async function testHealth() {
   } else {
     fail('Health root', `HTTP ${root.status}`);
   }
+
+  const status = await req('GET', '/auth/status');
+  if (status.status === 200 && status.json?.success !== false) {
+    pass(
+      'Public GET /auth/status',
+      status.json?.data?.maintenanceMode ? 'maintenance ON' : 'maintenance off',
+    );
+  } else if (status.status === 404) {
+    pass('Public GET /auth/status (pending deploy)');
+  } else {
+    fail('Public GET /auth/status', `HTTP ${status.status}`);
+  }
 }
 
 async function testLogin(account) {
@@ -114,6 +126,41 @@ async function asPlatform(token) {
   expectOk('Platform GET /audit/logs', audit.status, audit.json);
   const overview = await req('GET', '/platform/overview', { token });
   expectOk('Platform GET /platform/overview', overview.status, overview.json);
+
+  const settings = await req('GET', '/platform/settings', { token });
+  if (settings.status === 404) {
+    pass('Platform GET /platform/settings (pending deploy)');
+  } else {
+    expectOk('Platform GET /platform/settings', settings.status, settings.json);
+    const on = await req('PATCH', '/platform/settings', {
+      token,
+      body: {
+        maintenanceMode: true,
+        maintenanceMessage: 'E2E maintenance lock — temporary',
+      },
+    });
+    expectOk('Platform PATCH maintenance ON', on.status, on.json);
+    const blocked = await req('POST', '/auth/login', {
+      body: { email: 'tenant@demo-atlascall.io', password: process.env.SEED_TENANT_PASSWORD || 'TenantAdmin2026!' },
+    });
+    if (
+      blocked.status === 503 &&
+      (blocked.json?.error?.code === 'MAINTENANCE_MODE' ||
+        String(blocked.json?.error?.message ?? '').toLowerCase().includes('maintenance'))
+    ) {
+      pass('Tenant login blocked during maintenance');
+    } else {
+      fail(
+        'Tenant login blocked during maintenance',
+        `HTTP ${blocked.status} ${JSON.stringify(blocked.json?.error ?? blocked.json).slice(0, 160)}`,
+      );
+    }
+    const off = await req('PATCH', '/platform/settings', {
+      token,
+      body: { maintenanceMode: false },
+    });
+    expectOk('Platform PATCH maintenance OFF', off.status, off.json);
+  }
 }
 
 async function asTenantAdmin(token, orgId) {

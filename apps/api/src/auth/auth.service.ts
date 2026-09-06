@@ -123,6 +123,11 @@ export class AuthService {
       assertOrgOperableAuth(org);
     }
 
+    const { assertRoleAllowedDuringMaintenance } = await import(
+      '../platform-settings/platform-settings.service.js'
+    );
+    await assertRoleAllowedDuringMaintenance(user.role);
+
     // Reset failed logins on successful login
     await prisma.user.update({
       where: { id: user.id },
@@ -197,6 +202,11 @@ export class AuthService {
       await assertOrganizationOperableAuth(user.organizationId);
     }
 
+    const { assertRoleAllowedDuringMaintenance } = await import(
+      '../platform-settings/platform-settings.service.js'
+    );
+    await assertRoleAllowedDuringMaintenance(user.role);
+
     const accessToken = sign(
       { sub: user.id, email: user.email, role: user.role, orgId: user.organizationId },
       jwtSecret(),
@@ -269,6 +279,11 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
+    const { assertRoleAllowedDuringMaintenance } = await import(
+      '../platform-settings/platform-settings.service.js'
+    );
+    await assertRoleAllowedDuringMaintenance('TENANT_ADMIN');
+
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PUBLIC_REGISTER !== 'true') {
       const userCount = await prisma.user.count();
       if (userCount > 0) {

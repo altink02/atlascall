@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "@/components/auth/auth-layout.module.css";
 
@@ -41,6 +41,21 @@ export function AuthForm({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(errorExpired ?? null);
   const [loading, setLoading] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/status", { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (json?.data?.maintenanceMode && json?.data?.maintenanceMessage) {
+          setMaintenanceMessage(String(json.data.maintenanceMessage));
+        }
+      } catch {
+        /* ignore — login still works when status is down */
+      }
+    })();
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +89,11 @@ export function AuthForm({
     <>
       <h1 className={styles.formTitle}>{title}</h1>
       <p className={styles.formSubtitle}>{subtitle}</p>
+      {maintenanceMessage ? (
+        <p className={styles.alertError} role="status">
+          {maintenanceMessage}
+        </p>
+      ) : null}
       {error ? <p className={styles.alertError} role="alert">{error}</p> : null}
       <form onSubmit={onSubmit}>
         <label className={styles.field}>
