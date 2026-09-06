@@ -33,7 +33,7 @@ type Props = {
   phoneNumber: string;
   leadName?: string;
   disabled?: boolean;
-  authMode?: AuthMode;
+  authMode: AuthMode;
   /** When true and idle, show an editable number field (manual dial). */
   numberEditable?: boolean;
   /** When false, hide the idle Dial button (parent owns Manual Dialer). */
@@ -88,7 +88,7 @@ export function SoftphonePanel({
   phoneNumber,
   leadName,
   disabled,
-  authMode = "demo",
+  authMode,
   numberEditable = false,
   showIdleDial = true,
   onPhoneChange,

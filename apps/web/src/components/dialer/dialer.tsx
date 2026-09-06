@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthMode } from "@/auth/session-config";
 import { pollTestCallStatus, TEST_CALL_SETUP_PHASES } from "@/lib/telephony/poll-test-call";
+import { formatDialError } from "@/lib/telephony/format-dial-error";
 import styles from "./dialer.module.css";
 
 type CallerIdItem = {
@@ -41,7 +42,7 @@ async function readJson(response: Response): Promise<{
     providerCallId?: string;
     status?: string;
     detail?: string | null;
-    diagnostic?: { message?: string; code?: string } | null;
+    diagnostic?: { message?: string; code?: string; operatorAction?: string } | null;
   };
   error?: { message?: string; code?: string } | string;
   success?: boolean;
@@ -61,7 +62,7 @@ async function readJson(response: Response): Promise<{
         providerCallId?: string;
         status?: string;
         detail?: string | null;
-        diagnostic?: { message?: string; code?: string } | null;
+        diagnostic?: { message?: string; code?: string; operatorAction?: string } | null;
       };
       error?: { message?: string; code?: string } | string;
       success?: boolean;
@@ -139,8 +140,16 @@ export function Dialer({
       callId: providerCallId,
       signal: ac.signal,
       intervalMs: 2500,
-      onStatus: (next) => {
+      onStatus: (next, payload) => {
         setStatus(next);
+        if (next === "failed") {
+          setDetail(
+            formatDialError(
+              { data: { detail: payload.detail, diagnostic: payload.diagnostic } },
+              payload.detail ?? "Call failed",
+            ),
+          );
+        }
         return TEST_CALL_SETUP_PHASES.has(next);
       },
     });
@@ -178,18 +187,19 @@ export function Dialer({
       });
       const payload = await readJson(response);
       if (!response.ok || !payload.data) {
-        const message =
-          typeof payload.error === "string"
-            ? payload.error
-            : payload.error?.message ?? `Call failed (HTTP ${response.status})`;
         setStatus("failed");
-        setDetail(message);
+        setDetail(formatDialError(payload, `Call failed (HTTP ${response.status})`));
         return;
       }
       setCallId(payload.data.callId ?? null);
       setProviderCallId(payload.data.providerCallId ?? payload.data.callId ?? null);
       setStatus(payload.data.status ?? "ringing");
-      setDetail(payload.data.diagnostic?.message ?? payload.data.detail ?? "");
+      setDetail(
+        formatDialError(
+          { data: payload.data },
+          payload.data.detail ?? "",
+        ),
+      );
       if (payload.data.status === "failed") {
         /* already shown via detail */
       }

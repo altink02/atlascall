@@ -46,12 +46,12 @@
 
 ---
 
-## Status
-
-- [x] Audit written
-- [x] Production mock gate (constructor + unknown integration + registry)
-- [x] Recordings honesty
-- [x] Agent phone status honesty + trunk-ready label
-- [x] Demo outbound repair gated in production
-- [x] Dial UI surfaces operatorAction
-- [x] Remaining items tracked in CURRENT_SYSTEM_AUDIT execution plan
+- [x] Softphone `authMode` required (no silent demo default)
+- [x] Demo billing entitlements gated in production
+- [x] `NUMBER_PROVIDER` defaults to `unconfigured`; demo numbers explicit opt-in
+- [x] Platform admin emergency stop org picker (`platform/organizations`)
+- [x] Dialer surfaces `operatorAction`
+- [x] `SIP_TECH_PREFIX` in config + CommPeak env setter
+- [ ] Browser Doctor page (mic panel exists; full SIP doctor still open)
+- [ ] CallEvent timeline UI polish
+- [ ] App-shell emergency / SIP-down banners

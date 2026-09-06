@@ -26,11 +26,9 @@ const prisma = new PrismaClient();
 
 const LIVE_NUMBER_DEFS = ["numbers.telnyx", "numbers.twilio", "numbers.ovh"] as const;
 
-/** Demo DID catalog: on in test/dev unless explicitly disabled; off in production unless enabled. */
+/** Demo DID catalog: explicit opt-in only (`ALLOW_DEMO_NUMBERS=true`). */
 function allowDemoNumbers(): boolean {
-  if (process.env.ALLOW_DEMO_NUMBERS === "true") return true;
-  if (process.env.ALLOW_DEMO_NUMBERS === "false") return false;
-  return process.env.NODE_ENV !== "production";
+  return process.env.ALLOW_DEMO_NUMBERS === "true";
 }
 
 export type NumberProviderReadiness = {

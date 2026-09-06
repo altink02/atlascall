@@ -15,7 +15,7 @@ export default async function CampaignsPage() {
   }
   return (
     <AppShell active="/app/campaigns">
-      <CampaignsClient authMode={authMode} />
+      <CampaignsClient authMode={authMode} role={role} />
     </AppShell>
   );
 }

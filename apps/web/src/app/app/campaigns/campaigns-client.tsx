@@ -8,6 +8,7 @@ import { ModuleInfo } from "@/components/module-info";
 import { useToast } from "@/components/app-toast";
 import { useDictionary } from "@/i18n/client-dict";
 import type { AuthMode } from "@/auth/session-config";
+import type { RoleCode } from "@atlascall/rbac";
 import { mapApiCampaign, proxyJson, type ApiCampaign } from "@/lib/live-api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -184,13 +185,20 @@ const INITIAL_DATA: ExtendedCampaign[] = [
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
-export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
+export function CampaignsClient({
+  authMode = "demo",
+  role,
+}: {
+  authMode?: AuthMode;
+  role?: RoleCode;
+}) {
   const dict = useDictionary();
   const demo = dict.demo;
   const cp = dict.campaignsPage;
   const mi = dict.moduleInfo;
   const { notify } = useToast();
   const isLive = authMode === "real";
+  const isPlatformAdmin = role === "PLATFORM_SUPER_ADMIN";
   const [campaigns, setCampaigns] = useState<ExtendedCampaign[]>(isLive ? [] : INITIAL_DATA);
   const [loading, setLoading] = useState(isLive);
   const [search, setSearch] = useState("");
@@ -199,6 +207,8 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
 
   const [showEmergencyStop, setShowEmergencyStop] = useState(false);
   const [emergencyActive, setEmergencyActive] = useState(false);
+  const [orgOptions, setOrgOptions] = useState<{ id: string; name: string }[]>([]);
+  const [emergencyOrgId, setEmergencyOrgId] = useState("");
   const [showWizard, setShowWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
 
@@ -231,12 +241,36 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
     checks: { id: string; label: string; pass: boolean }[];
   } | null>(null);
 
+  const emergencyOrgBody = useCallback(
+    (extra?: Record<string, unknown>) => {
+      const body: Record<string, unknown> = { ...(extra ?? {}) };
+      if (isPlatformAdmin && emergencyOrgId) body.organizationId = emergencyOrgId;
+      return JSON.stringify(body);
+    },
+    [isPlatformAdmin, emergencyOrgId],
+  );
+
   const loadCampaigns = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
+    if (isPlatformAdmin && orgOptions.length === 0) {
+      const orgs = await proxyJson<Array<{ id: string; name: string }>>(
+        "platform/organizations",
+      );
+      if (orgs.ok && Array.isArray(orgs.data)) {
+        setOrgOptions(orgs.data.map((o) => ({ id: o.id, name: o.name })));
+        if (!emergencyOrgId && orgs.data[0]?.id) setEmergencyOrgId(orgs.data[0].id);
+      }
+    }
+    const statusPath =
+      isPlatformAdmin && emergencyOrgId
+        ? `campaigns/emergency-status?organizationId=${encodeURIComponent(emergencyOrgId)}`
+        : "campaigns/emergency-status";
     const [res, emergency] = await Promise.all([
       proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=100"),
-      proxyJson<{ active: boolean }>("campaigns/emergency-status"),
+      isPlatformAdmin && !emergencyOrgId
+        ? Promise.resolve({ ok: false as const, data: null, error: null })
+        : proxyJson<{ active: boolean }>(statusPath),
     ]);
     if (res.ok && res.data) {
       setCampaigns(res.data.campaigns.map(mapApiCampaign));
@@ -247,11 +281,23 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
       setEmergencyActive(Boolean(emergency.data.active));
     }
     setLoading(false);
-  }, [isLive, notify]);
+  }, [isLive, isPlatformAdmin, emergencyOrgId, orgOptions.length, notify]);
 
   useEffect(() => {
     void loadCampaigns();
   }, [loadCampaigns]);
+
+  useEffect(() => {
+    if (!isLive || !isPlatformAdmin || !emergencyOrgId) return;
+    void (async () => {
+      const emergency = await proxyJson<{ active: boolean }>(
+        `campaigns/emergency-status?organizationId=${encodeURIComponent(emergencyOrgId)}`,
+      );
+      if (emergency.ok && emergency.data) {
+        setEmergencyActive(Boolean(emergency.data.active));
+      }
+    })();
+  }, [isLive, isPlatformAdmin, emergencyOrgId]);
 
   useEffect(() => {
     if (!showWizard || !isLive) return;
@@ -434,13 +480,17 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
 
   async function handleEmergencyStop() {
     if (isLive) {
+      if (isPlatformAdmin && !emergencyOrgId) {
+        notify("Select an organization for emergency stop.", "error");
+        return;
+      }
       const res = await proxyJson<{
         active: boolean;
         stoppedCampaignIds: string[];
         reason: string | null;
       }>("campaigns/emergency-stop", {
         method: "POST",
-        body: JSON.stringify({
+        body: emergencyOrgBody({
           reason: "Emergency stop from campaigns UI — new outbound frozen; active calls preserved.",
         }),
       });
@@ -643,15 +693,41 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
           <p className={shared.heroLead}>{demo.pageCampaignsLead}</p>
         </div>
         <div className={shared.heroActions}>
+          {isLive && isPlatformAdmin ? (
+            <label className={styles.orgPicker}>
+              <span className={styles.orgPickerLabel}>Org</span>
+              <select
+                value={emergencyOrgId}
+                onChange={(e) => {
+                  setEmergencyOrgId(e.target.value);
+                }}
+                aria-label="Organization for emergency stop"
+              >
+                {orgOptions.length === 0 ? (
+                  <option value="">Loading organizations…</option>
+                ) : (
+                  orgOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          ) : null}
           {emergencyActive ? (
             <button
               type="button"
               className={shared.btnSecondary}
               onClick={() => {
                 void (async () => {
+                  if (isPlatformAdmin && !emergencyOrgId) {
+                    notify("Select an organization to resume.", "error");
+                    return;
+                  }
                   const res = await proxyJson("campaigns/emergency-resume", {
                     method: "POST",
-                    body: "{}",
+                    body: emergencyOrgBody(),
                   });
                   if (!res.ok) {
                     notify(res.error ?? "Resume failed", "error");

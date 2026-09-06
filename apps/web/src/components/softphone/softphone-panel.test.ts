@@ -28,5 +28,6 @@ describe("SoftphonePanel real-mode block", () => {
     expect(src).toContain("onDialIntent");
     expect(src).toContain("numberEditable");
     expect(src).toContain("failClosed");
+    expect(src).not.toContain('authMode = "demo"');
   });
 });

@@ -22,7 +22,12 @@ export const envSchema = z.object({
   SIP_CHANNEL_LIMIT: z.string().optional(),
   SIP_WS_URL: z.string().optional(),
   SIP_CALLER_ID: z.string().optional(),
+  SIP_TECH_PREFIX: z.string().optional(),
   ALLOW_DEMO_NUMBERS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  ALLOW_DEMO_ENTITLEMENTS: z
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
@@ -58,7 +63,9 @@ export const envSchema = z.object({
   STRIPE_PRICE_STARTER: z.string().optional(),
   STRIPE_PRICE_GROWTH: z.string().optional(),
   STRIPE_PRICE_SCALE: z.string().optional(),
-  NUMBER_PROVIDER: z.enum(["mock", "telnyx", "twilio", "ovh"]).default("mock"),
+  NUMBER_PROVIDER: z
+    .enum(["mock", "telnyx", "twilio", "ovh", "unconfigured"])
+    .default("unconfigured"),
   COMPLIANCE_FAIL_CLOSED: z
     .enum(["true", "false"])
     .default("true")

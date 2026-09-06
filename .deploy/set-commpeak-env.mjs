@@ -71,7 +71,10 @@ async function main() {
     SIP_TRANSPORT: process.env.SIP_TRANSPORT || 'tcp',
     SIP_CHANNEL_LIMIT: process.env.SIP_CHANNEL_LIMIT || '1',
     SIP_WS_URL: process.env.SIP_WS_URL || 'wss://sip.commpeak.com:7443',
-    ...(callerIdOk ? { SIP_CALLER_ID: callerIdRaw.startsWith("+") ? callerIdRaw : `+${callerIdRaw.replace(/\D/g, "")}` } : { SIP_CALLER_ID: "" }),
+    ...(callerIdOk ? { SIP_CALLER_ID: callerIdRaw.startsWith("+") ? callerIdRaw : `+${callerIdRaw.replace(/\D/g, "")}` } : {}),
+    ...(process.env.SIP_TECH_PREFIX?.trim()
+      ? { SIP_TECH_PREFIX: process.env.SIP_TECH_PREFIX.trim() }
+      : {}),
     SIP_ACCOUNT_NAME: process.env.SIP_ACCOUNT_NAME || 'testsip',
     ALLOW_DEMO_NUMBERS: process.env.ALLOW_DEMO_NUMBERS || 'false',
     APP_URL: process.env.APP_URL || 'https://www.chezrelaisak.online',
