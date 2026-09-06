@@ -33,7 +33,7 @@ export function classifyTelephonyFailure(raw: string, sipStatus?: number): Telep
   const lower = message.toLowerCase();
   let code: TelephonyErrorCode = "unknown";
 
-  if (sipStatus === 401 || /auth|digest|unauthorized|sip_auth/i.test(message)) {
+  if (/invalid credentials/i.test(message) || sipStatus === 401 || /digest|unauthorized|sip_auth|SIP_REGISTER_FAILED:\s*401/i.test(message)) {
     code = "authentication";
   } else if (sipStatus === 403 || /forbidden|acl|ip.?restrict/i.test(message)) {
     code = "authorization";
