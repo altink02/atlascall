@@ -9,5 +9,6 @@ describe("worker foundation", () => {
     const src = fs.readFileSync(mainPath, "utf8");
     expect(src).toContain("webhook_retry");
     expect(src).toContain("backgroundJob");
+    expect(src).toContain("purgeExpiredRecordings");
   });
 });

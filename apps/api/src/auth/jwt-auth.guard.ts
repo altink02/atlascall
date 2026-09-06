@@ -7,6 +7,7 @@ import { verify } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { PrismaClient } from '@prisma/client';
+import { assertOrganizationOperableAuth } from '../common/org-operable.js';
 
 const prisma = new PrismaClient();
 
@@ -56,6 +57,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       if (!user || !user.active) {
         throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'Account disabled or not found' });
       }
+      await assertOrganizationOperableAuth(user.organizationId);
       (request as Request & { user: AuthUser }).user = {
         ...payload,
         role: user.role,
@@ -87,13 +89,14 @@ async function authenticateApiKey(raw: string): Promise<AuthUser> {
     });
   }
 
+  await assertOrganizationOperableAuth(key.organizationId);
+
   // Fire-and-forget last-used stamp
   void prisma.apiKey
     .update({ where: { id: key.id }, data: { lastUsedAt: new Date() } })
     .catch(() => undefined);
 
   const scopes = key.scopes?.length ? key.scopes : ['read'];
-  // Tenant admin role for org-scoped API access; write scope required for mutate endpoints via PermissionsGuard helper.
   return {
     sub: `apikey:${key.id}`,
     role: 'TENANT_ADMIN',

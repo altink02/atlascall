@@ -71,12 +71,8 @@ export class UsersService {
     if (!org) {
       throw new BadRequestException({ code: 'ORG_NOT_FOUND', message: 'Organization not found' });
     }
-    if (org.manualSuspend || org.status === 'suspended' || org.status === 'archived') {
-      throw new BadRequestException({
-        code: 'TENANT_SUSPENDED',
-        message: 'Cannot create users for a suspended/archived customer.',
-      });
-    }
+    const { assertOrgOperableMutation } = await import('../common/org-operable.js');
+    assertOrgOperableMutation(org);
 
     await this.entitlements.assertCanCreateUser(targetOrgId, dto.role);
 

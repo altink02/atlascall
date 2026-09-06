@@ -29,6 +29,12 @@ export class RecordingsController {
     };
   }
 
+  @Get('policy')
+  @RequirePermissions('ops.recordings.review', 'reports.tenant', 'tenant.settings.manage')
+  policy() {
+    return { success: true, data: this.recordings.retentionPolicy(), error: null };
+  }
+
   @Get(':id/playback')
   @RequirePermissions('ops.recordings.review', 'reports.tenant')
   async playback(@Param('id') id: string, @CurrentUser() user: any) {

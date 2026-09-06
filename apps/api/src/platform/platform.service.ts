@@ -198,6 +198,13 @@ export class PlatformService {
           ? 'active'
           : undefined);
 
+    let manualSuspend = dto.manualSuspend;
+    if (status === 'suspended' || status === 'archived') {
+      manualSuspend = true;
+    } else if (status === 'active' || status === 'trial') {
+      if (dto.manualSuspend === undefined) manualSuspend = false;
+    }
+
     if (dto.parentOrganizationId !== undefined) {
       await this.assertValidParent(orgId, dto.parentOrganizationId);
     }
@@ -216,7 +223,7 @@ export class PlatformService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.legalName !== undefined ? { legalName: dto.legalName } : {}),
-        ...(dto.manualSuspend !== undefined ? { manualSuspend: dto.manualSuspend } : {}),
+        ...(manualSuspend !== undefined ? { manualSuspend } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(dto.billingMode !== undefined ? { billingMode: dto.billingMode } : {}),
         ...(dto.contactEmail !== undefined ? { contactEmail: dto.contactEmail } : {}),
@@ -591,7 +598,7 @@ export class PlatformService {
     ] = await Promise.all([
       prisma.organization.count(),
       prisma.organization.count({
-        where: { OR: [{ manualSuspend: true }, { status: 'suspended' }] },
+        where: { OR: [{ manualSuspend: true }, { status: { in: ['suspended', 'archived'] } }] },
       }),
       prisma.user.count({ where: { role: 'TENANT_ADMIN', active: true } }),
       prisma.user.count({ where: { role: 'AGENT', active: true } }),

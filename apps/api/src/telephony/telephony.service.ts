@@ -353,12 +353,8 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         // Soft pre-check — reserve after call row exists for referenceId
         const wallet = await this.wallets.getWallet(input.organizationId);
         const org = wallet.organization;
-        if (org?.manualSuspend || org?.status === "suspended" || org?.status === "archived") {
-          throw new BadRequestException({
-            code: "TENANT_SUSPENDED",
-            message: "Customer is suspended; outbound calling is blocked.",
-          });
-        }
+        const { assertOrgOperableMutation } = await import("../common/org-operable.js");
+        assertOrgOperableMutation(org);
         const available = wallet.availableCents;
         const need = Math.max(estimatedCents, org?.minBalanceCents ?? 0);
         if (

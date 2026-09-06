@@ -240,9 +240,11 @@ export class DialerService {
     }
 
     if (userOrgId) {
+      const org = await prisma.organization.findUnique({ where: { id: userOrgId } });
+      const { assertOrgOperableMutation } = await import('../common/org-operable.js');
+      assertOrgOperableMutation(org);
       const sub = await prisma.subscription.findUnique({ where: { organizationId: userOrgId } });
       if (sub) {
-        const org = await prisma.organization.findUnique({ where: { id: userOrgId } });
         const entitlements = this.billing.entitlementsFor({
           organizationId: userOrgId,
           planCode: sub.planCode,
@@ -250,7 +252,7 @@ export class DialerService {
           seatsUsed: sub.seatsUsed,
           didsUsed: sub.didsUsed,
           minutesUsed: sub.minutesUsed,
-          manualSuspend: org?.manualSuspend ?? false,
+          manualSuspend: !!(org?.manualSuspend || org?.status === 'suspended' || org?.status === 'archived'),
         });
         try {
           this.billing.assertCanDial(entitlements);

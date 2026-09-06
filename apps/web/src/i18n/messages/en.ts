@@ -907,9 +907,9 @@ const en = {
     cardRecordings: "Recordings",
     cardRecordingsDesc: "Retention, encryption, playback policy",
     open: "Open →",
-    retentionTitle: "Recording retention (demo)",
+    retentionTitle: "Recording retention",
     retentionBody:
-      "Default retention: 90 days · Encrypted at rest · Supervisors can review all tenant recordings.",
+      "Default retention: 90 days · Worker purges expired audio · Supervisors can review all tenant recordings.",
   },
   leadsPage: {
     search: "Search leads...",

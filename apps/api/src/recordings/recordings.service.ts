@@ -13,11 +13,23 @@ import {
   demoRecordingDir,
   demoRecordingFileName,
 } from '../common/safe-recording-path.js';
+import {
+  DEFAULT_RECORDING_RETENTION_DAYS,
+  computeRetainedUntil,
+  isRecordingExpired,
+} from '../common/recording-retention.js';
 
 const prisma = new PrismaClient();
 
 @Injectable()
 export class RecordingsService {
+  retentionPolicy() {
+    return {
+      retentionDays: DEFAULT_RECORDING_RETENTION_DAYS,
+      description: `Call recordings are retained for ${DEFAULT_RECORDING_RETENTION_DAYS} days, then purged by the background worker.`,
+    };
+  }
+
   async list(userOrgId: string | null, userRole: string, filter: { agentId?: string; campaignId?: string; from?: string; to?: string }) {
     if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
       throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
@@ -39,6 +51,7 @@ export class RecordingsService {
 
     return rows.map((r) => {
       const playback = this.buildPlaybackMeta(r.id, r.durationSec);
+      const retainedUntil = r.retainedUntil ?? computeRetainedUntil(r.createdAt);
       return {
         id: r.id,
         callId: r.callId,
@@ -49,11 +62,12 @@ export class RecordingsService {
         durationSec: r.durationSec,
         mimeType: r.mimeType,
         sizeBytes: r.sizeBytes,
-        retainedUntil: r.retainedUntil?.toISOString() ?? null,
+        retainedUntil: retainedUntil.toISOString(),
         createdAt: r.createdAt.toISOString(),
         hasAudio: true,
         playbackUrl: playback.url,
         playbackExpiresAt: playback.expiresAt,
+        expired: isRecordingExpired(r),
       };
     });
   }
@@ -64,11 +78,15 @@ export class RecordingsService {
     if (userRole !== 'PLATFORM_SUPER_ADMIN' && row.organizationId !== userOrgId) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
+    if (isRecordingExpired(row)) {
+      throw new NotFoundException({ code: 'RECORDING_EXPIRED', message: 'Recording past retention period' });
+    }
     const playback = this.buildPlaybackMeta(row.id, row.durationSec);
+    const retainedUntil = row.retainedUntil ?? computeRetainedUntil(row.createdAt);
     return {
       ...row,
       createdAt: row.createdAt.toISOString(),
-      retainedUntil: row.retainedUntil?.toISOString() ?? null,
+      retainedUntil: retainedUntil.toISOString(),
       playbackUrl: playback.url,
       playbackExpiresAt: playback.expiresAt,
     };
@@ -96,6 +114,9 @@ export class RecordingsService {
 
     const row = await prisma.callRecording.findUnique({ where: { id } });
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Recording not found' });
+    if (isRecordingExpired(row)) {
+      throw new NotFoundException({ code: 'RECORDING_EXPIRED', message: 'Recording past retention period' });
+    }
 
     const root = process.env.RECORDINGS_ROOT ?? join(process.cwd(), 'recordings');
     const safeId = assertRecordingId(row.id);

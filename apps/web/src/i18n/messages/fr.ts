@@ -907,9 +907,9 @@ const fr = {
     cardRecordings: "Enregistrements",
     cardRecordingsDesc: "Rétention, chiffrement, lecture",
     open: "Ouvrir →",
-    retentionTitle: "Rétention des enregistrements (démo)",
+    retentionTitle: "Rétention des enregistrements",
     retentionBody:
-      "Rétention par défaut : 90 jours · Chiffré au repos · Les superviseurs peuvent revoir tous les enregistrements du tenant.",
+      "Rétention par défaut : 90 jours · Le worker purge l’audio expiré · Les superviseurs peuvent revoir tous les enregistrements du tenant.",
   },
   leadsPage: {
     search: "Rechercher des leads…",

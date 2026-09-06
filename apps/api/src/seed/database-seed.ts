@@ -415,6 +415,7 @@ async function ensureDemoData(orgId: string) {
           storagePath: 'pending',
           mimeType: 'audio/wav',
           sizeBytes: 0,
+          retainedUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
         },
       });
       await prisma.callRecording.update({

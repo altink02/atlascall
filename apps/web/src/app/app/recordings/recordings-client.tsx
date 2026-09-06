@@ -372,7 +372,7 @@ export function RecordingsClient({ locale, authMode = "demo" }: Props) {
         </div>
         <p className={styles.retentionInfo}>
           Retention policy:{" "}
-          <strong>30 days</strong> (auto-purge). Configure in{" "}
+          <strong>90 days</strong> (auto-purge by worker). Configure in{" "}
           <Link href="/app/settings">Settings</Link>.
         </p>
       </div>

@@ -100,12 +100,14 @@ export class AuthService {
 
     if (user.organizationId) {
       const org = await prisma.organization.findUnique({ where: { id: user.organizationId } });
-      if (org?.manualSuspend) {
+      if (!org) {
         throw new UnauthorizedException({
-          code: 'ORG_SUSPENDED',
-          message: 'Your organization has been suspended. Contact platform support.',
+          code: 'ORG_NOT_FOUND',
+          message: 'Organization not found',
         });
       }
+      const { assertOrgOperableAuth } = await import('../common/org-operable.js');
+      assertOrgOperableAuth(org);
     }
 
     // Reset failed logins on successful login
@@ -171,6 +173,11 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.active) {
       throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    if (user.organizationId) {
+      const { assertOrganizationOperableAuth } = await import('../common/org-operable.js');
+      await assertOrganizationOperableAuth(user.organizationId);
     }
 
     const accessToken = sign(

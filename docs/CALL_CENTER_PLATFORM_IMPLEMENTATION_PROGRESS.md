@@ -70,6 +70,8 @@
 | Live DID adapters (Twilio/Telnyx) | [x] | `createNumberProvider`; purchase persists `DidNumber`; quota `assertCanAssignDid`; OVH still stub |
 | Wholesale / manual DID attach | [x] | `POST /numbers/attach`; E.164 normalize; Prisma + `DID_ATTACHED` audit; Numbers UI |
 | Audit CSV export | [x] | `GET /audit/export.csv`; Platform Audit tab export |
+| Org suspend enforcement | [x] | Shared `assertOrgOperable*`; login/refresh/JWT/API keys/wallet/dial blocked |
+| Recording retention purge | [x] | 90-day policy; `retainedUntil` index; worker purge; stream/get reject expired |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -102,12 +104,14 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 16. Settings → Notifications prefs; run `pnpm --filter @atlascall/worker run dev` for webhook retries
 17. Integrations → Telnyx/Twilio numbers: save keys + enable → Numbers catalog searches live; purchase writes Prisma DID
 18. Numbers → Attach number (wholesale E.164); Platform Audit → Export audit CSV
+19. Suspend a client → login/API key/dial/wallet blocked; unsuspend restores access
+20. Worker purge: expired recordings removed after 90 days (`pnpm --filter @atlascall/worker run dev`)
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `…wallet_quotas` … `…team_max_agents`, `…notification_prefs_jobs`
+3. Migrations: `…wallet_quotas` … `…notification_prefs_jobs`, `…recording_retained_until_idx`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
@@ -119,3 +123,5 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 12. DID purchase: live Twilio/Telnyx when Integrations secrets enabled; Prisma is assigned inventory SoT; mock only when demos allowed
 13. Wholesale attach adds owned DIDs without carrier purchase APIs; mobile FR kinds stay CLI-restricted
 14. Audit CSV is scoped (platform-wide vs tenant users) and capped at 5000 rows
+15. Org operable = not `manualSuspend` and status not `suspended`/`archived` (synced on platform update)
+16. Recording retention default is 90 days; worker purges expired rows + demo audio files

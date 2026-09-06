@@ -454,6 +454,7 @@ model CallRecording {
 
   @@index([organizationId, createdAt])
   @@index([callId])
+  @@index([retainedUntil])
 }
 
 enum LeadStatus {

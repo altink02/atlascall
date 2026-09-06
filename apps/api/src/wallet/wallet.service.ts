@@ -211,6 +211,9 @@ export class WalletService {
       });
     }
 
+    const { assertOrganizationOperableMutation } = await import("../common/org-operable.js");
+    await assertOrganizationOperableMutation(input.organizationId);
+
     const existing = await prisma.walletTransaction.findUnique({
       where: { idempotencyKey: input.idempotencyKey },
     });
@@ -463,16 +466,12 @@ export class WalletService {
     const org = await prisma.organization.findUnique({ where: { id: input.organizationId } });
     if (!org) throw new NotFoundException({ code: "ORG_NOT_FOUND", message: "Organization not found" });
 
+    const { assertOrgOperableMutation } = await import("../common/org-operable.js");
+    assertOrgOperableMutation(org);
+
     const wallet = await this.ensureWallet(input.organizationId);
     const available = wallet.balanceCents - wallet.reservedCents;
     const need = Math.max(input.estimatedCents, org.minBalanceCents);
-
-    if (org.manualSuspend || org.status === "suspended" || org.status === "archived") {
-      throw new BadRequestException({
-        code: "TENANT_SUSPENDED",
-        message: "Customer is suspended; outbound calling is blocked.",
-      });
-    }
 
     if (wallet.status !== "active") {
       throw new BadRequestException({
