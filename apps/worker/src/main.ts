@@ -5,12 +5,14 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { purgeExpiredRecordings } from "./recording-purge.js";
+import { reclaimExpiredHopperLeases } from "./hopper-reclaim.js";
 
 const prisma = new PrismaClient();
 const WORKER_ID = `worker-${process.env.HOSTNAME ?? "local"}-${randomUUID().slice(0, 8)}`;
 const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 5_000);
 const QUEUE = "webhooks";
 const PURGE_EVERY_N_TICKS = Math.max(1, Number(process.env.WORKER_PURGE_EVERY_N ?? 12));
+const HOPPER_EVERY_N_TICKS = Math.max(1, Number(process.env.WORKER_HOPPER_EVERY_N ?? 3));
 let tickCount = 0;
 
 type WebhookRetryPayload = {
@@ -168,6 +170,30 @@ async function failJob(id: string, error: string, attempts: number, maxAttempts:
 
 async function tick() {
   tickCount += 1;
+  if (tickCount % HOPPER_EVERY_N_TICKS === 0) {
+    try {
+      const result = await reclaimExpiredHopperLeases();
+      if (result.released > 0) {
+        console.log(
+          JSON.stringify({
+            service: "atlascall-worker",
+            event: "hopper_reclaim",
+            released: result.released,
+            at: result.at,
+          }),
+        );
+      }
+    } catch (e) {
+      console.error(
+        JSON.stringify({
+          service: "atlascall-worker",
+          event: "hopper_reclaim_error",
+          error: e instanceof Error ? e.message : String(e),
+          at: new Date().toISOString(),
+        }),
+      );
+    }
+  }
   if (tickCount % PURGE_EVERY_N_TICKS === 0) {
     try {
       const result = await purgeExpiredRecordings(prisma, { limit: 50 });

@@ -12,6 +12,14 @@ Sources: [VICIdial user levels](https://vicifast.com/blog/vicidial-user-levels-e
 | `TENANT_ADMIN` | Level 8 | Full call-center admin for one org |
 | `PLATFORM_SUPER_ADMIN` | Level 9 | Multi-tenant platform owner |
 
+| `VIEWER` | Reports-only | Live wall, calls, recordings, reports, billing view (read) |
+
+## Automated tests
+
+- `packages/rbac/src/role-matrix.test.ts` — full role × permission allow/deny + critical API policies
+- `apps/api/src/auth/permissions.guard.test.ts` — Nest PermissionsGuard + API key write scope
+- `apps/api/src/common/org-scope.test.ts` — cross-tenant IDOR blocks
+
 ## What each role may do
 
 ### Agent

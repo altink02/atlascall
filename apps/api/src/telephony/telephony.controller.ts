@@ -203,22 +203,25 @@ export class TelephonyController {
   }
 
   /**
-   * Media bridge join — NOT IMPLEMENTED.
+   * Media bridge join — NOT IMPLEMENTED until FEATURE_WEBRTC + gateway.
    * Returns structured NOT_SUPPORTED so LIVE UI never pretends agents can talk.
    * See docs/MEDIA_BRIDGE_ARCHITECTURE.md.
    */
   @Post("calls/:callId/media-session")
   @RequirePermissions("agent.desktop", "agent.dial", "agent.autodial")
   mediaSession(@Param("callId") callId: string) {
+    const webrtcFlag = process.env.FEATURE_WEBRTC === "true";
     return {
       success: false,
       data: null,
       error: {
-        code: "NOT_SUPPORTED",
-        message:
-          "Media bridge is not implemented. Agent mic cannot join the SIP call yet. See MEDIA_BRIDGE_ARCHITECTURE.md.",
+        code: webrtcFlag ? "MEDIA_UNAVAILABLE" : "NOT_SUPPORTED",
+        message: webrtcFlag
+          ? "FEATURE_WEBRTC is on but no media gateway is configured. See MEDIA_BRIDGE_ARCHITECTURE.md."
+          : "Media bridge is not implemented. Agent mic cannot join the SIP call yet. See MEDIA_BRIDGE_ARCHITECTURE.md.",
         callId,
         status: "MEDIA_UNAVAILABLE",
+        featureWebRtc: webrtcFlag,
       },
     };
   }

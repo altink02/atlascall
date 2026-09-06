@@ -53,11 +53,6 @@
 | Empty telephony errors | Classifier + EMPTY_UPSTREAM BFF | Better than before | Still generic “empty error” paths; 503 empty reason | **P0** | Full structured error contract | — | P0 | Expand codes + operatorAction + retryable |
 | Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
 | Emergency stop | Org flag + stop running campaigns + PreDialGate | Durable | — | **P1** | Banner + audit | — | P1 | Shipped |
-| Wallet reserve/settle | Reserve on place; settle hangup/fail/poll/wrap-up | Better | — | **P1** | Provider webhooks if added | — | P1 | Terminal settle unified |
-| Agent Desktop | Rich UI; mixed demo seeds | Partial | Demo lead/KPI flash; notes localStorage; fake reconnect | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Empty until API; wire notes |
-| Autodialer | Hopper + durable leases (`leaseExpiresAt` / CAS claim) | Better | Race fixed; Redis optional later | **P1** | Worker reclaim job | VICIdial / GOautodial | P1 | Durable hopper leases shipped |
-| Campaigns | CRUD + assignment + hours | Partial | Preflight was inline | **P1** | `CampaignPreflightService` | OmniLeads | P1 | Structured BLOCKED codes shipped |
-| Emergency stop | Spec’d | Incomplete / UI risk | Must be real global | **P1** | Persist + banner + audit | — | P1 | PlatformSetting + dial gate |
 | Live wall | API + UI | Partial | Listen/Coach/Transfer no-ops; polling | **P2** | Push (WS/SSE); hide unsupported | OmniLeads | P2 | Real presence feed |
 | Call history | Prisma Call + events | Partial | Event completeness gaps | **P1** | Filters, idempotent ingest | — | P1 | Event SoT UI |
 | Recordings | Model + stream | **Dishonest** | Silent WAV + always hasAudio | **P0** | Real provider ingest | Asterisk | P0 | Fail closed if no file |
@@ -71,14 +66,15 @@
 | Support | API + UI | Partial | Was in-memory historically | **P2** | Prove Postgres-only | Chatwoot | P2 | Audit |
 | Platform console | Large tabs | Partial | No true Command Center | **P2** | Broken/affected/can-call | — | P2 | Ops dashboard |
 | Doctor / health | Health endpoints | Partial | Weak SIP/media diagnostics | **P0** | Mic/WebRTC/SIP doctor | — | P0 | Diagnostic runbook + UI |
-| Auth / RBAC | JWT + permissions | Substantial | Need matrix tests | **P1** | Role E2E matrix | — | P1 | Automated matrix |
-| Tenant isolation | Org scoping | Claimed | Need adversarial IDOR tests | **P0** | Continuous tests | — | P0 | Security phase |
+| Auth / RBAC | JWT + permissions + matrix tests | Better | — | **P1** | Live E2E role logins | — | P1 | Automated matrix shipped |
+| Tenant isolation | Org scoping + IDOR unit tests | Better | Need live adversarial suite | **P0** | Continuous tests | — | P0 | Unit IDOR expanded |
+| Open-source reuse | `OPEN_SOURCE_REFERENCE_AUDIT.md` | Documented | — | **P1** | Keep updated on imports | Listed repos | P1 | Study + document only |
 | i18n | en/fr/sq | Incomplete | Hardcoded strings remain | **P2** | CI fail on missing | — | P2 | Audit |
 | Design system | CSS modules / mixed | Weak | Clutter, inconsistent states | **P2** | Shared primitives | Twenty / Chatwoot | P2 | Design tokens |
 | Mobile | Partial audits | Incomplete | Agent controls | **P2** | Breakpoints matrix | — | P2 | Dedicated layouts |
 | Performance | Known slow/blank history | Unknown measured | Waterfalls / cold start | **P1** | Metrics doc | — | P1 | Measure + fix |
 | Worker / jobs | DB poll jobs | Partial | Dialer not job-driven | **P1** | Retry/DLQ UI | — | P1 | Job admin |
-| Open-source reuse | References in docs | No formal license audit file yet | Copy risk | **P1** | `OPEN_SOURCE_REFERENCE_AUDIT.md` | Listed repos | P1 | Study + document only |
+| Open-source reuse | `OPEN_SOURCE_REFERENCE_AUDIT.md` | Documented | — | **P1** | Keep updated on imports | Listed repos | P1 | Study + document only |
 
 ---
 
@@ -197,5 +193,5 @@ It is done when E2E behavior is tested (mock scenarios explicit; LIVE never pret
 6. ~~Single Call id (dialer → placeOutbound); no superseded orphans~~
 7. ~~Live wall Listen/Coach/Transfer hidden as unsupported~~
 8. ~~Agent LIVE empty first paint~~
-9. ~~CampaignPreflight + PreDialGate~~ · ~~hopper leases~~ · ~~media bridge design~~ · ~~emergency stop~~ · ~~wallet terminal settle~~ — next: Asterisk/LiveKit media MVP or RBAC matrix tests
+9. ~~RBAC matrix + open-source audit + hopper reclaim~~ — next: live role E2E, or Asterisk/LiveKit media MVP
 10. Do not claim CommPeak 503 “fixed” until portal evidence shows route success
