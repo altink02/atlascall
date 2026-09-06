@@ -7,6 +7,7 @@ import {
 import { PrismaClient, type CallStatus, type Prisma } from '@prisma/client';
 import { validateE164 } from '@atlascall/telephony';
 import { TelephonyService } from '../telephony/telephony.service.js';
+import { PreDialGateService } from '../compliance/pre-dial-gate.service.js';
 import { assertTenantAccess } from '../common/org-scope.js';
 import { ListCallsSchema, type DialDto } from './dto/calls.dto.js';
 
@@ -22,7 +23,10 @@ function isSupervisorPlus(role: string): boolean {
 
 @Injectable()
 export class CallsService {
-  constructor(private readonly telephony: TelephonyService) {}
+  constructor(
+    private readonly telephony: TelephonyService,
+    private readonly preDial: PreDialGateService,
+  ) {}
 
   private toDto(row: {
     id: string;
@@ -178,8 +182,32 @@ export class CallsService {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
 
+    const destination = validateE164(dto.toNumber);
+    const health = await this.telephony.provider.healthCheck();
+    const telephonyHealthy = health.status === 'healthy' || health.status === 'degraded';
+
+    const gate = await this.preDial.evaluate({
+      path: 'lead_manual',
+      organizationId: userOrgId ?? lead.organizationId,
+      userRole,
+      destination,
+      telephonyHealthy,
+      agentId: userId,
+      leadId: lead.id,
+      ...(dto.campaignId ? { campaignId: dto.campaignId } : {}),
+    });
+
+    if (!gate.ok) {
+      throw new BadRequestException({
+        code: gate.code,
+        codes: gate.codes,
+        message: gate.message,
+        reasons: gate.reasons,
+      });
+    }
+
     const result = await this.telephony.placeOutbound({
-      destination: validateE164(dto.toNumber),
+      destination,
       organizationId: lead.organizationId,
       agentId: userId,
       leadId: dto.leadId,

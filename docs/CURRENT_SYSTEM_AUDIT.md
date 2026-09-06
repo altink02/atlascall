@@ -51,11 +51,11 @@
 | Mock in LIVE | Default + boot fallback to Mock | **Dangerous** | Fake success without carrier | **P0** | Explicit TEST MODE banner | — | P0 | Production refuse mock unless `ALLOW_MOCK_TELEPHONY` |
 | Softphone / mic | sip.js present; LIVE forced `dialMode: "server"` | Mic unused in LIVE | Reconnect fakes connected; no diagnostics UI | **P0** | Secure WebRTC session / gateway | SIP.js / RTPEngine | P0 | Diagnostics panel; no fake connected; media architecture doc |
 | Empty telephony errors | Classifier + EMPTY_UPSTREAM BFF | Better than before | Still generic “empty error” paths; 503 empty reason | **P0** | Full structured error contract | — | P0 | Expand codes + operatorAction + retryable |
-| Compliance pre-dial | Dialer uses `evaluateOutboundEligibility` | Good on dialer | Free `test-call` skips consent/attempts | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
+| Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
 | Wallet reserve/settle | Reserve on place; settle on hangup | Present | Webhook path doesn’t settle | **P1** | Idempotent settle on all terminals | — | P1 | Unify settlement |
 | Agent Desktop | Rich UI; mixed demo seeds | Partial | Demo lead/KPI flash; notes localStorage; fake reconnect | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Empty until API; wire notes |
 | Autodialer | Hopper models exist; UI dials API | Partial | Demo timers gated; durability unclear | **P1** | Lease/lock hopper engine | VICIdial / GOautodial | P1 | Durable hopper + preflight |
-| Campaigns | CRUD + assignment + hours | Partial | Preflight not one service | **P1** | `CampaignPreflightService` | OmniLeads | P1 | Structured BLOCKED reasons |
+| Campaigns | CRUD + assignment + hours | Partial | Preflight was inline | **P1** | `CampaignPreflightService` | OmniLeads | P1 | Structured BLOCKED codes shipped |
 | Emergency stop | Spec’d | Incomplete / UI risk | Must be real global | **P1** | Persist + banner + audit | — | P1 | PlatformSetting + dial gate |
 | Live wall | API + UI | Partial | Listen/Coach/Transfer no-ops; polling | **P2** | Push (WS/SSE); hide unsupported | OmniLeads | P2 | Real presence feed |
 | Call history | Prisma Call + events | Partial | Event completeness gaps | **P1** | Filters, idempotent ingest | — | P1 | Event SoT UI |
@@ -117,7 +117,7 @@ UI (agent / autodialer / Dialer)
 ### 3.5 Campaign Draft → Running
 
 - Campaign CRUD + hours + assignment exist.
-- No single `CampaignPreflightService` returning structured BLOCKED codes.
+- `CampaignPreflightService` returns structured BLOCKED codes (`CAMPAIGN_NOT_READY` + `codes[]`).
 
 ### 3.6 Recording create → play
 
@@ -196,5 +196,5 @@ It is done when E2E behavior is tested (mock scenarios explicit; LIVE never pret
 6. ~~Single Call id (dialer → placeOutbound); no superseded orphans~~
 7. ~~Live wall Listen/Coach/Transfer hidden as unsupported~~
 8. ~~Agent LIVE empty first paint~~
-9. Continue Phase 2+: CampaignPreflightService, durable hopper leases, media bridge design
+9. ~~CampaignPreflightService + PreDialGate unify~~ — next: durable hopper leases, media bridge design
 10. Do not claim CommPeak 503 “fixed” until portal evidence shows route success

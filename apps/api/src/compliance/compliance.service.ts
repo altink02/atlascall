@@ -11,6 +11,7 @@ import {
   BulkSuppressionSchema,
   CheckEligibilitySchema,
 } from './dto/compliance.dto.js';
+import { isWorkingDay, withinCallingHours } from '../campaigns/campaign-rules.js';
 
 const prisma = new PrismaClient();
 
@@ -20,24 +21,6 @@ function normalizePhone(phone: string): string {
   if (digits.startsWith('33')) return '+' + digits;
   if (digits.startsWith('0') && digits.length === 10) return '+33' + digits.slice(1);
   return '+' + digits;
-}
-
-function withinCallingHours(start: string, end: string, now: Date, tz = 'Europe/Paris'): boolean {
-  try {
-    const fmt = new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const parts = fmt.formatToParts(now);
-    const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
-    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
-    const current = `${hour}:${minute}`;
-    return current >= start && current <= end;
-  } catch {
-    return true;
-  }
 }
 
 @Injectable()
@@ -182,7 +165,7 @@ export class ComplianceService {
       now: new Date(),
       country: lead.country,
       e164Number: lead.phoneNormalized.startsWith('+') ? lead.phoneNormalized : null,
-      campaignEnabled: campaign.state === 'running',
+      campaignEnabled: campaign.state === 'running' || campaign.state === 'testing',
       attemptCount: lead.attemptCount,
       maxAttempts: campaign.maxAttempts,
       suppressed,
@@ -197,12 +180,9 @@ export class ComplianceService {
       agentAuthorized,
       telephonyHealthy,
       telephonyHealthKnown: true,
-      withinCallingHours: withinCallingHours(
-        campaign.callingHoursStart,
-        campaign.callingHoursEnd,
-        new Date(),
-        tz,
-      ),
+      withinCallingHours:
+        withinCallingHours(campaign.callingHoursStart, campaign.callingHoursEnd, new Date(), tz) &&
+        isWorkingDay(campaign.workingDays, new Date(), tz),
       callingHoursKnown: true,
       failClosed: true,
     });

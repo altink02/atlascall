@@ -8,7 +8,7 @@ import {
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { TelephonyService } from '../telephony/telephony.service.js';
-import { ComplianceService } from '../compliance/compliance.service.js';
+import { PreDialGateService } from '../compliance/pre-dial-gate.service.js';
 import { CallbacksService } from '../callbacks/callbacks.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import {
@@ -33,7 +33,7 @@ function normalizePhone(phone: string): string {
 export class DialerService {
   constructor(
     private readonly telephony: TelephonyService,
-    private readonly compliance: ComplianceService,
+    private readonly preDial: PreDialGateService,
     private readonly callbacks: CallbacksService,
     private readonly billing: BillingService,
   ) {}
@@ -219,14 +219,18 @@ export class DialerService {
     const health = await this.telephony.provider.healthCheck();
     const telephonyHealthy = health.status === 'healthy' || health.status === 'degraded';
 
-    const eligibility = await this.compliance.checkEligibility(
-      userOrgId,
+    const gate = await this.preDial.evaluate({
+      path: 'campaign',
+      organizationId: userOrgId,
       userRole,
-      { leadId: lead.id, campaignId: campaign.id, agentId: userId },
+      destination: lead.phoneNormalized,
       telephonyHealthy,
-    );
+      agentId: userId,
+      leadId: lead.id,
+      campaignId: campaign.id,
+    });
 
-    if (eligibility.decision === 'BLOCKED') {
+    if (!gate.ok) {
       if (unlockHopperOnFail) {
         await prisma.dialerHopperEntry.deleteMany({
           where: { campaignId: campaign.id, leadId: lead.id },
@@ -234,7 +238,9 @@ export class DialerService {
       }
       return {
         blocked: true,
-        reasons: eligibility.reasons,
+        reasons: gate.reasons,
+        codes: gate.codes,
+        code: gate.code,
         lead,
       };
     }
