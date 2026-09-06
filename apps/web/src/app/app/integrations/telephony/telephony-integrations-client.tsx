@@ -16,6 +16,8 @@ type IntegrationItem = {
   enabled: boolean;
   status?: string;
   organizationId?: string | null;
+  settings?: Record<string, string | boolean>;
+  secretsConfigured?: string[];
 };
 
 type Props = { authMode: AuthMode; basePath: "/app" | "/demo/app" };
@@ -48,6 +50,10 @@ function displayName(item: IntegrationItem): string {
   return base;
 }
 
+function definitionIdOf(item: IntegrationItem): string {
+  return item.definitionId ?? item.id.split("__").pop() ?? item.id;
+}
+
 export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
   const isLive = authMode === "real";
   const [items, setItems] = useState<IntegrationItem[]>([]);
@@ -58,9 +64,33 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
   const [integrationId, setIntegrationId] = useState("");
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saveOk, setSaveOk] = useState<boolean | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [domain, setDomain] = useState("sip.commpeak.com");
+  const [port, setPort] = useState("5060");
+  const [transport, setTransport] = useState("tcp");
+  const [passwordSaved, setPasswordSaved] = useState(false);
 
   const sipItems = useMemo(() => dedupeSipProviders(items), [items]);
   const enabledSip = useMemo(() => sipItems.filter((i) => i.enabled), [sipItems]);
+  const selected = useMemo(
+    () => sipItems.find((i) => i.id === integrationId) ?? enabledSip[0] ?? sipItems[0],
+    [sipItems, enabledSip, integrationId],
+  );
+
+  const applyCredentialsFrom = useCallback((item: IntegrationItem | undefined) => {
+    if (!item) return;
+    const s = item.settings ?? {};
+    setUsername(String(s.username ?? ""));
+    setDomain(String(s.domain ?? "sip.commpeak.com"));
+    setPort(String(s.port ?? "5060"));
+    setTransport(String(s.transport ?? "tcp"));
+    setPassword("");
+    setPasswordSaved((item.secretsConfigured ?? []).includes("password"));
+  }, []);
 
   const load = useCallback(async () => {
     if (!isLive) {
@@ -72,9 +102,13 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
           name: "CommPeak SIP",
           enabled: true,
           status: "ready",
+          settings: { username: "demo", domain: "sip.commpeak.com", port: "5060", transport: "tcp" },
+          secretsConfigured: ["password"],
         },
       ]);
       setIntegrationId("sip.commpeak");
+      setUsername("demo");
+      setPasswordSaved(true);
       setSipOk(true);
       setSipHealth("Demo — no live REGISTER");
       setLoading(false);
@@ -108,9 +142,18 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
       setItems(list);
       const unique = dedupeSipProviders(list);
       const first = unique.find((i) => i.enabled) ?? unique[0];
-      if (first) setIntegrationId(first.id);
+      if (first) {
+        setIntegrationId((prev) => {
+          if (prev && unique.some((i) => i.id === prev)) return prev;
+          return first.id;
+        });
+        applyCredentialsFrom(first);
+      }
 
-      const healthRes = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
+      const healthRes = await fetch(
+        `/api/proxy/telephony/health${first ? `?integrationId=${encodeURIComponent(first.id)}` : ""}`,
+        { cache: "no-store" },
+      );
       if (healthRes.ok) {
         const healthJson = (await healthRes.json()) as {
           data?: { ok?: boolean; detail?: string; health?: string };
@@ -134,11 +177,63 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [isLive]);
+  }, [applyCredentialsFrom, isLive]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const saveCredentials = async () => {
+    if (!isLive || !selected) return;
+    const defId = definitionIdOf(selected);
+    setSaving(true);
+    setSaveMessage("");
+    setSaveOk(null);
+    try {
+      const secrets: Record<string, string> = {};
+      if (password.trim()) secrets.password = password.trim();
+      if (!password.trim() && !passwordSaved) {
+        throw new Error("Enter the SIP password (required on first save).");
+      }
+      if (!username.trim()) throw new Error("SIP username is required.");
+
+      const res = await fetch(`/api/proxy/admin/integrations/${encodeURIComponent(defId)}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          enabled: true,
+          settings: {
+            username: username.trim(),
+            domain: domain.trim() || "sip.commpeak.com",
+            port: port.trim() || "5060",
+            transport: transport || "tcp",
+          },
+          ...(Object.keys(secrets).length ? { secrets } : {}),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: { message?: string } | string;
+        secretsConfigured?: string[];
+        settings?: Record<string, string | boolean>;
+      } | null;
+      if (!res.ok) {
+        const err = json?.error;
+        throw new Error(
+          typeof err === "string" ? err : err?.message || `Save failed (HTTP ${res.status})`,
+        );
+      }
+      setPassword("");
+      setPasswordSaved(true);
+      setSaveOk(true);
+      setSaveMessage("Saved permanently in the database. Credentials stay after redeploy.");
+      await load();
+    } catch (err) {
+      setSaveOk(false);
+      setSaveMessage(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const runTestConnection = async () => {
     if (!isLive || !integrationId) return;
@@ -176,7 +271,7 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
       <ModulePageHeader
         eyebrow="Telephony"
         title="SIP & test calls"
-        lead="Check the trunk, register to CommPeak, then place a test outbound call."
+        lead="Save CommPeak credentials once — they persist in the database — then register and place a test call."
         actions={
           <>
             <Link href={`${basePath}/numbers`} className={shared.btnSecondary}>
@@ -222,16 +317,94 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
             disabled={!isLive || testing || !integrationId}
             onClick={() => void runTestConnection()}
           >
-            {testing ? "Registering…" : "1. Test SIP registration"}
+            {testing ? "Registering…" : "2. Test SIP registration"}
           </button>
         </div>
         {testMessage ? <p className={styles.testMsg}>{testMessage}</p> : null}
         {sipOk === false ? (
           <p className={styles.hint}>
-            If REGISTER fails from Render: set <code>SIP_TRANSPORT=tcp</code> and verify{" "}
-            <code>SIP_USERNAME</code> / <code>SIP_PASSWORD</code>. A 401 means wrong credentials.
+            A 401 / rejected credentials means wrong username or password — fix them below and Save,
+            then test again. Use <code>tcp</code> transport on Render.
           </p>
         ) : null}
+      </section>
+
+      <section className={shared.panel} aria-label="SIP credentials">
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>1. SIP credentials (saved permanently)</span>
+        </div>
+        <div className={shared.panelBody}>
+          <p className={shared.heroLead}>
+            Enter CommPeak SIP username and password. After Save they stay in Postgres — not only on
+            this page, and not wiped by a redeploy.
+          </p>
+          <div className={styles.credGrid}>
+            <label className={styles.field}>
+              <span>Username</span>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="off"
+                disabled={!isLive || saving}
+                placeholder="CommPeak SIP user"
+              />
+            </label>
+            <label className={styles.field}>
+              <span>
+                Password
+                {passwordSaved ? <em className={styles.savedBadge}> saved</em> : null}
+              </span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                disabled={!isLive || saving}
+                placeholder={passwordSaved ? "•••••••• (leave blank to keep)" : "SIP password"}
+              />
+            </label>
+            <label className={styles.field}>
+              <span>Domain</span>
+              <input
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                disabled={!isLive || saving}
+              />
+            </label>
+            <label className={styles.field}>
+              <span>Port</span>
+              <input value={port} onChange={(e) => setPort(e.target.value)} disabled={!isLive || saving} />
+            </label>
+            <label className={styles.field}>
+              <span>Transport</span>
+              <select
+                value={transport}
+                onChange={(e) => setTransport(e.target.value)}
+                disabled={!isLive || saving}
+              >
+                <option value="tcp">TCP (recommended)</option>
+                <option value="udp">UDP</option>
+                <option value="tls">TLS</option>
+                <option value="wss">WSS</option>
+              </select>
+            </label>
+          </div>
+          <div className={styles.credActions}>
+            <button
+              type="button"
+              className={shared.btnPrimary}
+              disabled={!isLive || saving || !selected}
+              onClick={() => void saveCredentials()}
+            >
+              {saving ? "Saving…" : "Save credentials"}
+            </button>
+            {saveMessage ? (
+              <p className={saveOk === false ? styles.saveErr : styles.saveOk} role="status">
+                {saveMessage}
+              </p>
+            ) : null}
+          </div>
+        </div>
       </section>
 
       <section className={shared.panel}>
@@ -242,23 +415,29 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
           {loading ? <p className={shared.heroLead}>Loading trunks…</p> : null}
           {!loading && enabledSip.length === 0 ? (
             <p className={shared.heroLead}>
-              No enabled SIP trunk. Open{" "}
-              <Link href={`${basePath}/admin/integrations`}>Full catalog</Link> and enable CommPeak.
+              No enabled SIP trunk yet — Save credentials above to enable CommPeak, or open{" "}
+              <Link href={`${basePath}/admin/integrations`}>Full catalog</Link>.
             </p>
           ) : null}
           <div className={styles.trunkGrid}>
             {enabledSip.map((item) => {
-              const selected = item.id === integrationId;
+              const isSelected = item.id === integrationId;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={selected ? styles.trunkCardActive : styles.trunkCard}
-                  onClick={() => setIntegrationId(item.id)}
+                  className={isSelected ? styles.trunkCardActive : styles.trunkCard}
+                  onClick={() => {
+                    setIntegrationId(item.id);
+                    applyCredentialsFrom(item);
+                  }}
                 >
                   <strong>{displayName(item)}</strong>
                   <span>{item.definitionId ?? item.id}</span>
-                  <em>{item.enabled ? "Enabled" : "Disabled"}</em>
+                  <em>
+                    {item.enabled ? "Enabled" : "Disabled"}
+                    {(item.secretsConfigured ?? []).includes("password") ? " · password saved" : ""}
+                  </em>
                 </button>
               );
             })}
@@ -268,7 +447,7 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
 
       <section className={shared.panel} aria-label="Test outbound call">
         <div className={shared.panelHead}>
-          <span className={shared.panelHeadTitle}>2. Place test call</span>
+          <span className={shared.panelHeadTitle}>3. Place test call</span>
         </div>
         <div className={shared.panelBody}>
           <p className={shared.heroLead}>

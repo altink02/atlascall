@@ -149,7 +149,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         password: String(row.secrets.password ?? ""),
         domain: String(row.settings.domain ?? "sip.commpeak.com"),
         port: Number(row.settings.port ?? 5060),
-        transport: String(row.settings.transport ?? "udp") as "udp" | "tcp" | "tls" | "wss",
+        transport: String(row.settings.transport ?? process.env.SIP_TRANSPORT ?? "tcp") as "udp" | "tcp" | "tls" | "wss",
         channelLimit: Number(row.settings.channelLimit ?? process.env.SIP_CHANNEL_LIMIT ?? 1),
         callerId: String(row.settings.callerId ?? row.settings.username ?? ""),
         wsUrl: String(row.settings.wsUrl ?? ""),
@@ -192,6 +192,17 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         }
       } catch {
         /* assignment table may not exist until migrate — ignore */
+      }
+    }
+
+    // Prefer durable UI-saved SIP when the request did not pin a trunk.
+    if (!integrationId) {
+      const stored = this.resolveStoredSip(null);
+      if (stored) {
+        integrationId = stored.integrationId;
+        provider = stored.provider;
+        sip = stored.sip ?? null;
+        providerName = stored.name;
       }
     }
 
@@ -1004,6 +1015,46 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       .catch(() => undefined);
   }
 
+  /**
+   * Prefer durable IntegrationConfig (UI-saved) over boot-time SIP_* env.
+   * Env remains a bootstrap fallback when nothing is saved yet.
+   */
+  private resolveStoredSip(integrationId?: string | null): {
+    provider: TelephonyProvider;
+    sip?: SipTrunkProvider;
+    name: string;
+    integrationId: string;
+  } | null {
+    if (!this.integrations) return null;
+    const store = this.integrations.getStore();
+    const candidates = integrationId
+      ? [integrationId]
+      : ["sip.commpeak", "sip.carrier", "sip.asterisk"];
+    for (const id of candidates) {
+      try {
+        const pub = store.getPublic(id);
+        if (!pub.enabled && !integrationId) continue;
+        const password =
+          store.revealSecret(id, "password") ??
+          store.revealSecret(id, "apiKey") ??
+          store.revealSecret(id, "authToken") ??
+          "";
+        const username = String(pub.settings.username ?? "").trim();
+        if (!password || !username) continue;
+        const resolved = this.resolveFromIntegration({
+          id,
+          definitionId: pub.definitionId,
+          settings: pub.settings,
+          secrets: { password },
+        });
+        return { ...resolved, integrationId: id };
+      } catch {
+        /* try next */
+      }
+    }
+    return null;
+  }
+
   async testConnection(integrationId?: string): Promise<{
     ok: boolean;
     health: string;
@@ -1011,30 +1062,31 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     provider: string;
   }> {
     try {
-      if (integrationId && this.integrations) {
-        const store = this.integrations.getStore();
-        const pub = store.getPublic(integrationId);
-        const password = store.revealSecret(integrationId, "password") ?? "";
-        const resolved = this.resolveFromIntegration({
-          id: integrationId,
-          definitionId: pub.definitionId,
-          settings: pub.settings,
-          secrets: { password },
-        });
-        await resolved.provider.connect({ strict: true });
-        const health = await resolved.provider.healthCheck();
+      const stored = this.resolveStoredSip(integrationId);
+      if (stored) {
+        await stored.provider.connect({ strict: true });
+        const health = await stored.provider.healthCheck();
         return {
           ok: health.status === "healthy" || health.status === "degraded",
           health: health.status,
           detail: health.details ?? "Connection check completed",
-          provider: resolved.name,
+          provider: stored.name,
+        };
+      }
+      if (integrationId) {
+        return {
+          ok: false,
+          health: "unhealthy",
+          detail:
+            "No SIP username/password saved for this trunk. Open SIP & test calls, enter credentials, and Save — they persist in the database.",
+          provider: this.provider.name,
         };
       }
       const health = await this.provider.healthCheck();
       return {
         ok: health.status !== "unhealthy",
         health: health.status,
-        detail: health.details ?? "Default provider health",
+        detail: health.details ?? "Default provider health (env SIP_*)",
         provider: this.provider.name,
       };
     } catch (e) {

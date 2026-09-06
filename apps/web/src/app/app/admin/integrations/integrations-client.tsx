@@ -192,10 +192,18 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
     () => catalog.find((d) => d.id === selectedId),
     [catalog, selectedId],
   );
-  const selectedCfg = useMemo(
-    () => configs.find((c) => c.definitionId === selectedId),
-    [configs, selectedId],
-  );
+  /** Prefer platform-global row, then org clone — never pick a random first match. */
+  const selectedCfg = useMemo(() => {
+    const exact = configs.find((c) => c.id === selectedId);
+    if (exact) return exact;
+    const sameDef = configs.filter((c) => c.definitionId === selectedId);
+    if (sameDef.length === 0) return undefined;
+    return (
+      sameDef.find((c) => c.id === selectedId || !c.id.includes("__")) ??
+      sameDef.find((c) => c.enabled) ??
+      sameDef[0]
+    );
+  }, [configs, selectedId]);
 
   useEffect(() => {
     if (!selectedDef) return;
@@ -275,14 +283,26 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
           ...(Object.keys(secrets).length ? { secrets } : {}),
         }),
       });
-      if (!res.ok) throw new Error("Save failed");
+      if (!res.ok) {
+        const failJson = (await res.json().catch(() => null)) as {
+          error?: { message?: string } | string;
+          message?: string;
+        } | null;
+        const detail =
+          (typeof failJson?.error === "string"
+            ? failJson.error
+            : failJson?.error?.message) ||
+          failJson?.message ||
+          `HTTP ${res.status}`;
+        throw new Error(detail);
+      }
       setMessageKind("ok");
-      setMessage(dict.integrations.saved);
+      setMessage(`${dict.integrations.saved} Credentials persist in the database across redeploys.`);
       setFormSecrets({});
       await load({ silent: true });
-    } catch {
+    } catch (err) {
       setMessageKind("err");
-      setMessage(dict.integrations.saveFailed);
+      setMessage(err instanceof Error ? err.message : dict.integrations.saveFailed);
     } finally {
       setBusy(false);
     }

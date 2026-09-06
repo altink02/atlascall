@@ -290,7 +290,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     category: "sip",
     name: "CommPeak SIP",
     description:
-      "Outbound SIP trunk via CommPeak (UDP REGISTER/INVITE). Configure SIP_* env vars on the API — passwords never go to the browser for test calls.",
+      "Outbound SIP trunk via CommPeak. Save username/password here — they persist in the database and are used for REGISTER and outbound calls. Env SIP_* is only a bootstrap fallback.",
     docsUrl: "https://docs.commpeak.com/docs/integrating-webrtc-applications-with-commpeak",
     adapterImplemented: true,
     fields: [
@@ -300,7 +300,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
         type: "text",
         required: true,
         placeholder: "sip.commpeak.com",
-        help: "Set SIP_DOMAIN in server env (source of truth).",
+        help: "Usually sip.commpeak.com. Saved with this trunk.",
       },
       {
         key: "port",
@@ -315,8 +315,8 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
         type: "select",
         required: true,
         options: [
+          { value: "tcp", label: "TCP (recommended on Render)" },
           { value: "udp", label: "UDP" },
-          { value: "tcp", label: "TCP" },
           { value: "tls", label: "TLS" },
           { value: "wss", label: "WSS (softphone)" },
         ],
@@ -333,7 +333,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
         type: "password",
         required: true,
         secret: true,
-        help: "Prefer SIP_PASSWORD env — UI storage is optional metadata only.",
+        help: "Stored sealed on the API. Leave blank on later saves to keep the existing password.",
       },
       {
         key: "wsUrl",

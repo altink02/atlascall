@@ -97,18 +97,22 @@ export class IntegrationStore {
     }
   }
 
-  /** Persist one row to Postgres (best-effort; never blocks local save). */
+  /**
+   * Persist one row to Postgres.
+   * When DATABASE_URL is configured this MUST succeed — Render's disk is ephemeral,
+   * so a silent file-only write would look "saved" then vanish on redeploy.
+   */
   private async persistRow(row: StoredRow): Promise<void> {
     if (!this.prisma) return;
+    let category = "unknown";
     try {
-      let category = "unknown";
-      try {
-        category = getDefinition(row.definitionId).category;
-      } catch {
-        /* keep unknown */
-      }
-      const organizationId = row.organizationId ?? "";
-      const id = rowKey(organizationId, row.definitionId);
+      category = getDefinition(row.definitionId).category;
+    } catch {
+      /* keep unknown */
+    }
+    const organizationId = row.organizationId ?? "";
+    const id = rowKey(organizationId, row.definitionId);
+    try {
       await this.prisma.integrationConfig.upsert({
         where: { id },
         create: {
@@ -137,7 +141,10 @@ export class IntegrationStore {
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.warn(`IntegrationStore persist failed for ${row.definitionId}: ${msg}`);
+      console.error(`IntegrationStore persist failed for ${id}: ${msg}`);
+      throw new Error(
+        `Could not persist integration credentials to the database (${row.definitionId}). Save aborted so values are not lost on redeploy: ${msg}`,
+      );
     }
   }
 
@@ -146,11 +153,14 @@ export class IntegrationStore {
     const org = organizationId ?? "";
     return INTEGRATION_CATALOG.map((def) => {
       const key = rowKey(org, def.id);
+      // Tenant view: fall back to platform-global trunk so saved SIP credentials stay visible.
       const row =
         store.rows[key] ??
-        (org ? undefined : store.rows[def.id]) ??
+        (org ? store.rows[def.id] : undefined) ??
+        (!org ? store.rows[def.id] : undefined) ??
         defaultRow(def.id, false, org);
-      return this.toPublic(key || def.id, row);
+      const publicId = store.rows[key] ? key : store.rows[def.id] && org ? def.id : key || def.id;
+      return this.toPublic(publicId, row);
     });
   }
 
@@ -340,7 +350,7 @@ export class IntegrationStore {
       settings: {
         domain: process.env.SIP_DOMAIN?.trim() || "sip.commpeak.com",
         port: process.env.SIP_PORT?.trim() || "5060",
-        transport: process.env.SIP_TRANSPORT?.trim() || "udp",
+        transport: process.env.SIP_TRANSPORT?.trim() || "tcp",
         username,
         wsUrl: process.env.SIP_WS_URL?.trim() || "wss://sip.commpeak.com:7443",
       },

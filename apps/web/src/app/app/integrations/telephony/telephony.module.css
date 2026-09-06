@@ -57,6 +57,65 @@
   font-size: 0.8em;
 }
 
+.credGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.85rem 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  font: inherit;
+  font-weight: 500;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  color: inherit;
+  min-height: 2.6rem;
+}
+
+.savedBadge {
+  margin-left: 0.35rem;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ok, #1a7f4b);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.credActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.saveOk,
+.saveErr {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.saveOk {
+  color: var(--ok, #1a7f4b);
+}
+
+.saveErr {
+  color: var(--danger, #b42318);
+}
+
 .trunkGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
