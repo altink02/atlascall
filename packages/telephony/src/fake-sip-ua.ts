@@ -1,4 +1,4 @@
-import type { SipCallPhase, SipUaClient, SipUaEvent } from "./sip-types.js";
+import type { InviteOptions, SipCallPhase, SipUaClient, SipUaEvent } from "./sip-types.js";
 
 type ScriptedInvite = {
   responses: Array<{ code: number; reason: string; phase: SipCallPhase; delayMs?: number }>;
@@ -17,6 +17,7 @@ export class FakeSipUaClient implements SipUaClient {
   inviteTimeoutMs = 0;
   private handlers: Array<(event: SipUaEvent) => void> = [];
   readonly invites: string[] = [];
+  readonly inviteCallerIds: Array<string | undefined> = [];
   readonly byes: string[] = [];
 
   onEvent(handler: (event: SipUaEvent) => void): void {
@@ -41,8 +42,9 @@ export class FakeSipUaClient implements SipUaClient {
     this.emit({ type: "registered" });
   }
 
-  async invite(destination: string, callId: string): Promise<void> {
+  async invite(destination: string, callId: string, _options?: InviteOptions): Promise<void> {
     this.invites.push(destination);
+    this.inviteCallerIds.push(_options?.callerId);
     this.emit({ type: "invite_sent", callId, destination });
     this.emit({ type: "call_state", callId, phase: "initiating" });
 

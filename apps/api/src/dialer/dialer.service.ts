@@ -84,7 +84,13 @@ export class DialerService {
 
   async getNextLead(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const { campaignId } = DialNextSchema.parse(dto);
-    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    if (!userOrgId) {
+      if (userRole === 'PLATFORM_SUPER_ADMIN') {
+        const camp = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { organizationId: true } });
+        if (camp?.organizationId) userOrgId = camp.organizationId;
+      }
+      if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    }
     await this.assertReadyToDial(userId);
 
     const campaign = await prisma.campaign.findUnique({
@@ -135,7 +141,14 @@ export class DialerService {
    */
   async manualDial(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const data = ManualDialSchema.parse(dto);
-    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    const campaignForOrg = await prisma.campaign.findUnique({ where: { id: data.campaignId }, select: { organizationId: true } });
+    if (!userOrgId) {
+      if (userRole === 'PLATFORM_SUPER_ADMIN' && campaignForOrg?.organizationId) {
+        userOrgId = campaignForOrg.organizationId;
+      } else {
+        throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+      }
+    }
     await this.assertReadyToDial(userId);
 
     const campaign = await prisma.campaign.findUnique({

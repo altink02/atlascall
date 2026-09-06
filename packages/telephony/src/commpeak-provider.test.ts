@@ -135,6 +135,16 @@ describe("CommPeakProvider", () => {
     expect(ua.invites).toHaveLength(0);
   });
 
+  
+  it("passes callerId into invite", async () => {
+    const ua = new FakeSipUaClient();
+    const provider = new CommPeakProvider(baseConfig, ua);
+    await provider.connect();
+    await provider.makeCall("+33123456789", { callerId: "+33158990001" });
+    expect(ua.invites).toEqual(["+33123456789"]);
+    expect(ua.inviteCallerIds).toEqual(["+33158990001"]);
+  });
+
   it("auto-registers before makeCall when not connected", async () => {
     const ua = new FakeSipUaClient();
     const provider = new CommPeakProvider(baseConfig, ua);

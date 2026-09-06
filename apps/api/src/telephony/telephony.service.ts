@@ -182,7 +182,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         port: Number(row.settings.port ?? 5060),
         transport: String(row.settings.transport ?? process.env.SIP_TRANSPORT ?? "tcp") as "udp" | "tcp" | "tls" | "wss",
         channelLimit: Number(row.settings.channelLimit ?? process.env.SIP_CHANNEL_LIMIT ?? 1),
-        callerId: String(row.settings.callerId ?? row.settings.username ?? ""),
+        callerId: String(row.settings.callerId ?? row.settings.defaultFrom ?? process.env.SIP_CALLER_ID ?? ""),
         wsUrl: String(row.settings.wsUrl ?? ""),
       };
       const trunk = new CommPeakProvider(sip);
@@ -254,6 +254,25 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     let providerName = this.provider.name;
     let integrationId = input.integrationId ?? null;
     let callerId = input.callerId ?? null;
+
+    // Platform admins often have no org — still need a real E.164 CLI for CommPeak From.
+    if (!callerId && !input.organizationId) {
+      try {
+        const envCli = (process.env.SIP_CALLER_ID ?? "").trim();
+        if (envCli && envCli !== (process.env.SIP_USERNAME ?? "").trim() && /^\+?[1-9]\d{6,14}$/.test(envCli.replace(/[\s()-]/g, ""))) {
+          callerId = envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
+        } else {
+          const anyCli = await prisma.callerId.findFirst({
+            where: { enabled: true },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          });
+          if (anyCli?.e164) callerId = anyCli.e164;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
 
     // Per-user defaults when the request did not pin trunk/CLI (campaign pins applied below still win).
     if (input.agentId && input.organizationId && (!integrationId || !callerId)) {
@@ -814,7 +833,10 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
 
       let result: MakeCallResult;
       if (sip) {
-        result = await sip.makeCall(args.destination, { callId });
+        result = await sip.makeCall(args.destination, {
+          callId,
+          ...(args.callerId ? { callerId: args.callerId } : {}),
+        });
       } else {
         const placed = await provider.placeCall({
           idempotencyKey: requestId,

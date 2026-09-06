@@ -39,12 +39,18 @@ export type MakeCallResult = {
  * SIP-oriented provider surface requested for trunk integrations.
  * Existing dialer code continues to use TelephonyProvider.placeCall.
  */
+export type MakeCallOptions = {
+  callId?: string;
+  /** Verified E.164 CLI for From / PAI — never the SIP auth username. */
+  callerId?: string;
+};
+
 export interface SipTrunkProvider {
   readonly name: string;
   register(): Promise<void>;
   makeCall(
     destinationNumber: string,
-    options?: { callId?: string },
+    options?: MakeCallOptions,
   ): Promise<MakeCallResult>;
   hangup(callId: string): Promise<void>;
   getSipCallStatus(callId: string): Promise<SipCallPhase>;
@@ -58,13 +64,31 @@ export type SipUaEvent =
   | { type: "response"; callId: string; code: number; reason: string }
   | { type: "call_state"; callId: string; phase: SipCallPhase; detail?: string };
 
+export type InviteOptions = {
+  /** Verified E.164 CLI presented in From / P-Asserted-Identity. */
+  callerId?: string;
+};
+
 export interface SipUaClient {
   start(): Promise<void>;
   stop(): Promise<void>;
   register(): Promise<void>;
-  invite(destination: string, callId: string): Promise<void>;
+  invite(destination: string, callId: string, options?: InviteOptions): Promise<void>;
   bye(callId: string): Promise<void>;
   onEvent(handler: (event: SipUaEvent) => void): void;
+}
+
+/** Normalize a phone CLI for SIP From/PAI; reject SIP usernames and junk. */
+export function normalizeSipCallerId(
+  raw: string | null | undefined,
+  sipUsername?: string | null,
+): string | null {
+  const value = (raw ?? "").trim();
+  if (!value) return null;
+  if (sipUsername && value === sipUsername.trim()) return null;
+  const compact = value.replace(/[\s()-]/g, "");
+  if (!/^\+?[1-9]\d{6,14}$/.test(compact)) return null;
+  return compact.startsWith("+") ? compact : `+${compact}`;
 }
 
 export function validateE164(destination: string): string {
@@ -89,7 +113,8 @@ export function loadSipProviderConfig(
     "tcp") as SipTransport;
   const channelLimit = Math.max(1, Number(env.SIP_CHANNEL_LIMIT ?? "1") || 1);
   const wsUrl = (env.SIP_WS_URL ?? "").trim() || undefined;
-  const callerId = (env.SIP_CALLER_ID ?? "").trim() || undefined;
+  // Never treat the SIP auth username as a phone CLI (common misconfig).
+  const callerId = normalizeSipCallerId(env.SIP_CALLER_ID, username) ?? undefined;
   const inviteTimeoutMs = Number(env.SIP_INVITE_TIMEOUT_MS ?? "30000") || 30000;
   const registerTimeoutMs = Number(env.SIP_REGISTER_TIMEOUT_MS ?? "10000") || 10000;
 

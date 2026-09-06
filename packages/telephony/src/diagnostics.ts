@@ -237,7 +237,7 @@ function humanizeTelephonyError(
     case "configuration_error":
       return "Telephony is NOT CONFIGURED. Set a real SIP/Twilio provider — mock is not used in production.";
     case "provider_unavailable":
-      return `CommPeak rejected the call${sip}. Check Allowed Caller IDs (verified DID), balance/rate cap, destination on your SIP plan, and SIP_TECH_PREFIX if required. Portal → Failed SIP Calls shows codes 100–141. Detail: ${raw.slice(0, 160)}`;
+      return `CommPeak rejected the call${sip}. Check Allowed Caller IDs (verified DID in From header), balance/rate cap (Q.850 cause 41 / x-rate), destination on your SIP plan, and SIP_TECH_PREFIX if required. Portal → Failed SIP Calls shows codes 100–141. Detail: ${raw.slice(0, 160)}`;
     case "transport_unavailable":
       return `SIP transport unavailable${sip}. Prefer SIP_TRANSPORT=tcp on cloud hosts.`;
     case "media_failure":

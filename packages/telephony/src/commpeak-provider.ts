@@ -7,6 +7,7 @@ import type {
   TelephonyProvider,
 } from "./types.js";
 import type {
+  MakeCallOptions,
   MakeCallResult,
   SipCallPhase,
   SipProviderConfig,
@@ -155,7 +156,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
 
   async makeCall(
     destinationNumber: string,
-    options?: { callId?: string },
+    options?: MakeCallOptions,
   ): Promise<MakeCallResult> {
     const destination = validateE164(destinationNumber);
     if (!this.registered) {
@@ -178,7 +179,11 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
     this.log(`call start callId=${callId} to=${destination}`);
 
     try {
-      await this.ua.invite(destination, callId);
+      await this.ua.invite(
+        destination,
+        callId,
+        options?.callerId ? { callerId: options.callerId } : undefined,
+      );
       const phase = this.calls.get(callId)?.phase ?? "initiating";
       const detail = this.calls.get(callId)?.detail;
       return detail ? { callId, status: phase, detail } : { callId, status: phase };
@@ -212,7 +217,10 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
   }
 
   async placeCall(input: PlaceCallInput): Promise<PlaceCallResult> {
-    const result = await this.makeCall(input.toNumber, { callId: input.callId });
+    const result = await this.makeCall(input.toNumber, {
+      callId: input.callId,
+      ...(input.fromNumber ? { callerId: input.fromNumber } : {}),
+    });
     return {
       callId: input.callId,
       providerCallId: result.callId,

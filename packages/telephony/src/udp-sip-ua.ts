@@ -1,7 +1,13 @@
 import * as crypto from "node:crypto";
 import { createRequire } from "node:module";
-import type { SipProviderConfig, SipUaClient, SipUaEvent } from "./sip-types.js";
-import { safeSipLogMessage } from "./sip-types.js";
+import {
+  normalizeSipCallerId,
+  safeSipLogMessage,
+  type InviteOptions,
+  type SipProviderConfig,
+  type SipUaClient,
+  type SipUaEvent,
+} from "./sip-types.js";
 import { buildDigestAuth, parseDigest } from "./sip-digest.js";
 
 const require = createRequire(import.meta.url);
@@ -319,7 +325,7 @@ export class UdpSipUaClient implements SipUaClient {
     }
   }
 
-  async invite(destination: string, callId: string): Promise<void> {
+  async invite(destination: string, callId: string, options?: InviteOptions): Promise<void> {
     if (!this.started) await this.start();
     const dialUser = this.dialUser(destination);
     const requestUri = this.usesTcp()
@@ -349,8 +355,13 @@ export class UdpSipUaClient implements SipUaClient {
       "a=sendrecv",
     ].join("\r\n");
 
-    const callerId = this.outboundCallerId();
+    // Prefer per-call CLI (integrations / dialer / agent), then trunk config / env.
+    const callerId =
+      normalizeSipCallerId(options?.callerId, this.config.username) ??
+      this.outboundCallerId();
     const identityHeaders: Record<string, unknown> = {};
+    // CommPeak Allowed Caller IDs inspect From — put E.164 digits there when we have a real CLI.
+    const fromUser = callerId ? callerId.replace(/^\+/, "") : this.config.username;
     if (callerId) {
       const cliUser = callerId.replace(/^\+/, "");
       identityHeaders["p-asserted-identity"] = `<sip:${cliUser}@${this.config.domain}>`;
@@ -368,7 +379,7 @@ export class UdpSipUaClient implements SipUaClient {
       headers: {
         to: { uri: toUri },
         from: {
-          uri: sipUri(this.config.username, this.config.domain),
+          uri: sipUri(fromUser, this.config.domain),
           params: { tag: fromTag },
         },
         "call-id": callId,
@@ -499,33 +510,23 @@ export class UdpSipUaClient implements SipUaClient {
   }
 
   private outboundCallerId(): string | null {
-    const raw = (this.config.callerId ?? process.env.SIP_CALLER_ID ?? "").trim();
-    if (!raw) return null;
-    // SIP username is not a phone CLI — skip PAI when it matches auth user.
-    if (raw === this.config.username) return null;
-    const compact = raw.replace(/[\s()-]/g, "");
-    if (!/^\+?[1-9]\d{6,14}$/.test(compact)) return null;
-    return compact.startsWith("+") ? compact : `+${compact}`;
+    return normalizeSipCallerId(
+      this.config.callerId ?? process.env.SIP_CALLER_ID,
+      this.config.username,
+    );
   }
 
   private responseExtra(response: SipRequest): string {
     const headers = (response.headers ?? {}) as Record<string, unknown>;
     const parts: string[] = [];
     for (const key of Object.keys(headers)) {
-      if (!/warning|reason|commpeak|x-/i.test(key)) continue;
+      if (!/^(warning|reason|x-rate|x-commpeak|commpeak)/i.test(key)) continue;
       const v = headers[key];
       if (!v) continue;
       const s = typeof v === "string" ? v : JSON.stringify(v);
-      if (s && s !== '""') parts.push(`${key}=${s.slice(0, 160)}`);
+      if (s && s !== '""') parts.push(`${key}=${s.slice(0, 200)}`);
     }
-    if (parts.length === 0) {
-      try {
-        const dump = JSON.stringify(headers).slice(0, 400);
-        if (dump && dump !== "{}") parts.push(`headers=${dump}`);
-      } catch {
-        /* ignore */
-      }
-    }
+    // Do not dump full SIP headers — they drown the useful Q.850 / x-rate signals.
     return parts.join(" ");
   }
 

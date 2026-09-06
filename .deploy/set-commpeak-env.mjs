@@ -55,6 +55,12 @@ async function main() {
     process.exit(1);
   }
 
+  const callerIdRaw = (process.env.SIP_CALLER_ID || "").trim();
+  const callerIdOk =
+    callerIdRaw &&
+    callerIdRaw !== sipUser &&
+    /^\+?[1-9]\d{6,14}$/.test(callerIdRaw.replace(/[\s()-]/g, ""));
+  // Never default SIP_CALLER_ID to the SIP username — that breaks CommPeak Allowed Caller IDs.
   const pairs = {
     SIP_PROVIDER: process.env.SIP_PROVIDER || 'commpeak',
     TELEPHONY_PROVIDER: process.env.TELEPHONY_PROVIDER || 'commpeak',
@@ -65,7 +71,7 @@ async function main() {
     SIP_TRANSPORT: process.env.SIP_TRANSPORT || 'tcp',
     SIP_CHANNEL_LIMIT: process.env.SIP_CHANNEL_LIMIT || '1',
     SIP_WS_URL: process.env.SIP_WS_URL || 'wss://sip.commpeak.com:7443',
-    SIP_CALLER_ID: process.env.SIP_CALLER_ID || sipUser,
+    ...(callerIdOk ? { SIP_CALLER_ID: callerIdRaw.startsWith("+") ? callerIdRaw : `+${callerIdRaw.replace(/\D/g, "")}` } : { SIP_CALLER_ID: "" }),
     SIP_ACCOUNT_NAME: process.env.SIP_ACCOUNT_NAME || 'testsip',
     ALLOW_DEMO_NUMBERS: process.env.ALLOW_DEMO_NUMBERS || 'false',
     APP_URL: process.env.APP_URL || 'https://www.chezrelaisak.online',

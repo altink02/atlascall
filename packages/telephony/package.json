@@ -19,10 +19,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
+    "sip": "^0.0.6",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
-  },
-  "dependencies": {
-    "sip": "^0.0.6"
   }
 }

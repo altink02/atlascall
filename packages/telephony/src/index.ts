@@ -19,8 +19,10 @@ export type {
 export {
   validateE164,
   loadSipProviderConfig,
+  normalizeSipCallerId,
   safeSipLogMessage,
 } from "./sip-types.js";
+export type { MakeCallOptions, InviteOptions } from "./sip-types.js";
 export { MockTelephonyProvider } from "./mock-provider.js";
 export { UnconfiguredTelephonyProvider } from "./unconfigured-provider.js";
 export { TwilioTelephonyProvider } from "./twilio-provider.js";
