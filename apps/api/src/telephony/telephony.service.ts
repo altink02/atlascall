@@ -76,14 +76,21 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         this.mode = kind === "generic_sip" ? "generic_sip" : "commpeak";
         console.log(`Telephony: default SIP provider=${this.mode} (${cfg.domain})`);
       } else if (kind === "twilio") {
+        const twimlUrl = process.env.TWILIO_TWIML_URL?.trim();
+        const twilio = {
+          accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
+          authToken: process.env.TWILIO_AUTH_TOKEN ?? "",
+          fromNumber: process.env.TWILIO_FROM_NUMBER ?? "+10000000000",
+        } as {
+          accountSid: string;
+          authToken: string;
+          fromNumber: string;
+          twimlUrl?: string;
+        };
+        if (twimlUrl) twilio.twimlUrl = twimlUrl;
         this.provider = createTelephonyProvider({
           type: "twilio",
-          twilio: {
-            accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
-            authToken: process.env.TWILIO_AUTH_TOKEN ?? "",
-            fromNumber: process.env.TWILIO_FROM_NUMBER ?? "+10000000000",
-            twimlUrl: process.env.TWILIO_TWIML_URL,
-          },
+          twilio,
           allowMock: false,
         });
         this.defaultSip = null;
