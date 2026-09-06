@@ -15,8 +15,8 @@ const REPORTS = [
   { id: "call_outcomes", name: "Call Outcomes", icon: "📊", desc: "Disposition distribution and trends" },
   { id: "revenue", name: "Margin & usage charges", icon: "💶", desc: "Sell vs buy from CDR charges — wallet source of truth" },
   { id: "callbacks", name: "Callbacks Report", icon: "📅", desc: "Scheduled, completed, missed callbacks" },
-  { id: "talk_time", name: "Talk Time Analysis", icon: "⏱", desc: "Average talk time, ACW, wait time per agent" },
-  { id: "compliance", name: "Compliance Report", icon: "🛡", desc: "Blocks, suppression hits, consent coverage" },
+  { id: "talk_time", name: "Talk Time Analysis", icon: "⏱", desc: "Average talk time per agent from CDR" },
+  { id: "compliance", name: "Compliance Report", icon: "🛡", desc: "DNC blocks and suppression list size" },
 ];
 
 const AGENT_DATA = [
@@ -24,6 +24,23 @@ const AGENT_DATA = [
   { name: "Luc Agent", calls: 38, connected: 9, rate: 24, talkMin: 118, avgTalk: "3:06" },
   { name: "Sofia Agent", calls: 29, connected: 8, rate: 28, talkMin: 95, avgTalk: "3:17" },
 ];
+
+function isoDate(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
+
+function defaultDateRange() {
+  const to = new Date();
+  const from = new Date();
+  from.setDate(from.getDate() - 30);
+  return { from: isoDate(from), to: isoDate(to) };
+}
+
+function formatAvgTalk(avgTalkSec: number) {
+  const m = Math.floor(avgTalkSec / 60);
+  const s = avgTalkSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 function stateBadgeClass(state: string) {
   if (state === "running") return styles.badgeRunning;
@@ -37,14 +54,17 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const demo = dict.demo;
   const mi = dict.moduleInfo;
   const isLive = authMode === "real";
+  const initialRange = defaultDateRange();
   const [activeReport, setActiveReport] = useState<string | null>(null);
-  const [dateFrom, setDateFrom] = useState("2026-08-01");
-  const [dateTo, setDateTo] = useState("2026-08-28");
+  const [dateFrom, setDateFrom] = useState(initialRange.from);
+  const [dateTo, setDateTo] = useState(initialRange.to);
   const [summary, setSummary] = useState<ReportsSummary | null>(null);
   const [agentData, setAgentData] = useState(AGENT_DATA);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadSummary = useCallback(async () => {
     if (!isLive) return;
+    setLoadError(null);
     const res = await proxyJson<ReportsSummary>(`reports/summary?from=${dateFrom}&to=${dateTo}`);
     if (res.ok && res.data) {
       setSummary(res.data);
@@ -55,15 +75,22 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           connected: a.answered,
           rate: a.connectRate,
           talkMin: a.talkMinutes,
-          avgTalk: a.calls > 0 ? `${Math.floor(a.talkMinutes / a.calls)}:${String(Math.round(((a.talkMinutes / a.calls) % 1) * 60)).padStart(2, "0")}` : "0:00",
+          avgTalk: formatAvgTalk(a.avgTalkSec ?? (a.calls > 0 ? Math.round((a.talkMinutes * 60) / a.calls) : 0)),
         })),
       );
+    } else {
+      setLoadError(res.error ?? "Failed to load reports");
     }
   }, [isLive, dateFrom, dateTo]);
 
   useEffect(() => {
     void loadSummary();
   }, [loadSummary]);
+
+  function exportAgentsCsv() {
+    const q = `from=${encodeURIComponent(dateFrom)}&to=${encodeURIComponent(dateTo)}`;
+    window.open(`/api/proxy/reports/export/agents.csv?${q}`, "_blank", "noopener,noreferrer");
+  }
 
   return (
     <div className={shared.page}>
@@ -101,6 +128,7 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
       </header>
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {loadError ? <p className={shared.bannerLive} style={{ borderColor: "var(--danger, #c44)" }}>{loadError}</p> : null}
 
       {activeReport === null && (
         <>
@@ -114,48 +142,54 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
             ))}
           </div>
 
-          <h2 className={styles.sectionTitle}>{rp.scheduledReports}</h2>
-          <div className={shared.tableScroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  {[
-                    { key: "Report", label: rp.colReport },
-                    { key: "Frequency", label: rp.colFrequency },
-                    { key: "Recipients", label: rp.colRecipients },
-                    { key: "Last Sent", label: rp.colLastSent },
-                    { key: "Next Due", label: rp.colNextDue },
-                    { key: "Status", label: rp.colStatus },
-                    { key: "Actions", label: rp.colActions },
-                  ].map(({ key, label }) => (
-                    <th key={key}>{label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@chezrelaisak.online", last: "2026-08-27 08:00", next: "2026-08-29 08:00" },
-                  { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@chezrelaisak.online", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
-                  { name: "Compliance Report", freq: "Weekly (Mon)", recipients: "compliance@chezrelaisak.online", last: "2026-08-25 08:00", next: "2026-09-01 08:00" },
-                ].map((r) => (
-                  <tr key={r.name}>
-                    <td className={styles.tdStrong}>{r.name}</td>
-                    <td className={styles.tdMuted}>{r.freq}</td>
-                    <td className={styles.tdMuted}>{r.recipients}</td>
-                    <td className={styles.tdMuted}>{r.last}</td>
-                    <td className={styles.tdMuted}>{r.next}</td>
-                    <td><span className={styles.badgeActive}>Active</span></td>
-                    <td>
-                      <div className={styles.rowActions}>
-                        <button className={shared.btnIcon} type="button" aria-label="Edit scheduled report">✏️</button>
-                        <button className={shared.btnIcon} type="button" aria-label="Delete scheduled report">🗑</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {!isLive ? (
+            <>
+              <h2 className={styles.sectionTitle}>{rp.scheduledReports}</h2>
+              <p className={styles.emptyText} style={{ marginBottom: 12 }}>
+                Demo preview only — scheduled email digests are not sent in live mode yet.
+              </p>
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      {[
+                        { key: "Report", label: rp.colReport },
+                        { key: "Frequency", label: rp.colFrequency },
+                        { key: "Recipients", label: rp.colRecipients },
+                        { key: "Last Sent", label: rp.colLastSent },
+                        { key: "Next Due", label: rp.colNextDue },
+                        { key: "Status", label: rp.colStatus },
+                      ].map(({ key, label }) => (
+                        <th key={key}>{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { name: "Daily Sales Summary", freq: "Daily (08:00)", recipients: "manager@example.com", last: "—", next: "—" },
+                      { name: "Weekly Performance", freq: "Weekly (Mon)", recipients: "team@example.com", last: "—", next: "—" },
+                    ].map((r) => (
+                      <tr key={r.name}>
+                        <td className={styles.tdStrong}>{r.name}</td>
+                        <td className={styles.tdMuted}>{r.freq}</td>
+                        <td className={styles.tdMuted}>{r.recipients}</td>
+                        <td className={styles.tdMuted}>{r.last}</td>
+                        <td className={styles.tdMuted}>{r.next}</td>
+                        <td><span className={styles.badgePaused}>Demo</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className={styles.sectionTitle}>{rp.scheduledReports}</h2>
+              <p className={styles.emptyText}>
+                Scheduled email digests are not configured yet. Use Export CDR CSV or open a report card for live numbers.
+              </p>
+            </>
+          )}
         </>
       )}
 
@@ -167,8 +201,11 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
           <div className={styles.reportHead}>
             <h2>👤 Agent Performance Report</h2>
             <div className={styles.reportActions}>
-              <button className={shared.btnSecondary} type="button">📥 Export CSV</button>
-              <button className={shared.btnSecondary} type="button">📄 Export PDF</button>
+              {isLive ? (
+                <button className={shared.btnSecondary} type="button" onClick={exportAgentsCsv}>
+                  Export CSV
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -190,7 +227,7 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  {["Agent", "Calls Made", "Connected", "Conv. Rate", "Talk Time", "Avg Talk/Call", "Actions"].map((h) => (
+                  {["Agent", "Calls Made", "Connected", "Conv. Rate", "Talk Time", "Avg Talk/Call"].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
@@ -211,9 +248,6 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
                     </td>
                     <td className={styles.tdMono}>{a.talkMin} min</td>
                     <td className={styles.tdMono}>{a.avgTalk}</td>
-                    <td>
-                      <button className={`${shared.btnSmall} ${shared.btnSecondary}`} type="button">View Details</button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -232,31 +266,210 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
             <table className={`${styles.table} ${styles.tableWide}`}>
               <thead>
                 <tr>
-                  {["Campaign", "State", "Leads", "Calls", "Connected", "Conv%", "Cost/Lead", "Revenue"].map((h) => (
+                  {["Campaign", "State", "Leads", "Calls", "Connected", "Conv%"].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {(isLive && summary ? summary.campaignPerformance : [
-                  { name: "FR B2B Sales — Paris", state: "running", leads: 150, connected: 38, connectRate: 25 },
-                  { name: "FR SMB Outreach", state: "paused", leads: 89, connected: 21, connectRate: 24 },
-                  { name: "Q3 Enterprise", state: "ready", leads: 0, connected: 0, connectRate: 0 },
+                  { name: "FR B2B Sales — Paris", state: "running", leads: 150, calls: 40, connected: 38, connectRate: 25 },
+                  { name: "FR SMB Outreach", state: "paused", leads: 89, calls: 22, connected: 21, connectRate: 24 },
                 ]).map((r) => (
                   <tr key={r.name}>
                     <td className={styles.tdStrong}>{r.name}</td>
                     <td><span className={stateBadgeClass(r.state)}>{r.state}</span></td>
                     <td className={styles.tdMono}>{r.leads}</td>
-                    <td className={styles.tdMono}>{isLive ? r.connected : (r as { calls?: number }).calls ?? 0}</td>
+                    <td className={styles.tdMono}>{"calls" in r ? r.calls : r.connected}</td>
                     <td className={styles.tdMono}>{r.connected}</td>
-                    <td className={styles.tdMono}>{r.connectRate ?? (r as { rate?: number }).rate ?? 0}%</td>
-                    <td className={styles.tdMono}>—</td>
-                    <td className={styles.tdRevenue}>—</td>
+                    <td className={styles.tdMono}>{r.connectRate}%</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        </>
+      )}
+
+      {activeReport === "call_outcomes" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>📊 Call Outcomes</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Demo mode — switch to live for real dispositions.</p>
+          ) : !summary?.dispositions?.length ? (
+            <p className={styles.emptyText}>No dispositions in this date range.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    {["Disposition", "Count", "Share"].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.dispositions.map((row) => {
+                    const total = summary.overview.totalCalls || 1;
+                    const share = Math.round((row.count / total) * 100);
+                    return (
+                      <tr key={row.disposition}>
+                        <td className={styles.tdStrong}>{row.disposition}</td>
+                        <td className={styles.tdMono}>{row.count}</td>
+                        <td className={styles.tdMono}>{share}%</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeReport === "lead_funnel" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>🔍 Lead Funnel</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Demo mode — switch to live for lead status counts.</p>
+          ) : !summary?.leadFunnel?.length ? (
+            <p className={styles.emptyText}>No leads for this tenant.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    {["Status", "Count"].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.leadFunnel.map((row) => (
+                    <tr key={row.status}>
+                      <td className={styles.tdStrong}>{row.status}</td>
+                      <td className={styles.tdMono}>{row.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeReport === "callbacks" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>📅 Callbacks Report</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Demo mode — switch to live for callback stats.</p>
+          ) : !summary?.callbacks ? (
+            <p className={styles.emptyText}>No callback data.</p>
+          ) : (
+            <>
+              <div className={`${shared.statsRow} ${styles.statsSpaced}`}>
+                {[
+                  { label: "Total", value: String(summary.callbacks.total) },
+                  { label: "Scheduled", value: String(summary.callbacks.scheduled) },
+                  { label: "Completed", value: String(summary.callbacks.completed) },
+                  { label: "Missed", value: String(summary.callbacks.missed) },
+                ].map(({ label, value }) => (
+                  <div key={label} className={shared.statCard}>
+                    <span className={shared.statValue}>{value}</span>
+                    <span className={shared.statLabel}>{label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      {["Status", "Count"].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.callbacks.byStatus.map((row) => (
+                      <tr key={row.status}>
+                        <td className={styles.tdStrong}>{row.status}</td>
+                        <td className={styles.tdMono}>{row.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {activeReport === "talk_time" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>⏱ Talk Time Analysis</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Demo mode — switch to live for talk-time from CDR.</p>
+          ) : (
+            <div className={shared.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    {["Agent", "Calls", "Talk minutes", "Avg talk/call"].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(summary?.agentPerformance ?? []).map((a) => (
+                    <tr key={a.agentId}>
+                      <td className={styles.tdStrong}>{a.agentName}</td>
+                      <td className={styles.tdMono}>{a.calls}</td>
+                      <td className={styles.tdMono}>{a.talkMinutes}</td>
+                      <td className={styles.tdMono}>{formatAvgTalk(a.avgTalkSec ?? 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeReport === "compliance" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>🛡 Compliance Report</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Demo mode — switch to live for DNC/suppression counts.</p>
+          ) : !summary?.compliance ? (
+            <p className={styles.emptyText}>No compliance data.</p>
+          ) : (
+            <div className={`${shared.statsRow} ${styles.statsSpaced}`}>
+              {[
+                { label: "Suppression entries", value: String(summary.compliance.suppressionEntries) },
+                { label: "DNC blocks (range)", value: String(summary.compliance.dncBlockedCalls) },
+              ].map(({ label, value }) => (
+                <div key={label} className={shared.statCard}>
+                  <span className={shared.statValue}>{value}</span>
+                  <span className={shared.statLabel}>{label}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
 
@@ -309,23 +522,6 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
               </div>
             </>
           )}
-        </>
-      )}
-
-      {activeReport !== null && !["agent_perf", "campaign", "revenue"].includes(activeReport) && (
-        <>
-          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
-            ← Back to Reports
-          </button>
-          <div className={styles.emptyState}>
-            <div className={styles.emptyIcon}>📊</div>
-            <p className={styles.emptyTitle}>
-              {REPORTS.find((r) => r.id === activeReport)?.name || "Report"}
-            </p>
-            <p className={styles.emptyText}>
-              Full report with charts, filters, and export coming soon.
-            </p>
-          </div>
         </>
       )}
     </div>

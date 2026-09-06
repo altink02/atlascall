@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 /**
  * Keep the demo outbound campaign dialable after deploys even when full seed is off.
- * Idempotent: only touches the named demo campaign / CLI / DID.
+ * Idempotent: only touches the named demo campaign / CLI / DID / hopper / agents.
  */
 async function repairDemoOutboundIfPresent(): Promise<void> {
   const org = await prisma.organization.findFirst({ where: { slug: 'demo-atlascall' } });
@@ -45,6 +45,21 @@ async function repairDemoOutboundIfPresent(): Promise<void> {
         isDefault: true,
       },
     });
+  } else if (!cli.enabled) {
+    cli = await prisma.callerId.update({
+      where: { id: cli.id },
+      data: { enabled: true, isDefault: true },
+    });
+  }
+
+  const agent = await prisma.user.findFirst({
+    where: { organizationId: org.id, email: 'agent@demo-atlascall.io', active: true },
+  });
+  let script = await prisma.script.findFirst({
+    where: { organizationId: org.id, published: true },
+  });
+  if (!script) {
+    script = await prisma.script.findFirst({ where: { organizationId: org.id } });
   }
 
   const campaign = await prisma.campaign.findFirst({
@@ -52,19 +67,61 @@ async function repairDemoOutboundIfPresent(): Promise<void> {
   });
   if (!campaign) return;
 
+  const nextState =
+    campaign.state === 'draft' || campaign.state === 'testing' || campaign.state === 'stopped'
+      ? 'ready'
+      : campaign.state;
+
   await prisma.campaign.update({
     where: { id: campaign.id },
     data: {
       phoneNumberId: did.id,
       callerIdId: cli.id,
+      ...(script ? { scriptId: script.id } : {}),
       callingHoursStart: '00:00',
       callingHoursEnd: '23:59',
       workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
-      ...(campaign.state === 'draft' ? { state: 'ready' } : {}),
+      state: nextState,
     },
   });
 
-  console.log('[bootstrap] Demo dial readiness repaired (CLI/DID + 24/7 schedule).');
+  if (agent) {
+    const linked = await prisma.campaignAgent.findFirst({
+      where: { campaignId: campaign.id, agentId: agent.id },
+    });
+    if (!linked) {
+      await prisma.campaignAgent.create({
+        data: { campaignId: campaign.id, agentId: agent.id },
+      });
+    }
+  }
+
+  const hopperCount = await prisma.dialerHopperEntry.count({ where: { campaignId: campaign.id } });
+  if (hopperCount === 0) {
+    const leads = await prisma.lead.findMany({
+      where: { organizationId: org.id, deletedAt: null },
+      take: 10,
+      orderBy: { createdAt: 'asc' },
+    });
+    if (leads.length) {
+      await prisma.dialerHopperEntry.createMany({
+        data: leads.map((lead, i) => ({
+          organizationId: org.id,
+          campaignId: campaign.id,
+          leadId: lead.id,
+          priority: i,
+        })),
+        skipDuplicates: true,
+      });
+      const count = await prisma.dialerHopperEntry.count({ where: { campaignId: campaign.id } });
+      await prisma.campaign.update({
+        where: { id: campaign.id },
+        data: { leadCount: count },
+      });
+    }
+  }
+
+  console.log('[bootstrap] Demo dial readiness repaired (CLI/DID + agents/hopper + 24/7 schedule).');
 }
 
 /** Run idempotent seed after deploy when SEED_ON_START=true (Render production). */
@@ -77,7 +134,6 @@ export async function bootstrapSeed(_app: INestApplication): Promise<void> {
     } catch (err) {
       console.error('[bootstrap] Seed failed (non-fatal):', err);
     }
-    return;
   }
 
   try {

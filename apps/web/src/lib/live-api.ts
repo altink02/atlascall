@@ -118,6 +118,7 @@ export type ReportsSummary = {
     calls: number;
     answered: number;
     talkMinutes: number;
+    avgTalkSec?: number;
     connectRate: number;
   }[];
   campaignPerformance: {
@@ -125,9 +126,24 @@ export type ReportsSummary = {
     name: string;
     state: string;
     leads: number;
+    calls?: number;
     connected: number;
     connectRate: number;
   }[];
+  leadFunnel?: { status: string; count: number }[];
+  callbacks?: {
+    total: number;
+    byStatus: { status: string; count: number }[];
+    scheduled: number;
+    due: number;
+    completed: number;
+    missed: number;
+    cancelled: number;
+  };
+  compliance?: {
+    suppressionEntries: number;
+    dncBlockedCalls: number;
+  };
   margin?: {
     sellCents: number;
     buyCents: number;

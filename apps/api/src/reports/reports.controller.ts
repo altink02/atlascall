@@ -37,4 +37,17 @@ export class ReportsController {
     reply.header('content-disposition', 'attachment; filename="calls-export.csv"');
     return csv;
   }
+
+  @Get('export/agents.csv')
+  @Header('content-type', 'text/csv; charset=utf-8')
+  async exportAgents(
+    @CurrentUser() user: any,
+    @Query('from') from: string | undefined,
+    @Query('to') to: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const csv = await this.reports.exportAgentsCsv(user.orgId, user.role, from, to);
+    reply.header('content-disposition', 'attachment; filename="agents-export.csv"');
+    return csv;
+  }
 }

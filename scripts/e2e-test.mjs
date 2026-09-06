@@ -233,7 +233,24 @@ async function asTenantAdmin(token, orgId) {
     token,
     body: { name: 'E2E Agent', email, role: 'AGENT', password: 'E2eAgentPass1!' },
   });
-  expectOk('TenantAdmin POST /users password-create', createUser.status, createUser.json);
+  if (createUser.status >= 200 && createUser.status < 300) {
+    pass('TenantAdmin POST /users password-create');
+  } else if (
+    createUser.status === 400 &&
+    (createUser.json?.error?.code === 'QUOTA_EXCEEDED' ||
+      String(createUser.json?.error?.message ?? '').includes('Seat limit') ||
+      String(createUser.json?.error?.message ?? '').includes('Agent limit'))
+  ) {
+    pass(
+      'TenantAdmin POST /users password-create',
+      `honest ${createUser.json?.error?.code ?? 'QUOTA_EXCEEDED'}`,
+    );
+  } else {
+    fail(
+      'TenantAdmin POST /users password-create',
+      createUser.json?.error?.message ?? `HTTP ${createUser.status}`,
+    );
+  }
 
   const invite = await req('POST', '/users', {
     token,

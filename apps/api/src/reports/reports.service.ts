@@ -19,22 +19,52 @@ export class ReportsService {
     const orgFilter = userRole === 'PLATFORM_SUPER_ADMIN' ? {} : { organizationId: userOrgId! };
     const dateFilter: { gte?: Date; lte?: Date } = {};
     if (from) dateFilter.gte = new Date(from);
-    if (to) dateFilter.lte = new Date(to);
+    if (to) {
+      const end = new Date(to);
+      // Inclusive end-of-day when only a date is provided
+      if (to.length <= 10) end.setHours(23, 59, 59, 999);
+      dateFilter.lte = end;
+    }
 
     const callWhere = {
       ...orgFilter,
       ...(Object.keys(dateFilter).length ? { startedAt: dateFilter } : {}),
     };
 
-    const [calls, leads, campaigns, agents] = await Promise.all([
-      prisma.call.findMany({ where: callWhere }),
-      prisma.lead.count({ where: { ...orgFilter, deletedAt: null } }),
-      prisma.campaign.findMany({ where: orgFilter }),
-      prisma.user.findMany({
-        where: { ...orgFilter, role: 'AGENT' },
-        select: { id: true, name: true },
-      }),
-    ]);
+    const callbackWhere = {
+      ...orgFilter,
+      ...(Object.keys(dateFilter).length ? { scheduledAt: dateFilter } : {}),
+    };
+
+    const auditDateFilter = Object.keys(dateFilter).length ? { createdAt: dateFilter } : {};
+
+    const [calls, leads, campaigns, agents, callbacks, leadStatusRows, suppressionCount, dncBlocks] =
+      await Promise.all([
+        prisma.call.findMany({ where: callWhere }),
+        prisma.lead.count({ where: { ...orgFilter, deletedAt: null } }),
+        prisma.campaign.findMany({ where: orgFilter }),
+        prisma.user.findMany({
+          where: { ...orgFilter, role: 'AGENT' },
+          select: { id: true, name: true },
+        }),
+        prisma.callback.findMany({
+          where: callbackWhere,
+          select: { status: true, scheduledAt: true, agentId: true },
+        }),
+        prisma.lead.groupBy({
+          by: ['status'],
+          where: { ...orgFilter, deletedAt: null },
+          _count: true,
+        }),
+        prisma.suppressionEntry.count({ where: orgFilter }),
+        prisma.auditLog.count({
+          where: {
+            ...orgFilter,
+            action: 'CALL_BLOCKED_DNC',
+            ...auditDateFilter,
+          },
+        }),
+      ]);
 
     const totalCalls = calls.length;
     const answered = calls.filter((c) => c.status === 'answered' || c.status === 'completed').length;
@@ -55,24 +85,35 @@ export class ReportsService {
       const agentCalls = calls.filter((c) => c.agentId === agent.id);
       const agentAnswered = agentCalls.filter((c) => c.status === 'answered' || c.status === 'completed').length;
       const talkSec = agentCalls.reduce((s, c) => s + c.durationSec, 0);
+      const avgTalkSec = agentCalls.length > 0 ? Math.round(talkSec / agentCalls.length) : 0;
       return {
         agentId: agent.id,
         agentName: agent.name,
         calls: agentCalls.length,
         answered: agentAnswered,
         talkMinutes: Math.round(talkSec / 60),
+        avgTalkSec,
         connectRate: agentCalls.length > 0 ? Math.round((agentAnswered / agentCalls.length) * 100) : 0,
       };
     });
 
-    const campaignPerf = campaigns.map((c) => ({
-      id: c.id,
-      name: c.name,
-      state: c.state,
-      leads: c.leadCount,
-      connected: c.connectedCount,
-      connectRate: c.leadCount > 0 ? Math.round((c.connectedCount / c.leadCount) * 100) : 0,
-    }));
+    const campaignPerf = campaigns.map((c) => {
+      const campCalls = calls.filter((call) => call.campaignId === c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        state: c.state,
+        leads: c.leadCount,
+        calls: campCalls.length,
+        connected: c.connectedCount,
+        connectRate: c.leadCount > 0 ? Math.round((c.connectedCount / c.leadCount) * 100) : 0,
+      };
+    });
+
+    const callbackByStatus = new Map<string, number>();
+    for (const cb of callbacks) {
+      callbackByStatus.set(cb.status, (callbackByStatus.get(cb.status) ?? 0) + 1);
+    }
 
     return {
       overview: {
@@ -88,9 +129,27 @@ export class ReportsService {
         marginPct: revenueCents > 0 ? Math.round((marginCents / revenueCents) * 1000) / 10 : 0,
         chargedCalls,
       },
-      dispositions: [...dispositionMap.entries()].map(([disposition, count]) => ({ disposition, count })),
+      dispositions: [...dispositionMap.entries()]
+        .map(([disposition, count]) => ({ disposition, count }))
+        .sort((a, b) => b.count - a.count),
       agentPerformance: agentPerf,
       campaignPerformance: campaignPerf,
+      leadFunnel: leadStatusRows
+        .map((row) => ({ status: row.status, count: row._count }))
+        .sort((a, b) => b.count - a.count),
+      callbacks: {
+        total: callbacks.length,
+        byStatus: [...callbackByStatus.entries()].map(([status, count]) => ({ status, count })),
+        scheduled: callbackByStatus.get('scheduled') ?? 0,
+        due: callbackByStatus.get('due') ?? 0,
+        completed: callbackByStatus.get('completed') ?? 0,
+        missed: callbackByStatus.get('missed') ?? 0,
+        cancelled: callbackByStatus.get('cancelled') ?? 0,
+      },
+      compliance: {
+        suppressionEntries: suppressionCount,
+        dncBlockedCalls: dncBlocks,
+      },
       margin: {
         sellCents: revenueCents,
         buyCents: providerCostCents,
@@ -121,7 +180,11 @@ export class ReportsService {
     const orgFilter = userRole === 'PLATFORM_SUPER_ADMIN' ? {} : { organizationId: userOrgId! };
     const dateFilter: { gte?: Date; lte?: Date } = {};
     if (from) dateFilter.gte = new Date(from);
-    if (to) dateFilter.lte = new Date(to);
+    if (to) {
+      const end = new Date(to);
+      if (to.length <= 10) end.setHours(23, 59, 59, 999);
+      dateFilter.lte = end;
+    }
     const calls = await prisma.call.findMany({
       where: {
         ...orgFilter,
@@ -166,6 +229,20 @@ export class ReportsService {
           c.startedAt?.toISOString(),
           c.endedAt?.toISOString(),
         ]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  }
+
+  async exportAgentsCsv(userOrgId: string | null, userRole: string, from?: string, to?: string) {
+    const data = await this.summary(userOrgId, userRole, from, to);
+    const header = ['agentId', 'agentName', 'calls', 'answered', 'connectRatePct', 'talkMinutes', 'avgTalkSec'];
+    const lines = [header.join(',')];
+    for (const a of data.agentPerformance) {
+      lines.push(
+        [a.agentId, a.agentName, a.calls, a.answered, a.connectRate, a.talkMinutes, a.avgTalkSec]
           .map(csvEscape)
           .join(','),
       );
