@@ -11,6 +11,7 @@ const ROLES: RoleCode[] = [
   "TENANT_ADMIN",
   "SUPERVISOR",
   "AGENT",
+  "VIEWER",
 ];
 
 type Props = {

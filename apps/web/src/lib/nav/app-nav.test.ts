@@ -36,6 +36,9 @@ const dictStub = {
     groupAccount: "Account",
     groupPlatform: "Platform",
     groupSettings: "Settings",
+    groupTelephony: "Telephony",
+    groupPeople: "People",
+    groupInsights: "Insights",
   },
 } as never;
 
@@ -81,6 +84,9 @@ describe("app nav contracts", () => {
     expect(navForRole("SUPERVISOR")).toContain("autodialer");
     expect(navForRole("SUPERVISOR")).not.toContain("billing");
     expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("platform");
-    expect(navForRole("PLATFORM_SUPER_ADMIN")).not.toContain("agent");
+    expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("agent");
+    expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("autodialer");
+    expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("leads");
+    expect(navForRole("PLATFORM_SUPER_ADMIN")).toContain("campaigns");
   });
 });

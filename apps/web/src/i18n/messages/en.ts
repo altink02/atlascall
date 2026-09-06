@@ -92,9 +92,11 @@ const en = {
     groupPlatform: "Platform",
     groupSettings: "Settings",
     groupCalling: "Calling",
-    groupData: "Data",
+    groupData: "Lists & campaigns",
     groupAccount: "Account",
-    groupTelephony: "Telephony",
+    groupTelephony: "Carriers & numbers",
+    groupPeople: "People",
+    groupInsights: "Insights",
   },
   platform: {
     title: "Platform console",

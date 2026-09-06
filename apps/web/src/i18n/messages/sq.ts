@@ -92,9 +92,11 @@ const sq = {
     groupPlatform: "Platforma",
     groupSettings: "Cilësimet",
     groupCalling: "Thirrjet",
-    groupData: "Të dhënat",
+    groupData: "Lista & fushata",
     groupAccount: "Llogaria",
-    groupTelephony: "Telefonia",
+    groupTelephony: "Operatoret & numrat",
+    groupPeople: "Njerëzit",
+    groupInsights: "Analizat",
   },
   platform: {
     title: "Konsola e platformës",

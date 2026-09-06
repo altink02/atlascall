@@ -115,6 +115,8 @@ export type Dictionary = {
     groupData: string;
     groupAccount: string;
     groupTelephony: string;
+    groupPeople: string;
+    groupInsights: string;
   };
   platform: {
     title: string;

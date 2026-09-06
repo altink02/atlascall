@@ -92,9 +92,11 @@ const fr = {
     groupPlatform: "Plateforme",
     groupSettings: "Paramètres",
     groupCalling: "Appels",
-    groupData: "Données",
+    groupData: "Listes & campagnes",
     groupAccount: "Compte",
-    groupTelephony: "Téléphonie",
+    groupTelephony: "Opérateurs & numéros",
+    groupPeople: "Équipe",
+    groupInsights: "Analyses",
   },
   platform: {
     title: "Console plateforme",

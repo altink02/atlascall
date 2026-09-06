@@ -14,9 +14,38 @@ type IntegrationItem = {
   name?: string;
   enabled: boolean;
   status?: string;
+  organizationId?: string | null;
 };
 
 type Props = { authMode: AuthMode };
+
+/** One row per SIP definition — prefer org-assigned clones over the global catalog twin. */
+function dedupeSipProviders(items: IntegrationItem[]): IntegrationItem[] {
+  const sip = items.filter((i) => i.category === "sip" || i.definitionId?.startsWith("sip."));
+  const byDef = new Map<string, IntegrationItem>();
+  for (const item of sip) {
+    const def = item.definitionId ?? item.id.split("__").pop() ?? item.id;
+    const existing = byDef.get(def);
+    if (!existing) {
+      byDef.set(def, item);
+      continue;
+    }
+    const itemOrg = item.id.includes("__") || Boolean(item.organizationId);
+    const existingOrg = existing.id.includes("__") || Boolean(existing.organizationId);
+    if (itemOrg && !existingOrg) {
+      byDef.set(def, item);
+    } else if (item.enabled && !existing.enabled) {
+      byDef.set(def, item);
+    }
+  }
+  return [...byDef.values()];
+}
+
+function displayName(item: IntegrationItem): string {
+  const base = item.name ?? item.definitionId ?? item.id;
+  if (item.id.includes("__")) return `${base} (assigned)`;
+  return base;
+}
 
 export function TelephonyIntegrationsClient({ authMode }: Props) {
   const isLive = authMode === "real";
@@ -26,10 +55,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
   const [sipHealth, setSipHealth] = useState<string>("");
   const [integrationId, setIntegrationId] = useState("");
 
-  const sipItems = useMemo(
-    () => items.filter((i) => i.category === "sip" || i.definitionId?.startsWith("sip.")),
-    [items],
-  );
+  const sipItems = useMemo(() => dedupeSipProviders(items), [items]);
   const enabledSip = useMemo(() => sipItems.filter((i) => i.enabled), [sipItems]);
 
   const load = useCallback(async () => {
@@ -70,7 +96,8 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
       }
       const list = (json?.items ?? json?.data?.items ?? []) as IntegrationItem[];
       setItems(list);
-      const first = list.find((i) => i.enabled && (i.category === "sip" || i.definitionId?.startsWith("sip.")));
+      const unique = dedupeSipProviders(list);
+      const first = unique.find((i) => i.enabled) ?? unique[0];
       if (first) setIntegrationId(first.id);
 
       const healthRes = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
@@ -102,10 +129,10 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
       <ModulePageHeader
         eyebrow="Telephony"
         title="SIP integrations"
-        lead="Configure outbound trunks and place a test call. Credentials stay on the API."
+        lead="One trunk per provider. Assign trunks to tenants from Platform → Providers. Place a test call below."
         actions={
           <Link href="/app/admin/integrations" className={shared.btnSecondary}>
-            All integrations
+            Full catalog
           </Link>
         }
       />
@@ -123,15 +150,15 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
 
       <section className={shared.panel}>
         <div className={shared.panelHead}>
-          <span className={shared.panelHeadTitle}>SIP providers</span>
+          <span className={shared.panelHeadTitle}>SIP trunks</span>
           <button type="button" className={shared.btnGhost} onClick={() => void load()}>
             Refresh
           </button>
         </div>
         <div className={shared.panelBody}>
           <p className={shared.heroLead}>
-            Provider status and health checks are non-billable and do not place a live call.
-            Use “Test Outbound Call” below only when you intend to place a real call.
+            Provider status and health checks are non-billable. Duplicate global + org clones are
+            merged so you only see one CommPeak (or other) trunk here.
           </p>
           {loading ? <p className={shared.heroLead}>Loading…</p> : null}
           {!loading && sipItems.length === 0 ? (
@@ -143,7 +170,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>ID</th>
+                    <th>Definition</th>
                     <th>Enabled</th>
                     <th>Status</th>
                   </tr>
@@ -151,8 +178,10 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
                 <tbody>
                   {sipItems.map((i) => (
                     <tr key={i.id}>
-                      <td>{i.name ?? i.definitionId ?? i.id}</td>
-                      <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>{i.id}</td>
+                      <td>{displayName(i)}</td>
+                      <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>
+                        {i.definitionId ?? i.id}
+                      </td>
                       <td>{i.enabled ? "Yes" : "No"}</td>
                       <td>{i.status ?? "—"}</td>
                     </tr>
@@ -175,7 +204,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
             {enabledSip.length === 0 ? <option value="">Default provider</option> : null}
             {enabledSip.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name ?? item.definitionId ?? item.id}
+                {displayName(item)}
               </option>
             ))}
           </select>

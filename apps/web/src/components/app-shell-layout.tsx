@@ -151,16 +151,24 @@ export function AppShellLayout({
           {navGroups.map((group) => (
             <div key={group.label} className={styles.navGroup}>
               <p className={styles.navGroupLabel}>{group.label}</p>
-              {group.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active === item.href || pathname === item.href ? "page" : undefined}
-                  onClick={() => setNavOpen(false)}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {group.items.map((item) => {
+                const isActive =
+                  active === item.href ||
+                  pathname === item.href ||
+                  (item.href !== "/app" &&
+                    item.href !== "/demo/app" &&
+                    pathname.startsWith(item.href));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setNavOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </div>
           ))}
         </nav>

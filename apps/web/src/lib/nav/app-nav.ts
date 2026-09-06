@@ -39,28 +39,38 @@ export const NAV_HREF: Record<NavItemId, string> = Object.fromEntries(
   ]),
 ) as Record<NavItemId, string>;
 
+/**
+ * Sidebar IA inspired by VICIdial-style object groups:
+ * Calling → Lists/Campaigns → People → Carriers → Insights → Account.
+ */
 export const NAV_GROUPS: Record<
   RoleCode,
   { labelKey: keyof Dictionary["nav"]; items: NavItemId[] }[]
 > = {
   PLATFORM_SUPER_ADMIN: [
-    { labelKey: "groupPlatform", items: ["platform", "integrations"] },
-    { labelKey: "groupOperations", items: ["dashboard", "live", "calls", "recordings", "reports"] },
-    { labelKey: "groupAccount", items: ["numbers", "billing", "compliance", "settings", "status"] },
+    { labelKey: "groupPlatform", items: ["platform", "dashboard"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "live", "calls", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "campaigns", "scripts"] },
+    { labelKey: "groupTelephony", items: ["integrations", "numbers"] },
+    { labelKey: "groupInsights", items: ["reports", "recordings"] },
+    { labelKey: "groupAccount", items: ["billing", "compliance", "settings", "status"] },
   ],
   TENANT_ADMIN: [
     { labelKey: "groupOperations", items: ["dashboard"] },
-    { labelKey: "groupCalling", items: ["agent", "autodialer", "calls", "live", "callbacks"] },
-    { labelKey: "groupData", items: ["leads", "campaigns"] },
-    { labelKey: "groupManagement", items: ["users", "teams", "scripts", "sales", "reports", "recordings"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "live", "calls", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "campaigns", "scripts"] },
+    { labelKey: "groupPeople", items: ["users", "teams"] },
     { labelKey: "groupTelephony", items: ["integrations", "numbers"] },
+    { labelKey: "groupInsights", items: ["reports", "recordings", "sales"] },
     { labelKey: "groupAccount", items: ["support", "billing", "compliance", "settings", "status"] },
   ],
   SUPERVISOR: [
-    { labelKey: "groupOperations", items: ["dashboard", "live", "calls"] },
-    { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks"] },
-    { labelKey: "groupData", items: ["leads", "campaigns"] },
-    { labelKey: "groupManagement", items: ["teams", "scripts", "reports", "recordings", "support", "settings", "status"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live"] },
+    { labelKey: "groupCalling", items: ["agent", "autodialer", "calls", "callbacks"] },
+    { labelKey: "groupData", items: ["leads", "campaigns", "scripts"] },
+    { labelKey: "groupPeople", items: ["teams"] },
+    { labelKey: "groupInsights", items: ["reports", "recordings"] },
+    { labelKey: "groupAccount", items: ["support", "settings", "status"] },
   ],
   AGENT: [
     { labelKey: "groupCalling", items: ["agent", "autodialer", "callbacks", "calls"] },
@@ -68,7 +78,8 @@ export const NAV_GROUPS: Record<
     { labelKey: "groupAccount", items: ["support", "settings", "status"] },
   ],
   VIEWER: [
-    { labelKey: "groupOperations", items: ["dashboard", "live", "calls", "recordings", "reports"] },
+    { labelKey: "groupOperations", items: ["dashboard", "live", "calls"] },
+    { labelKey: "groupInsights", items: ["recordings", "reports"] },
     { labelKey: "groupAccount", items: ["billing", "settings", "status"] },
   ],
 };

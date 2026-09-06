@@ -5,18 +5,37 @@ import {
   COOKIE_OPTS,
   REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
-import { DEFAULT_DEMO_ROLE, ROLE_COOKIE } from "@/auth/role-config";
+import { DEFAULT_DEMO_ROLE, DEMO_ROLES, ROLE_COOKIE } from "@/auth/role-config";
 import { refreshAccessToken } from "@/auth/refresh-access-token";
 
 const DEMO_MAX_AGE = 60 * 60 * 24 * 365;
 const ACCESS_MAX_AGE = 60 * 60 * 8;
+const DEMO_ROLE_SET = new Set<string>(DEMO_ROLES);
 
-/** Entering demo must clear JWTs so /app never sees mode=demo + leftover token. */
-function withDemoCookies(res: NextResponse): NextResponse {
-  res.cookies.set(AUTH_MODE_COOKIE, "demo", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
-  res.cookies.set(ROLE_COOKIE, DEFAULT_DEMO_ROLE, { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+function clearAuthTokens(res: NextResponse): void {
   res.cookies.set(ACCESS_TOKEN_COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
   res.cookies.set(REFRESH_TOKEN_COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
+}
+
+/** Fresh /demo entry — reset to a known demo role. */
+function enterDemo(res: NextResponse): NextResponse {
+  res.cookies.set(AUTH_MODE_COOKIE, "demo", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  res.cookies.set(ROLE_COOKIE, DEFAULT_DEMO_ROLE, { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  clearAuthTokens(res);
+  return res;
+}
+
+/**
+ * Stay in demo without wiping View As.
+ * Only sets ROLE_COOKIE when missing/invalid — never overwrite a chosen role.
+ */
+function continueDemo(res: NextResponse, request: NextRequest): NextResponse {
+  res.cookies.set(AUTH_MODE_COOKIE, "demo", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  clearAuthTokens(res);
+  const current = request.cookies.get(ROLE_COOKIE)?.value;
+  if (!current || !DEMO_ROLE_SET.has(current)) {
+    res.cookies.set(ROLE_COOKIE, DEFAULT_DEMO_ROLE, { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  }
   return res;
 }
 
@@ -40,7 +59,7 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/demo" || pathname === "/demo/") {
     const url = request.nextUrl.clone();
     url.pathname = "/demo/app";
-    return withDemoCookies(NextResponse.redirect(url));
+    return enterDemo(NextResponse.redirect(url));
   }
 
   if (pathname.startsWith("/demo/app")) {
@@ -51,7 +70,7 @@ export async function middleware(request: NextRequest) {
     requestHeaders.set("x-app-base", "/demo/app");
     requestHeaders.set("x-demo-scope", "1");
     const res = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-    return withDemoCookies(res);
+    return continueDemo(res, request);
   }
 
   if (pathname.startsWith("/app")) {
