@@ -42,16 +42,17 @@ function isLiveCallerId(e164: string | null | undefined): boolean {
 export type OutboundCallInput = {
   destination: string;
   /** Reuse an existing Call row (dialer provisional) — one id end-to-end. */
-  callId?: string;
-  idempotencyKey?: string;
-  integrationId?: string;
-  organizationId?: string | null;
-  agentId?: string | null;
-  callerId: string | null;
-  leadId?: string | null;
-  campaignId?: string | null;
+  callId?: string | undefined;
+  idempotencyKey?: string | undefined;
+  integrationId?: string | undefined;
+  organizationId?: string | null | undefined;
+  agentId?: string | null | undefined;
+  /** Omit or null → SIP From uses username; CommPeak applies SIP-account default CLI. */
+  callerId?: string | null | undefined;
+  leadId?: string | null | undefined;
+  campaignId?: string | null | undefined;
   /** When PLATFORM_SUPER_ADMIN, campaign agent roster is not required. */
-  userRole?: string | null;
+  userRole?: string | null | undefined;
 };
 
 export type OutboundCallResult = {
@@ -216,22 +217,22 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
 
   /** Create or reuse Call row so dialer + telephony share one id. */
   private async upsertCallRow(args: {
-    callId?: string;
+    callId?: string | undefined;
     destination: string;
     status: string;
     providerName: string;
     requestId: string;
-    organizationId?: string | null;
-    agentId?: string | null;
-    leadId?: string | null;
-    campaignId?: string | null;
-    callerId: string | null;
-    integrationId?: string | null;
-    rateId?: string | null;
-    scriptVersion?: string | null;
+    organizationId?: string | null | undefined;
+    agentId?: string | null | undefined;
+    leadId?: string | null | undefined;
+    campaignId?: string | null | undefined;
+    callerId?: string | null | undefined;
+    integrationId?: string | null | undefined;
+    rateId?: string | null | undefined;
+    scriptVersion?: string | null | undefined;
     diagnosticJson?: unknown;
-    endedAt?: Date | null;
-    chargeStatus?: string;
+    endedAt?: Date | null | undefined;
+    chargeStatus?: string | undefined;
   }) {
     const data: Record<string, unknown> = {
       toNumber: args.destination,
@@ -950,7 +951,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
 
   /** @deprecated prefer placeOutbound with integrationId */
   async testCall(destination: string): Promise<MakeCallResult> {
-    const out = await this.placeOutbound({ destination });
+    const out = await this.placeOutbound({ destination, callerId: null });
     return {
       callId: out.providerCallId,
       status: out.status as MakeCallResult["status"],
