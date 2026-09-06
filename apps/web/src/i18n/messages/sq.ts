@@ -668,6 +668,7 @@ const sq = {
     transfer: "Transfero",
     dtmf: "DTMF",
     phoneConnected: "Telefoni i lidhur",
+    trunkReady: "Trunk gati — ende pa audio agjenti",
     connecting: "Duke u lidhur…",
     disconnected: "I shkëputur",
     phoneError: "Gabim telefoni",

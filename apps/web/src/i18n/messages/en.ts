@@ -668,6 +668,7 @@ const en = {
     transfer: "Transfer",
     dtmf: "DTMF",
     phoneConnected: "Phone Connected",
+    trunkReady: "Trunk ready — no agent audio yet",
     connecting: "Connecting…",
     disconnected: "Disconnected",
     phoneError: "Phone Error",

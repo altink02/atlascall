@@ -506,20 +506,61 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     void fetch("/api/proxy/telephony/health", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) return null;
-        return (await res.json()) as { data?: { ok?: boolean; detail?: string } };
+        return (await res.json()) as {
+          data?: { ok?: boolean; health?: string; detail?: string };
+        };
       })
       .then((json) => {
-        if (cancelled || !json?.data || json.data.ok !== false) return;
-        setSipTrunkHint(
-          json.data.detail ||
-            "SIP trunk is not registered — outbound calls will fail until CommPeak REGISTER succeeds.",
-        );
+        if (cancelled) return;
+        const ok =
+          json?.data?.ok === true ||
+          json?.data?.health === "healthy" ||
+          json?.data?.health === "degraded";
+        setPhoneStatus(ok ? "connected" : "disconnected");
+        if (!ok) {
+          setSipTrunkHint(
+            json?.data?.detail ||
+              "SIP trunk is not registered — outbound calls will fail until CommPeak REGISTER succeeds.",
+          );
+        } else {
+          setSipTrunkHint(null);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setPhoneStatus("disconnected");
+      });
     return () => {
       cancelled = true;
     };
   }, [authMode]);
+
+  const refreshTrunkStatus = async () => {
+    if (authMode !== "real") {
+      setPhoneStatus("connected");
+      return;
+    }
+    try {
+      const res = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { ok?: boolean; health?: string; detail?: string };
+      } | null;
+      const ok =
+        res.ok &&
+        (json?.data?.ok === true ||
+          json?.data?.health === "healthy" ||
+          json?.data?.health === "degraded");
+      setPhoneStatus(ok ? "connected" : "disconnected");
+      if (!ok) {
+        setReconnectHint(
+          json?.data?.detail ??
+            "Telephony NOT CONFIGURED or PROVIDER OFFLINE. Check Integrations → SIP health.",
+        );
+      }
+    } catch {
+      setPhoneStatus("disconnected");
+      setReconnectHint("Could not reach telephony health. API may be cold-starting.");
+    }
+  };
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -671,7 +712,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     if (!res.ok || !json?.success) {
       notify(json?.error?.message ?? ui.phoneError, "error");
       setCallState("idle");
-      setPhoneStatus("connected");
+      void refreshTrunkStatus();
       return;
     }
     applyDialResponse(json.data ?? {});
@@ -683,7 +724,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     try {
       setShowDisposition(false);
       setCallState("idle");
-      setPhoneStatus("connected");
+      void refreshTrunkStatus();
       const res = await fetch("/api/proxy/dialer/wrap-up", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -811,7 +852,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     if (data?.blocked) {
       notify(data.reasons?.join(", ") ?? "Blocked", "error");
       setCallState("idle");
-      setPhoneStatus("connected");
+      void refreshTrunkStatus();
       return false;
     }
     callAnsweredRef.current = false;
@@ -880,7 +921,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         if (!res.ok || !json?.data) {
           notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
           setCallState("idle");
-          setPhoneStatus("connected");
+          void refreshTrunkStatus();
           return;
         }
         applyDialResponse(json.data);
@@ -897,7 +938,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       if (!res.ok || !json?.success) {
         notify(json?.error?.message ?? ui.phoneError, "error");
         setCallState("idle");
-        setPhoneStatus("connected");
+        void refreshTrunkStatus();
         return;
       }
       applyDialResponse(json.data ?? {});
@@ -953,7 +994,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         if (!res.ok || !json?.success) {
           notify(json?.error?.message ?? ui.phoneError, "error");
           setCallState("idle");
-          setPhoneStatus("connected");
+          void refreshTrunkStatus();
           throw new Error("dial_failed");
         }
         if (!applyDialResponse(json.data ?? {})) throw new Error("blocked");
@@ -969,7 +1010,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       if (!res.ok || !json?.data) {
         notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
         setCallState("idle");
-        setPhoneStatus("connected");
+        void refreshTrunkStatus();
         throw new Error("dial_failed");
       }
       if (!applyDialResponse(json.data)) throw new Error("blocked");
@@ -1069,28 +1110,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     }
     setPhoneStatus("connecting");
     setReconnectHint(null);
-    void (async () => {
-      try {
-        const res = await fetch("/api/proxy/telephony/health", { cache: "no-store" });
-        const json = (await res.json().catch(() => null)) as {
-          success?: boolean;
-          data?: { ok?: boolean; health?: string; detail?: string };
-        } | null;
-        const ok =
-          res.ok &&
-          (json?.data?.ok === true || json?.data?.health === "healthy");
-        setPhoneStatus(ok ? "connected" : "disconnected");
-        if (!ok) {
-          setReconnectHint(
-            json?.data?.detail ??
-              "Telephony NOT CONFIGURED or PROVIDER OFFLINE. Check Integrations → SIP health.",
-          );
-        }
-      } catch {
-        setPhoneStatus("disconnected");
-        setReconnectHint("Could not reach telephony health. API may be cold-starting.");
-      }
-    })();
+    void refreshTrunkStatus();
   };
 
   const agentPhase = getAgentPhase(callState, showDisposition);
@@ -1189,7 +1209,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                   <span className={styles.phoneStatusDot} />
                   <span>
                     {phoneStatus === "connected"
-                      ? ui.phoneConnected
+                      ? authMode === "real"
+                        ? (ui.trunkReady ?? "Trunk ready — no agent audio yet")
+                        : ui.phoneConnected
                       : phoneStatus === "connecting"
                         ? ui.connecting
                         : phoneStatus === "disconnected"
@@ -1342,7 +1364,9 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               <span className={styles.phoneStatusDot} />
               <span>
                 {phoneStatus === "connected"
-                  ? ui.phoneConnected
+                  ? authMode === "real"
+                    ? (ui.trunkReady ?? "Trunk ready — no agent audio yet")
+                    : ui.phoneConnected
                   : phoneStatus === "connecting"
                     ? ui.connecting
                     : phoneStatus === "disconnected"

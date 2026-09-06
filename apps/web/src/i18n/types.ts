@@ -672,6 +672,8 @@ export type Dictionary = {
     transfer: string;
     dtmf: string;
     phoneConnected: string;
+    /** LIVE: SIP/trunk health OK — not agent mic/media */
+    trunkReady?: string;
     connecting: string;
     disconnected: string;
     phoneError: string;

@@ -21,6 +21,7 @@ import {
   RenewLeaseSchema,
 } from './dto/dialer.dto.js';
 import { resolveCallbackDue } from '../common/callback-time.js';
+import { resolveScriptVersionLabel } from '../scripts/script-version.js';
 
 const prisma = new PrismaClient();
 
@@ -282,6 +283,7 @@ export class DialerService {
       if (did?.e164) fromNumber = did.e164;
     }
 
+    const scriptVersion = await resolveScriptVersionLabel(campaign.scriptId);
     const callId = randomUUID();
     const call = await prisma.call.create({
       data: {
@@ -294,9 +296,19 @@ export class DialerService {
         toNumber: lead.phoneNormalized,
         status: 'initiated',
         organizationId: userOrgId,
-        scriptVersion: campaign.scriptId ?? null,
+        scriptVersion,
       },
     });
+
+    if (scriptVersion) {
+      await prisma.callEvent.create({
+        data: {
+          callId,
+          phase: 'script_attached',
+          detail: scriptVersion,
+        },
+      }).catch(() => undefined);
+    }
 
     await prisma.agentPresence.upsert({
       where: { userId },

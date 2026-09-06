@@ -54,8 +54,8 @@
 | Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
 | Emergency stop | Org flag + stop running campaigns + PreDialGate | Durable | — | **P1** | Banner + audit | — | P1 | Shipped |
 | Wallet reserve/settle | Reserve on place; settle hangup/fail/poll/wrap-up | Better | — | **P1** | Provider webhooks if added | — | P1 | Terminal settle unified |
-| Agent Desktop | Rich UI; empty LIVE paint; API notes | Better | No media talk path | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Notes API wired |
-| Scripts | Option D + LIVE fail-closed | Better | Version on Call still missing | **P1** | Version on Call | — | P1 | No localStorage SoT in LIVE |
+| Agent Desktop | Empty LIVE paint; API notes; trunk-ready label | Better | No media talk path | **P1** | Real presence + media | OmniLeads | P1 | Health-gated status; honest label |
+| Scripts | Option D + LIVE fail-closed; Call.scriptVersion snapshot | Better | — | **P1** | Stilolaps copy id on Call | — | P1 | Name@version(id) on dial |
 | Autodialer | Hopper + durable leases + worker reclaim | Better | — | **P1** | Redis optional later | VICIdial / GOautodial | P1 | Durable hopper + reclaim job |
 | Campaigns | CRUD + assignment + hours + preflight | Better | — | **P1** | Holiday calendar | OmniLeads | P1 | Structured BLOCKED codes shipped |
 | Live wall | API + UI | Partial | Listen/Coach/Transfer no-ops; polling | **P2** | Push (WS/SSE); hide unsupported | OmniLeads | P2 | Real presence feed |

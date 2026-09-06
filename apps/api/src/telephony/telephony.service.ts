@@ -20,6 +20,7 @@ import { EntitlementService } from "../billing/entitlement.service.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
 import { isWorkingDay, withinCallingHours } from "../campaigns/campaign-rules.js";
+import { resolveCampaignScriptVersion } from "../scripts/script-version.js";
 
 const prisma = new PrismaClient();
 
@@ -213,6 +214,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     callerId?: string | null;
     integrationId?: string | null;
     rateId?: string | null;
+    scriptVersion?: string | null;
     diagnosticJson?: unknown;
     endedAt?: Date | null;
     chargeStatus?: string;
@@ -231,6 +233,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     if (args.campaignId) data.campaignId = args.campaignId;
     if (args.callerId) data.fromNumber = args.callerId;
     if (args.integrationId) data.integrationId = args.integrationId;
+    if (args.scriptVersion) data.scriptVersion = args.scriptVersion;
     if (args.diagnosticJson !== undefined) data.diagnosticJson = args.diagnosticJson;
     if (args.endedAt) data.endedAt = args.endedAt;
 
@@ -592,6 +595,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       providerName = resolved.name;
     }
 
+    const scriptVersion = await resolveCampaignScriptVersion(input.campaignId);
     const callRow = await this.upsertCallRow({
       destination: input.destination,
       status: "initiated",
@@ -605,10 +609,18 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       ...(callerId ? { callerId } : {}),
       ...(integrationId ? { integrationId } : {}),
       ...(rateId ? { rateId } : {}),
+      ...(scriptVersion ? { scriptVersion } : {}),
     });
     await prisma.callEvent.create({
       data: { callId: callRow.id, phase: "initiating", detail: `requestId=${requestId}` },
     });
+    if (scriptVersion) {
+      await prisma.callEvent
+        .create({
+          data: { callId: callRow.id, phase: "script_attached", detail: scriptVersion },
+        })
+        .catch(() => undefined);
+    }
 
     if (input.organizationId && this.wallets && estimatedCents > 0) {
       const org = await prisma.organization.findUnique({
