@@ -96,12 +96,13 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 13. External API: `Authorization: Bearer ak_live_…` (scopes: `read` / `write`)
 14. Platform Clients: create reseller / assign parent; Agent pause uses break codes; dial blocked when paused
 15. Reports → Margin & usage charges; create VIEWER users on Users / Platform
+16. Settings → Notifications prefs; run `pnpm --filter @atlascall/worker run dev` for webhook retries
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`, `…reseller_hierarchy`, `…viewer_role`, `…team_max_agents`
+3. Migrations: `…wallet_quotas` … `…team_max_agents`, `…notification_prefs_jobs`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
@@ -109,3 +110,4 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 8. Reseller parents must be `orgKind=reseller`; resellers cannot have parents
 9. VIEWER is read-only (reports/live/calls/recordings/billing view); no dial or mutate perms
 10. Team `maxAgents` sum cannot exceed org agent quota; org create-user quota still authoritative
+11. Notification prefs are server-enforced; failed webhooks enqueue DB jobs for worker retry
