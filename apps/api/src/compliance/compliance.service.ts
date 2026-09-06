@@ -140,9 +140,12 @@ export class ComplianceService {
     }
 
     const agentId = data.agentId;
-    const agentAuthorized = agentId
-      ? campaign.agents.some((a) => a.agentId === agentId)
-      : true;
+    const agentAuthorized =
+      userRole === 'PLATFORM_SUPER_ADMIN'
+        ? true
+        : agentId
+          ? campaign.agents.some((a) => a.agentId === agentId)
+          : true;
 
     const suppressed = await this.isSuppressed(userOrgId, lead.phoneNormalized);
     const org = await prisma.organization.findUnique({ where: { id: userOrgId } });
