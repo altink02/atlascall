@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   Inject,
   Optional,
+  forwardRef,
 } from "@nestjs/common";
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
@@ -29,7 +30,9 @@ type SmtpResolved = {
 @Injectable()
 export class EmailService {
   constructor(
-    @Optional() @Inject(IntegrationsService) private readonly integrations?: IntegrationsService,
+    @Optional()
+    @Inject(forwardRef(() => IntegrationsService))
+    private readonly integrations?: IntegrationsService,
   ) {}
 
   /** Resolve enabled platform email.smtp with secrets. */

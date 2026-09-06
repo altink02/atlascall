@@ -44,6 +44,7 @@ const prisma = new PrismaClient();
 @Module({
   imports: [
     AuthModule,
+    IntegrationsModule,
     EmailModule,
     OrganizationsModule,
     HealthModule,
