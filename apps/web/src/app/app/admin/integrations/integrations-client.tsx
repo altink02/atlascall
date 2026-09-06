@@ -166,10 +166,19 @@ export function IntegrationsClient({ dict, authMode = "demo" }: Props) {
     } catch (err) {
       const host = "atlascall-api.onrender.com";
       const detail = err instanceof Error ? err.message : "API down";
-      setError(
-        dict.integrations.apiDown.replace("{url}", host) +
-          (detail && detail !== "API down" ? ` (${detail})` : ""),
-      );
+      if (/403|401|Forbidden|Insufficient|Sign in/i.test(detail)) {
+        setError(detail);
+      } else if (/timeout|EMPTY|502|503|Failed to fetch|Network/i.test(detail)) {
+        setError(
+          dict.integrations.apiDown.replace("{url}", host) +
+            ` (${detail}). The API may be waking up — wait 30s and Refresh.`,
+        );
+      } else {
+        setError(
+          dict.integrations.apiDown.replace("{url}", host) +
+            (detail && detail !== "API down" ? ` (${detail})` : ""),
+        );
+      }
     } finally {
       setLoading(false);
     }
