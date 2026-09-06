@@ -41,6 +41,16 @@ export class UsersController {
     };
   }
 
+  @Post(':id/resend-invite')
+  @RequirePermissions('tenant.users.manage', 'platform.tenants.manage')
+  async resendInvite(@Param('id') id: string, @CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.users.resendInvite(user.role, user.orgId ?? null, id),
+      error: null,
+    };
+  }
+
   @Patch(':id')
   @RequirePermissions('tenant.users.manage', 'platform.tenants.manage')
   async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {

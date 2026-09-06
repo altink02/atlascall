@@ -233,6 +233,11 @@ export type Dictionary = {
     updateError: string;
     activateUser: string;
     deactivateUser: string;
+    inviteByEmail: string;
+    inviteByEmailHint: string;
+    resendInvite: string;
+    inviteSent: string;
+    resendInviteError: string;
   };
   recordingsPage: {
     title: string;

@@ -37,10 +37,12 @@ export function UsersClient({ dict, authMode }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteByEmail, setInviteByEmail] = useState(false);
   const [role, setRole] = useState<DemoUser["role"]>("AGENT");
   const [filter, setFilter] = useState<"all" | DemoUser["role"]>("all");
   const [loading, setLoading] = useState(authMode === "real");
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<ApiUser | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<DemoUser["role"]>("AGENT");
@@ -73,6 +75,7 @@ export function UsersClient({ dict, authMode }: Props) {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
     setError(null);
+    setMessage(null);
 
     if (authMode === "demo") {
       setUsers((prev) => [
@@ -85,7 +88,7 @@ export function UsersClient({ dict, authMode }: Props) {
       return;
     }
 
-    if (!password || password.length < 8) {
+    if (!inviteByEmail && (!password || password.length < 8)) {
       setError(u.passwordMinError);
       return;
     }
@@ -93,7 +96,12 @@ export function UsersClient({ dict, authMode }: Props) {
     const res = await fetch("/api/proxy/users", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), email: email.trim(), password, role }),
+      body: JSON.stringify({
+        name: name.trim(),
+        email: email.trim(),
+        role,
+        ...(inviteByEmail ? { inviteByEmail: true } : { password }),
+      }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -101,9 +109,23 @@ export function UsersClient({ dict, authMode }: Props) {
       return;
     }
     setUsers((prev) => [json.data, ...prev]);
+    if (json.data?.inviteEmailed) setMessage(u.inviteSent);
     setName("");
     setEmail("");
     setPassword("");
+  }
+
+  async function resendInvite(user: ApiUser) {
+    if (authMode !== "real" || user.status !== "invited") return;
+    setError(null);
+    setMessage(null);
+    const res = await fetch(`/api/proxy/users/${user.id}/resend-invite`, { method: "POST" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json?.error?.message ?? u.resendInviteError);
+      return;
+    }
+    setMessage(u.inviteSent);
   }
 
   async function saveEdit() {
@@ -186,10 +208,11 @@ export function UsersClient({ dict, authMode }: Props) {
       </p>
 
       {error ? <p className={styles.errorMsg}>{error}</p> : null}
+      {message ? <p className={shared.bannerLive}>{message}</p> : null}
 
       <div className={styles.inviteCard}>
         <div className={styles.inviteHeader}>
-          <h2>{authMode === "real" ? u.createUser : u.inviteMember}</h2>
+          <h2>{authMode === "real" ? (inviteByEmail ? u.inviteMember : u.createUser) : u.inviteMember}</h2>
         </div>
         <div className={styles.filterTabs} style={{ marginBottom: 12, padding: "0 16px" }}>
           {(
@@ -220,6 +243,19 @@ export function UsersClient({ dict, authMode }: Props) {
           </div>
           {authMode === "real" ? (
             <div className={styles.formGroup}>
+              <label className={styles.formLabel} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={inviteByEmail}
+                  onChange={(e) => setInviteByEmail(e.target.checked)}
+                />
+                {u.inviteByEmail}
+              </label>
+              <p className={styles.userEmail}>{u.inviteByEmailHint}</p>
+            </div>
+          ) : null}
+          {authMode === "real" && !inviteByEmail ? (
+            <div className={styles.formGroup}>
               <label className={styles.formLabel}>{u.password}</label>
               <input className={styles.formInput} type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
             </div>
@@ -234,13 +270,15 @@ export function UsersClient({ dict, authMode }: Props) {
             </select>
           </div>
           <button type="submit" className={styles.primaryBtn} disabled={loading}>
-            {role === "AGENT"
-              ? "Create Agent"
-              : role === "SUPERVISOR"
-                ? "Create Supervisor"
-                : role === "VIEWER"
-                  ? "Create Viewer"
-                  : "Create Admin"}
+            {inviteByEmail
+              ? u.inviteMember
+              : role === "AGENT"
+                ? "Create Agent"
+                : role === "SUPERVISOR"
+                  ? "Create Supervisor"
+                  : role === "VIEWER"
+                    ? "Create Viewer"
+                    : "Create Admin"}
           </button>
         </form>
       </div>
@@ -318,6 +356,16 @@ export function UsersClient({ dict, authMode }: Props) {
                         >
                           {user.status === "active" ? "⏸" : "▶"}
                         </button>
+                        {authMode === "real" && user.status === "invited" ? (
+                          <button
+                            className={styles.iconBtn}
+                            title={u.resendInvite}
+                            type="button"
+                            onClick={() => void resendInvite(user)}
+                          >
+                            ✉
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

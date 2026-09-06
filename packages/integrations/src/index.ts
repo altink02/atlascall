@@ -517,7 +517,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     category: "email",
     name: "SMTP",
     description:
-      "Transactional email (password reset, billing alerts). Configure host/from; AtlasCall sends via nodemailer.",
+      "Transactional email (password reset, user invites, billing alerts). Configure host/from; AtlasCall sends via nodemailer.",
     adapterImplemented: true,
     fields: [
       { key: "host", label: "Host", type: "text", required: true },

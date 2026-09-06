@@ -76,6 +76,7 @@
 | Recording retention purge | [x] | 90-day default; `retainedUntil` index; worker purge; stream/get reject expired |
 | Per-tenant recording retention | [x] | `Organization.recordingRetentionDays`; Settings → Company; purge uses org days |
 | SMTP email + password reset | [x] | nodemailer `EmailService`; `email.smtp` live; forgot/reset password; low-balance email |
+| Email user invites | [x] | `inviteByEmail` create + resend-invite; set-password link (72h); SMTP required |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -111,6 +112,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 19. Suspend a client → sessions + API keys revoked; login/dial/wallet blocked; unsuspend restores after re-login
 20. Worker purge: expired recordings removed after retention days (`pnpm --filter @atlascall/worker run dev`)
 21. Integrations → SMTP enable → Forgot password / reset link; Settings → Company → retention days
+22. Users → Email invite (set-password link) or resend invite on invited rows
 
 ## Decisions
 
@@ -134,3 +136,4 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 18. Suspending an org revokes refresh tokens and active API keys (`ORG_ACCESS_REVOKED` audit)
 19. SMTP must be configured for password-reset email — never fake delivery (`EMAIL_NOT_CONFIGURED`)
 20. Recording retention is per-tenant (`recordingRetentionDays`, default 90); purge honors org days when `retainedUntil` is null
+21. User email invite never emails plaintext passwords — set-password token only; fails with `EMAIL_NOT_CONFIGURED` if SMTP off
