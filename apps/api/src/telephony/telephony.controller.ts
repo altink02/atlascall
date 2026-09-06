@@ -181,10 +181,17 @@ export class TelephonyController {
   @Get("test-call/:callId")
   @RequirePermissions("tenant.telephony.manage", "platform.integrations.manage", "agent.dial", "ops.calls.view")
   async testCallStatus(@Param("callId") callId: string) {
-    const status = await this.telephony.getTestCallStatus(callId);
+    const result = await this.telephony.getTestCallStatusDetailed(callId);
     return {
       success: true,
-      data: { callId, status, provider: this.telephony.provider.name },
+      data: {
+        callId: result.callId,
+        status: result.status,
+        provider: result.provider,
+        detail: result.detail ?? null,
+        diagnostic: result.diagnostic ?? null,
+        requestId: result.requestId ?? null,
+      },
     };
   }
 

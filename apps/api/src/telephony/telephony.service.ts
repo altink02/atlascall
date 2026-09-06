@@ -967,6 +967,19 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getTestCallStatus(callId: string): Promise<SipCallPhase | string> {
+    const detailed = await this.getTestCallStatusDetailed(callId);
+    return detailed.status as SipCallPhase | string;
+  }
+
+  /** Status poll with diagnostic so LIVE UI can show operatorAction after SIP 503. */
+  async getTestCallStatusDetailed(callId: string): Promise<{
+    callId: string;
+    status: string;
+    provider: string;
+    detail?: string;
+    diagnostic?: TelephonyDiagnostic;
+    requestId?: string | null;
+  }> {
     const row = await prisma.call.findFirst({
       where: { OR: [{ id: callId }, { providerCallId: callId }] },
     });
@@ -974,6 +987,8 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     const tracked =
       this.live.get(callId) ??
       (providerCallId ? this.live.get(providerCallId) : undefined);
+
+    let status: string | null = null;
 
     // SIP stack keys calls by provider UUID, not the DB cuid returned to the UI.
     // After the DB/SIP id unify, callId itself is the SIP key once INVITE starts.
@@ -1014,31 +1029,52 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
             await this.settleCallCharge(row.id).catch(() => undefined);
           }
         }
-        return phase;
+        status = phase;
       } catch {
         /* fall through to DB */
       }
     }
 
-    if (tracked && !tracked.sip && providerCallId) {
+    if (status == null && tracked && !tracked.sip && providerCallId) {
       try {
-        return await tracked.provider.getCallStatus(providerCallId);
+        status = await tracked.provider.getCallStatus(providerCallId);
       } catch {
         /* fall through */
       }
     }
 
-    if (this.defaultSip && providerCallId) {
+    if (status == null && this.defaultSip && providerCallId) {
       try {
-        return await this.defaultSip.getSipCallStatus(providerCallId);
+        status = await this.defaultSip.getSipCallStatus(providerCallId);
       } catch {
         /* fall through */
       }
     }
 
-    // INVITE still starting in background — honest initiating, not "unknown".
-    if (!row?.status) return "unknown";
-    return row.status === "initiated" ? "initiating" : row.status;
+    if (status == null) {
+      if (!row?.status) status = "unknown";
+      else status = row.status === "initiated" ? "initiating" : row.status;
+    }
+
+    const refreshed = row
+      ? await prisma.call.findUnique({ where: { id: row.id } })
+      : null;
+    const diagnostic =
+      refreshed?.diagnosticJson && typeof refreshed.diagnosticJson === "object"
+        ? (refreshed.diagnosticJson as TelephonyDiagnostic)
+        : undefined;
+
+    return {
+      callId: refreshed?.id ?? callId,
+      status,
+      provider: refreshed?.provider ?? this.provider.name,
+      requestId: refreshed?.requestId ?? null,
+      ...(diagnostic
+        ? { detail: diagnostic.message, diagnostic }
+        : refreshed?.status === "failed"
+          ? { detail: "Call failed (no diagnostic stored)." }
+          : {}),
+    };
   }
 
   async hangupTestCall(callId: string): Promise<void> {

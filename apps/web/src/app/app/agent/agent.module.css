@@ -1584,11 +1584,21 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
+    top: env(safe-area-inset-top, 0px);
+    margin-left: -0.15rem;
+    margin-right: -0.15rem;
+    border-radius: var(--radius-sm);
   }
 
   .stickyCallBar .callButtonRow,
   .stickyCallBar .callButtonPrimary {
     width: 100%;
+  }
+
+  .stickyCallMeta {
+    min-width: 0;
+    width: 100%;
+    word-break: break-word;
   }
 
   .callButtonRow {
@@ -1609,6 +1619,39 @@
   .dialRail {
     grid-template-columns: 1fr;
   }
+
+  .manualDialRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .manualDialInput {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px; /* iOS: avoid auto-zoom on focus */
+  }
+
+  .manualDialRow .callButtonPrimary {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .workspace {
+    overflow-x: clip;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .header {
+    gap: 0.5rem;
+  }
+
+  .dialLane {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .queueLeadCard {
+    word-break: break-word;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1620,6 +1663,10 @@
 
   .presenceActions button,
   .presenceActions select {
+    min-height: 2.75rem;
+  }
+
+  .dispoBtn {
     min-height: 2.75rem;
   }
 }

@@ -223,4 +223,13 @@
   .callBtn {
     min-height: 3.15rem;
   }
+
+  .display {
+    font-size: 1.35rem;
+  }
+
+  .pad {
+    width: 100%;
+    max-width: 100%;
+  }
 }
