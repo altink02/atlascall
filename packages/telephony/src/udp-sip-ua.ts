@@ -161,11 +161,27 @@ export class UdpSipUaClient implements SipUaClient {
     await new Promise<void>((resolve, reject) => {
       try {
         const tcp = this.usesTcp();
+        // sip@0.0.6 does `options.port || 5060` — port 0 is falsy and binds 5060,
+        // which crashes Render with EADDRINUSE. Always use a high ephemeral port.
+        const envPort = Number(process.env.SIP_LOCAL_PORT);
+        const localPort =
+          Number.isFinite(envPort) && envPort > 0
+            ? envPort
+            : 15060 + Math.floor(Math.random() * 2000);
         sip.start(
           {
-            port: 0,
+            port: localPort,
             udp: !tcp,
             tcp,
+            logger: {
+              error: (e: unknown) => {
+                const msg = e instanceof Error ? e.message : String(e);
+                this.log(`stack error: ${msg}`);
+                if (/EADDRINUSE/i.test(msg)) {
+                  reject(new Error(`SIP_BIND_FAILED: local port ${localPort} in use — set SIP_LOCAL_PORT`));
+                }
+              },
+            },
           },
           (request: SipRequest) => {
             // Inbound requests (OPTIONS/BYE) — reply 200 to keep trunk happy.
@@ -176,7 +192,7 @@ export class UdpSipUaClient implements SipUaClient {
         );
         this.started = true;
         this.localContact = sipUri(this.config.username, this.config.domain);
-        this.log(`UA started transport=${this.transportLabel()}`);
+        this.log(`UA started transport=${this.transportLabel()} localPort=${localPort}`);
         resolve();
       } catch (e) {
         reject(e instanceof Error ? e : new Error(String(e)));
