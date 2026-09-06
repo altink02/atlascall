@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * Upsert CommPeak SIP env on Render atlascall-api and trigger deploy.
+ * Only updates SIP_* keys — never replaces the full env set (that wiped DATABASE_URL).
+ *
  * Usage:
  *   RENDER_API_KEY=... SIP_USERNAME=... SIP_PASSWORD=... node .deploy/set-commpeak-env.mjs
  */
@@ -34,44 +36,55 @@ async function api(method, url, body) {
   return text ? JSON.parse(text) : null;
 }
 
-function clean(ev) {
-  if (ev.fromDatabase) return { key: ev.key, fromDatabase: ev.fromDatabase };
-  if (ev.generateValue) return { key: ev.key, generateValue: true };
-  return { key: ev.key, value: ev.value ?? '' };
+async function upsertEnv(k, v) {
+  const body = { key: k, value: String(v) };
+  try {
+    await api('PUT', `${API}/env-vars/${encodeURIComponent(k)}`, body);
+  } catch {
+    await api('POST', `${API}/env-vars`, body);
+  }
 }
 
 async function main() {
   const listed = await api('GET', `${API}/env-vars`);
-  const byKey = new Map(listed.map((row) => [row.envVar.key, clean(row.envVar)]));
-  const upsert = (k, v) => byKey.set(k, { key: k, value: String(v) });
+  const existing = new Set(listed.map((row) => row.envVar.key));
+  if (!existing.has('DATABASE_URL')) {
+    console.error(
+      'Refusing to continue: DATABASE_URL is missing. Run: node .deploy/restore-database-url.mjs',
+    );
+    process.exit(1);
+  }
 
-  upsert('SIP_PROVIDER', process.env.SIP_PROVIDER || 'commpeak');
-  upsert('TELEPHONY_PROVIDER', process.env.TELEPHONY_PROVIDER || 'commpeak');
-  upsert('SIP_USERNAME', sipUser);
-  upsert('SIP_PASSWORD', sipPass);
-  upsert('SIP_DOMAIN', process.env.SIP_DOMAIN || 'sip.commpeak.com');
-  upsert('SIP_PORT', process.env.SIP_PORT || '5060');
-  upsert('SIP_TRANSPORT', process.env.SIP_TRANSPORT || 'tcp');
-  upsert('SIP_CHANNEL_LIMIT', process.env.SIP_CHANNEL_LIMIT || '1');
-  upsert('SIP_WS_URL', process.env.SIP_WS_URL || 'wss://sip.commpeak.com:7443');
-  upsert('SIP_CALLER_ID', process.env.SIP_CALLER_ID || sipUser);
-  upsert('SIP_ACCOUNT_NAME', process.env.SIP_ACCOUNT_NAME || 'testsip');
-  upsert('ALLOW_DEMO_NUMBERS', process.env.ALLOW_DEMO_NUMBERS || 'false');
-  upsert('APP_URL', process.env.APP_URL || 'https://www.chezrelaisak.online');
-  upsert('APP_NAME', process.env.APP_NAME || 'ChezRelais AK');
+  const pairs = {
+    SIP_PROVIDER: process.env.SIP_PROVIDER || 'commpeak',
+    TELEPHONY_PROVIDER: process.env.TELEPHONY_PROVIDER || 'commpeak',
+    SIP_USERNAME: sipUser,
+    SIP_PASSWORD: sipPass,
+    SIP_DOMAIN: process.env.SIP_DOMAIN || 'sip.commpeak.com',
+    SIP_PORT: process.env.SIP_PORT || '5060',
+    SIP_TRANSPORT: process.env.SIP_TRANSPORT || 'tcp',
+    SIP_CHANNEL_LIMIT: process.env.SIP_CHANNEL_LIMIT || '1',
+    SIP_WS_URL: process.env.SIP_WS_URL || 'wss://sip.commpeak.com:7443',
+    SIP_CALLER_ID: process.env.SIP_CALLER_ID || sipUser,
+    SIP_ACCOUNT_NAME: process.env.SIP_ACCOUNT_NAME || 'testsip',
+    ALLOW_DEMO_NUMBERS: process.env.ALLOW_DEMO_NUMBERS || 'false',
+    APP_URL: process.env.APP_URL || 'https://www.chezrelaisak.online',
+    APP_NAME: process.env.APP_NAME || 'ChezRelais AK',
+  };
 
-  const payload = [...byKey.values()];
-  await api('PUT', `${API}/env-vars`, payload);
-  console.log(`Updated ${payload.length} env vars`);
+  for (const [k, v] of Object.entries(pairs)) {
+    await upsertEnv(k, v);
+    console.log('upserted', k);
+  }
 
   const check = await api('GET', `${API}/env-vars`);
-  const sipKeys = check
-    .map((r) => r.envVar.key)
-    .filter((k) => k.startsWith('SIP_') || k === 'TELEPHONY_PROVIDER' || k === 'ALLOW_DEMO_NUMBERS')
-    .sort();
-  console.log('SIP keys:', sipKeys.join(', '));
+  const keys = check.map((r) => r.envVar.key).sort();
+  if (!keys.includes('DATABASE_URL')) {
+    throw new Error('DATABASE_URL disappeared after SIP upsert — aborting deploy');
+  }
+  console.log('SIP keys ok; DATABASE_URL present');
 
-  const dep = await api('POST', `${API}/deploys`, {});
+  const dep = await api('POST', `${API}/deploys`, { clearCache: 'do_not_clear' });
   console.log('Deploy:', dep?.id || dep?.deploy?.id || JSON.stringify(dep).slice(0, 120));
 }
 
