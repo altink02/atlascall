@@ -12,7 +12,7 @@ services:
       pnpm -r --filter './packages/*' run build &&
       pnpm --filter @atlascall/api run build
     startCommand: pnpm --filter @atlascall/api run start
-    healthCheckPath: /health
+    healthCheckPath: /health/live
     autoDeploy: yes
     branch: main
     repo: https://github.com/tinikneyy/atlascall
@@ -28,7 +28,7 @@ services:
       - key: APP_NAME
         value: AtlasCall
       - key: APP_URL
-        value: https://web-five-rho-47.vercel.app
+        value: https://www.chezrelaisak.online
       - key: SESSION_SECRET
         generateValue: true
       - key: JWT_SECRET

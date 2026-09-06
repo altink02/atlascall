@@ -20,7 +20,15 @@ function requireHealthToken(token: string | undefined): void {
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}
 
+  /** Public liveness for load balancers (Render/Vercel). No dependency details. */
+  @Public()
   @Get()
+  liveRoot(): { status: "ok" } {
+    return { status: "ok" };
+  }
+
+  /** Detailed component health — requires token in production. */
+  @Get("detail")
   async getHealth(@Headers("x-health-token") token?: string): Promise<SystemHealthResponse> {
     requireHealthToken(token);
     return this.health.check();

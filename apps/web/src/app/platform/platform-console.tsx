@@ -412,8 +412,18 @@ export function PlatformConsole({ dict, authMode }: Props) {
       setHealth(null);
       return;
     }
-    const res = await fetch(`${API}/health`, { cache: "no-store" });
-    if (!res.ok) throw new Error("load health");
+    const res = await fetch(`${API}/health/detail`, { cache: "no-store" });
+    if (!res.ok) {
+      const live = await fetch(`${API}/health/live`, { cache: "no-store" });
+      if (!live.ok) throw new Error("load health");
+      setHealth({
+        status: "ok",
+        version: "—",
+        components: [{ name: "api", status: "ok", detail: "Live probe (detail requires health token)" }],
+        checkedAt: new Date().toISOString(),
+      } as SystemHealth);
+      return;
+    }
     setHealth((await res.json()) as SystemHealth);
   }, [isReal]);
 

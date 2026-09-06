@@ -11,5 +11,7 @@ export function demoPersonaForRole(role: RoleCode): { name: string; initials: st
       return { name: "Marie Admin", initials: "MA" };
     case "PLATFORM_SUPER_ADMIN":
       return { name: "Platform Admin", initials: "PA" };
+    case "VIEWER":
+      return { name: "Demo Viewer", initials: "DV" };
   }
 }

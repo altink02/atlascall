@@ -67,6 +67,10 @@ export const NAV_GROUPS: Record<
     { labelKey: "groupData", items: ["leads"] },
     { labelKey: "groupAccount", items: ["support", "settings", "status"] },
   ],
+  VIEWER: [
+    { labelKey: "groupOperations", items: ["dashboard", "live", "calls", "recordings", "reports"] },
+    { labelKey: "groupAccount", items: ["billing", "settings", "status"] },
+  ],
 };
 
 export const AGENT_BOTTOM_NAV: NavItemId[] = ["agent", "autodialer", "callbacks", "leads"];

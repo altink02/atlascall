@@ -20,7 +20,7 @@ async function fetchHealth(): Promise<HealthPayload | null> {
   const token = process.env.HEALTH_INTERNAL_SECRET?.trim();
   try {
     if (token) {
-      const res = await fetch(`${base}/health`, {
+      const res = await fetch(`${base}/health/detail`, {
         cache: "no-store",
         headers: { "X-Health-Token": token },
       });

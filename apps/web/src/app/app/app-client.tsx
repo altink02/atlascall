@@ -75,6 +75,13 @@ export function AppClient({ authMode, role, basePath }: Props) {
       { href: href("/calls"), label: nav.calls, desc: "Review your call activity" },
       { href: href("/autodialer"), label: nav.autodialer, desc: d.moduleDescAutodialer },
     ],
+    VIEWER: [
+      { href: href("/reports"), label: nav.reports, desc: "Read-only reports and usage" },
+      { href: href("/live"), label: nav.live, desc: d.moduleDescLive },
+      { href: href("/calls"), label: nav.calls, desc: "Review call records" },
+      { href: href("/recordings"), label: nav.recordings, desc: "Review recordings" },
+      { href: href("/billing"), label: nav.billing, desc: "View wallet and invoices" },
+    ],
   };
   const quickLinks = quickLinksByRole[role];
   const welcomeCopy: Record<RoleCode, { title: string; subtitle: string }> = {
@@ -93,6 +100,10 @@ export function AppClient({ authMode, role, basePath }: Props) {
     AGENT: {
       title: "Your calling workspace",
       subtitle: "Open your desktop, work assigned leads, and review your calls.",
+    },
+    VIEWER: {
+      title: "Read-only overview",
+      subtitle: "View reports, live activity, calls, and billing — no dial or mutate rights.",
     },
   };
   const welcome = welcomeCopy[role];
