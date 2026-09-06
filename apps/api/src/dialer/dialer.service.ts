@@ -372,6 +372,7 @@ export class DialerService {
         agentId: userId,
         leadId: lead.id,
         campaignId: campaign.id,
+        userRole,
         ...(userOrgId ? { organizationId: userOrgId } : {}),
         ...(integrationId ? { integrationId } : {}),
         ...(callerId ? { callerId } : {}),

@@ -35,6 +35,8 @@ export type OutboundCallInput = {
   callerId?: string | null;
   leadId?: string | null;
   campaignId?: string | null;
+  /** When PLATFORM_SUPER_ADMIN, campaign agent roster is not required. */
+  userRole?: string | null;
 };
 
 export type OutboundCallResult = {
@@ -441,7 +443,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           message: `Campaign is ${campaign.state}; outbound dialing requires running or testing.`,
         });
       }
-      if (input.agentId && campaign.agents.length > 0) {
+      if (
+        input.agentId &&
+        campaign.agents.length > 0 &&
+        input.userRole !== "PLATFORM_SUPER_ADMIN"
+      ) {
         const assigned = campaign.agents.some((a) => a.agentId === input.agentId);
         if (!assigned) {
           throw new BadRequestException({
