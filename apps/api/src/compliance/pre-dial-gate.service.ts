@@ -119,6 +119,7 @@ export class PreDialGateService {
         input.campaignId,
         input.organizationId,
         input.agentId,
+        input.userRole,
       );
       if (!schedule.ok) return schedule;
 
@@ -131,6 +132,7 @@ export class PreDialGateService {
         input.campaignId,
         input.organizationId,
         input.agentId,
+        input.userRole,
       );
       if (!schedule.ok) return schedule;
       return preDialOk(path);
@@ -156,6 +158,7 @@ export class PreDialGateService {
     campaignId: string,
     organizationId: string | null,
     agentId?: string,
+    userRole?: string,
   ): Promise<PreDialResult> {
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -207,7 +210,7 @@ export class PreDialGateService {
     if (
       agentId &&
       campaign.agents.length > 0 &&
-      input.userRole !== "PLATFORM_SUPER_ADMIN"
+      userRole !== "PLATFORM_SUPER_ADMIN"
     ) {
       const assigned = campaign.agents.some((a) => a.agentId === agentId);
       if (!assigned) {
