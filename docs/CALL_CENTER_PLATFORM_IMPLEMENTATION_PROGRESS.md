@@ -92,6 +92,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 12. Platform Vouchers / Invoices; Billing → Redeem voucher + invoice list
 13. External API: `Authorization: Bearer ak_live_…` (scopes: `read` / `write`)
 14. Platform Clients: create reseller / assign parent; Agent pause uses break codes; dial blocked when paused
+15. Reports → Margin & usage charges; create VIEWER users on Users / Platform
 
 ## Decisions
 
