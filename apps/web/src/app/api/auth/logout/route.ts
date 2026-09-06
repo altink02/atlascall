@@ -7,7 +7,9 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+import { getApiBaseUrl } from "@/lib/api-base";
+
+const API_BASE = getApiBaseUrl();
 
 export async function POST() {
   const jar = await cookies();

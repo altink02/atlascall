@@ -56,15 +56,15 @@ describe("BillingService", () => {
     }
   });
 
-  it("credits wallet on wallet_topup checkout webhook and skips plan upsert", async () => {
-    const credited: Array<Record<string, unknown>> = [];
-    const wallets = {
-      creditStripeTopup: async (input: Record<string, unknown>) => {
-        credited.push(input);
-        return { id: "txn1" };
+  it("queues wallet_topup checkout for platform approval (no auto credit)", async () => {
+    const marked: Array<Record<string, unknown>> = [];
+    const approvals = {
+      markPaidAwaitingApproval: async (input: Record<string, unknown>) => {
+        marked.push(input);
+        return { id: "req1", status: "awaiting_approval" };
       },
     };
-    const svc = new BillingService(wallets as never);
+    const svc = new BillingService(undefined, approvals as never);
     const prevSecret = process.env.STRIPE_WEBHOOK_SECRET;
     const prevEnv = process.env.NODE_ENV;
     delete process.env.STRIPE_WEBHOOK_SECRET;
@@ -90,12 +90,18 @@ describe("BillingService", () => {
         }),
       );
       const result = await svc.handleStripeWebhook(payload, "");
-      expect(result).toMatchObject({ synced: true, kind: "wallet_topup", amountCents: 5000 });
-      expect(credited).toHaveLength(1);
-      expect(credited[0]).toMatchObject({
+      expect(result).toMatchObject({
+        synced: true,
+        kind: "wallet_topup",
+        awaitingApproval: true,
+        amountCents: 5000,
+      });
+      expect(marked).toHaveLength(1);
+      expect(marked[0]).toMatchObject({
         organizationId: "org_demo",
         amountCents: 5000,
         stripeSessionId: "cs_test_wallet_1",
+        kind: "wallet_topup",
       });
     } finally {
       if (prevSecret !== undefined) process.env.STRIPE_WEBHOOK_SECRET = prevSecret;

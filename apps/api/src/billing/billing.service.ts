@@ -9,15 +9,12 @@ import {
 import { PrismaClient } from "@prisma/client";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { WalletService } from "../wallet/wallet.service.js";
+import { BillingApprovalService } from "./billing-approval.service.js";
+import { isAllowedWalletTopupAmount, WALLET_TOPUP_AMOUNTS_CENTS } from "./billing-amounts.js";
 
 const prisma = new PrismaClient();
 
-/** Fixed EUR top-up amounts (cents) offered in Checkout. */
-export const WALLET_TOPUP_AMOUNTS_CENTS = [2500, 5000, 10000, 25000, 50000] as const;
-
-export function isAllowedWalletTopupAmount(amountCents: number): boolean {
-  return (WALLET_TOPUP_AMOUNTS_CENTS as readonly number[]).includes(amountCents);
-}
+export { isAllowedWalletTopupAmount, WALLET_TOPUP_AMOUNTS_CENTS } from "./billing-amounts.js";
 
 /**
  * Stripe adapter — live Checkout when STRIPE_SECRET_KEY is set.
@@ -26,6 +23,7 @@ export function isAllowedWalletTopupAmount(amountCents: number): boolean {
 export class BillingService {
   constructor(
     @Optional() @Inject(WalletService) private readonly wallets?: WalletService,
+    @Optional() @Inject(BillingApprovalService) private readonly approvals?: BillingApprovalService,
   ) {}
 
   getCatalog() {
@@ -220,7 +218,7 @@ export class BillingService {
   }
 
   /**
-   * One-time payment Checkout that credits the org wallet via webhook (no fake money).
+   * One-time payment Checkout. Payment queues platform approval — never auto-credits wallet.
    */
   async createWalletTopupCheckout(
     organizationId: string | null,
@@ -243,6 +241,15 @@ export class BillingService {
       });
     }
 
+    if (this.approvals) {
+      await this.approvals.requestWalletTopup({
+        organizationId,
+        amountCents: body.amountCents,
+        ...(body.actorUserId ? { requestedById: body.actorUserId } : {}),
+        note: "Stripe checkout started",
+      });
+    }
+
     const euros = (body.amountCents / 100).toFixed(2);
     const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? "http://localhost:3000";
     const params = new URLSearchParams({
@@ -252,7 +259,7 @@ export class BillingService {
       "line_items[0][price_data][product_data][name]": `AtlasCall wallet top-up (€${euros})`,
       "line_items[0][quantity]": "1",
       customer_email: email,
-      success_url: body.successUrl ?? `${webBase}/app/billing?topup=1`,
+      success_url: body.successUrl ?? `${webBase}/app/billing?topup=paid`,
       cancel_url: body.cancelUrl ?? `${webBase}/app/billing?topup_cancel=1`,
       "metadata[kind]": "wallet_topup",
       "metadata[organizationId]": organizationId,
@@ -275,7 +282,12 @@ export class BillingService {
     }
 
     const session = (await res.json()) as { id: string; url: string };
-    return { sessionId: session.id, url: session.url, amountCents: body.amountCents };
+    return {
+      sessionId: session.id,
+      url: session.url,
+      amountCents: body.amountCents,
+      requiresPlatformApproval: true,
+    };
   }
 
   /** Increment billable minutes after completed talk time. */
@@ -356,40 +368,54 @@ export class BillingService {
           if (!Number.isInteger(amountTotal) || amountTotal <= 0) {
             return { type: event.type, synced: false, kind: "wallet_topup", reason: "bad_amount" };
           }
-          const currency =
-            typeof session.currency === "string" ? session.currency : "eur";
-          if (!this.wallets) {
+          if (!this.approvals) {
             throw new BadRequestException({
-              code: "WALLET_UNAVAILABLE",
-              message: "Wallet service not wired for Stripe top-up",
+              code: "APPROVALS_UNAVAILABLE",
+              message: "Billing approval service not wired",
             });
           }
-          await this.wallets.creditStripeTopup({
-            organizationId,
-            amountCents: amountTotal,
+          // Never auto-credit — platform must approve.
+          await this.approvals.markPaidAwaitingApproval({
             stripeSessionId: sessionId,
-            actorUserId: metadata.actorUserId || null,
-            currency,
+            organizationId,
+            kind: "wallet_topup",
+            amountCents: amountTotal,
+            requestedById: metadata.actorUserId || null,
           });
-          return { type: event.type, synced: true, kind: "wallet_topup", amountCents: amountTotal };
+          return {
+            type: event.type,
+            synced: true,
+            kind: "wallet_topup",
+            amountCents: amountTotal,
+            awaitingApproval: true,
+          };
         }
 
-        // Plan subscription checkout — do not treat wallet sessions as plan upgrades.
+        // Plan checkout — queue for platform approval (do not auto-activate).
         const planCode = (metadata.planCode ?? "growth") as PlanCode;
         if (organizationId && (metadata.kind === "plan_subscription" || metadata.planCode)) {
-          await prisma.subscription.upsert({
-            where: { organizationId },
-            create: {
-              organizationId,
-              planCode,
-              status: "active",
-              seatsUsed: 0,
-              didsUsed: 0,
-              minutesUsed: 0,
-            },
-            update: { planCode, status: "active" },
+          if (!sessionId) {
+            return { type: event.type, synced: false, kind: "plan_subscription", reason: "missing_session" };
+          }
+          if (!this.approvals) {
+            throw new BadRequestException({
+              code: "APPROVALS_UNAVAILABLE",
+              message: "Billing approval service not wired",
+            });
+          }
+          await this.approvals.markPaidAwaitingApproval({
+            stripeSessionId: sessionId,
+            organizationId,
+            kind: "plan_change",
+            planCode,
+            requestedById: metadata.actorUserId || null,
           });
-          return { type: event.type, synced: true, kind: "plan_subscription" };
+          return {
+            type: event.type,
+            synced: true,
+            kind: "plan_subscription",
+            awaitingApproval: true,
+          };
         }
         return { type: event.type, synced: false, kind: "unknown_checkout" };
       }

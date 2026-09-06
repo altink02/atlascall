@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+import { getApiBaseUrl } from "@/lib/api-base";
+
+const API_BASE = getApiBaseUrl();
 
 type Ctx = { params: Promise<{ id: string }> };
 

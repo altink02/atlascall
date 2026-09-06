@@ -17,10 +17,25 @@ type Tab =
     | "settings"
     | "vouchers"
     | "invoices"
+    | "billing"
     | "health"
     | "support"
     | "audit"
     | "profile";
+
+type BillingApprovalRow = {
+  id: string;
+  organizationId: string;
+  kind: string;
+  status: string;
+  amountCents: number | null;
+  planCode: string | null;
+  note: string | null;
+  paymentRef: string | null;
+  stripeSessionId: string | null;
+  createdAt: string;
+  organization?: { id: string; name: string; slug: string };
+};
 
 type PendingRegistration = {
   id: string;
@@ -284,6 +299,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     reason: "",
     mode: "topup" as "topup" | "deduct" | "bonus",
   });
+  const [billingApprovals, setBillingApprovals] = useState<BillingApprovalRow[]>([]);
 
   const isReal = authMode === "real";
 
@@ -489,6 +505,17 @@ export function PlatformConsole({ dict, authMode }: Props) {
     setRates(json.data?.items ?? []);
   }, [isReal]);
 
+  const loadBillingApprovals = useCallback(async () => {
+    if (!isReal) {
+      setBillingApprovals([]);
+      return;
+    }
+    const res = await fetch(`${API}/platform/billing-approvals`, { cache: "no-store" });
+    if (!res.ok) throw new Error("load billing approvals");
+    const json = await res.json();
+    setBillingApprovals(json.data ?? []);
+  }, [isReal]);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -505,12 +532,13 @@ export function PlatformConsole({ dict, authMode }: Props) {
       if (tab === "invoices") await loadInvoices();
       if (tab === "health") await loadHealth();
       if (tab === "rates") await loadRates();
+      if (tab === "billing" || tab === "clients") await loadBillingApprovals();
     } catch {
       setError(p.loadError);
     } finally {
       setLoading(false);
     }
-  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, tab, p.loadError]);
+  }, [loadPending, loadOrgs, loadUsers, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadBillingApprovals, tab, p.loadError]);
 
   useEffect(() => {
     void refresh();
@@ -534,7 +562,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     }
     if (tab === "health") void loadHealth();
     if (tab === "rates") void loadRates();
-  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadOrgs]);
+    if (tab === "billing" || tab === "clients") void loadBillingApprovals();
+  }, [tab, loadProfile, loadAudit, loadSupport, loadProviders, loadFlags, loadPlatformSettings, loadVouchers, loadInvoices, loadHealth, loadOverview, loadRates, loadOrgs, loadBillingApprovals]);
 
   async function approve(userId: string) {
     setMessage("");
@@ -751,6 +780,36 @@ export function PlatformConsole({ dict, authMode }: Props) {
     await loadOrgs();
   }
 
+  async function actBillingApproval(
+    id: string,
+    action: "approve" | "reject" | "mark-paid",
+  ) {
+    if (!isReal) return;
+    const body =
+      action === "mark-paid"
+        ? { paymentRef: window.prompt("Payment reference (bank transfer / remittance)") || "" }
+        : action === "reject"
+          ? { reviewNote: window.prompt("Reject reason (optional)") || "" }
+          : { reviewNote: window.prompt("Approval note (optional)") || "" };
+    if (action === "mark-paid" && !body.paymentRef) {
+      setError("Payment reference required");
+      return;
+    }
+    const res = await fetch(`${API}/platform/billing-approvals/${id}/${action}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json?.error?.message ?? `Billing ${action} failed`);
+      return;
+    }
+    setMessage(`Billing request ${action}d`);
+    await loadBillingApprovals();
+    await loadOrgs();
+  }
+
   function profileFields(reg: PendingRegistration) {
     const bp = (reg.businessProfile ?? reg.organization?.businessProfile ?? {}) as Record<string, string>;
     return [
@@ -776,6 +835,7 @@ export function PlatformConsole({ dict, authMode }: Props) {
     { id: "settings", label: "Settings" },
     { id: "vouchers", label: "Vouchers", badge: vouchers.length },
     { id: "invoices", label: "Invoices", badge: invoices.length },
+    { id: "billing", label: "Billing queue", badge: billingApprovals.length },
     { id: "health", label: "System health" },
     { id: "support", label: p.tabSupport, badge: supportTickets.filter((t) => t.unreadByAdmin).length || supportTickets.length },
     { id: "audit", label: p.tabAudit, badge: auditLogs.length },
@@ -1416,6 +1476,73 @@ export function PlatformConsole({ dict, authMode }: Props) {
             </table>
           </div>
         </>
+      )}
+
+      {tab === "billing" && (
+        <section className={shared.panel}>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Billing approvals</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p style={{ marginTop: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
+              Stripe/bank payments never credit wallets or activate plans automatically. Approve here after you confirm payment.
+            </p>
+            {!billingApprovals.length ? (
+              <p style={{ color: "var(--muted)" }}>No pending or awaiting-approval requests.</p>
+            ) : (
+              <div className={shared.tableScroll}>
+                <table className={shared.table}>
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Customer</th>
+                      <th>Kind</th>
+                      <th>Amount / Plan</th>
+                      <th>Status</th>
+                      <th>Note</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {billingApprovals.map((row) => (
+                      <tr key={row.id}>
+                        <td>{new Date(row.createdAt).toLocaleString()}</td>
+                        <td>{row.organization?.name ?? row.organizationId}</td>
+                        <td>{row.kind}</td>
+                        <td>
+                          {row.kind === "wallet_topup"
+                            ? `€${((row.amountCents ?? 0) / 100).toFixed(2)}`
+                            : row.planCode ?? "—"}
+                        </td>
+                        <td>{row.status}</td>
+                        <td>{row.note ?? row.paymentRef ?? "—"}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            {row.status === "pending" ? (
+                              <button type="button" className={shared.btnGhost} onClick={() => void actBillingApproval(row.id, "mark-paid")}>
+                                Mark paid
+                              </button>
+                            ) : null}
+                            {row.status === "pending" || row.status === "awaiting_approval" ? (
+                              <>
+                                <button type="button" className={shared.btnPrimary} onClick={() => void actBillingApproval(row.id, "approve")}>
+                                  Approve
+                                </button>
+                                <button type="button" className={shared.btnGhost} onClick={() => void actBillingApproval(row.id, "reject")}>
+                                  Reject
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {tab === "users" && (

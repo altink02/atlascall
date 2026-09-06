@@ -137,6 +137,7 @@ model Organization {
   packageBuckets PackageMinuteBucket[]
   invoices       Invoice[]
   voucherRedemptions VoucherRedemption[]
+  billingApprovals BillingApprovalRequest[]
 }
 
 model Plan {
@@ -1152,4 +1153,45 @@ model PlatformSetting {
   updatedBy String?
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
+}
+
+enum BillingApprovalKind {
+  wallet_topup
+  plan_change
+}
+
+enum BillingApprovalStatus {
+  /// Tenant asked; payment not confirmed yet
+  pending
+  /// Paid (Stripe/bank) — waiting for platform admin to credit/activate
+  awaiting_approval
+  approved
+  rejected
+  cancelled
+}
+
+/// Payments never auto-credit the ledger. Platform must approve after payment.
+model BillingApprovalRequest {
+  id                  String                @id @default(cuid())
+  organizationId      String
+  organization        Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind                BillingApprovalKind
+  status              BillingApprovalStatus @default(pending)
+  amountCents         Int?
+  currency            String                @default("EUR")
+  planCode            PlanCode?
+  requestedById       String?
+  note                String?
+  stripeSessionId     String?               @unique
+  paymentRef          String?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  reviewNote          String?
+  walletTransactionId String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([organizationId, status])
+  @@index([status, createdAt])
+  @@index([kind, status])
 }

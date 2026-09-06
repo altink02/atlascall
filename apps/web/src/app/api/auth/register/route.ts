@@ -7,7 +7,9 @@ import {
 } from "@/auth/session-config";
 import { ROLE_COOKIE } from "@/auth/role-config";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+import { getApiBaseUrl } from "@/lib/api-base";
+
+const API_BASE = getApiBaseUrl();
 
 async function safeJson(res: Response): Promise<Record<string, unknown> | null> {
   const text = await res.text();

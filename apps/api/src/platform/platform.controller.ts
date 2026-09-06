@@ -7,9 +7,11 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { PlatformService } from './platform.service.js';
+import { BillingApprovalService } from '../billing/billing-approval.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
 import { RequirePermissions } from '../auth/rbac.decorator.js';
@@ -24,6 +26,8 @@ import {
   ResetPasswordSchema,
   UpdateOrganizationSchema,
 } from './dto/platform.dto.js';
+import type { BillingApprovalStatus } from '@prisma/client';
+import { assertNotImpersonating } from '../common/impersonation.js';
 
 function parseOrThrow<T>(
   schema: {
@@ -47,7 +51,10 @@ function parseOrThrow<T>(
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions('platform.tenants.manage')
 export class PlatformController {
-  constructor(@Inject(PlatformService) private readonly platform: PlatformService) {}
+  constructor(
+    @Inject(PlatformService) private readonly platform: PlatformService,
+    @Inject(BillingApprovalService) private readonly billingApprovals: BillingApprovalService,
+  ) {}
 
   @Get('registrations')
   async registrations(@CurrentUser() user: any) {
@@ -224,4 +231,63 @@ export class PlatformController {
       error: null,
     };
   }
+
+  @Get('billing-approvals')
+  @RequirePermissions('platform.billing.manage', 'platform.tenants.manage')
+  async listBillingApprovals(@Query('status') status?: BillingApprovalStatus) {
+    return {
+      success: true,
+      data: await this.billingApprovals.listPlatform(status),
+      error: null,
+    };
+  }
+
+  @Post('billing-approvals/:id/approve')
+  @RequirePermissions('platform.billing.manage', 'platform.tenants.manage')
+  async approveBilling(
+    @CurrentUser() user: { sub: string; impersonatorId?: string },
+    @Param('id') id: string,
+    @Body() body: { reviewNote?: string; paymentRef?: string },
+  ) {
+    assertNotImpersonating(user);
+    return {
+      success: true,
+      data: await this.billingApprovals.approve(id, user.sub, body),
+      error: null,
+    };
+  }
+
+  @Post('billing-approvals/:id/reject')
+  @RequirePermissions('platform.billing.manage', 'platform.tenants.manage')
+  async rejectBilling(
+    @CurrentUser() user: { sub: string; impersonatorId?: string },
+    @Param('id') id: string,
+    @Body() body: { reviewNote?: string },
+  ) {
+    assertNotImpersonating(user);
+    return {
+      success: true,
+      data: await this.billingApprovals.reject(id, user.sub, body.reviewNote),
+      error: null,
+    };
+  }
+
+  @Post('billing-approvals/:id/mark-paid')
+  @RequirePermissions('platform.billing.manage', 'platform.tenants.manage')
+  async markBillingPaid(
+    @CurrentUser() user: { sub: string; impersonatorId?: string },
+    @Param('id') id: string,
+    @Body() body: { paymentRef: string },
+  ) {
+    assertNotImpersonating(user);
+    if (!body.paymentRef?.trim()) {
+      throw new BadRequestException({ code: 'PAYMENT_REF_REQUIRED', message: 'paymentRef required' });
+    }
+    return {
+      success: true,
+      data: await this.billingApprovals.markPaidManual(id, user.sub, body.paymentRef),
+      error: null,
+    };
+  }
 }
+

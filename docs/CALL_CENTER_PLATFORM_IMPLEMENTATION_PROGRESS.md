@@ -82,6 +82,7 @@
 | Demo dial readiness | [x] | Seed/repair CLI+DID; campaign accepts callerId OR DID; 24/7 demo schedule |
 | Stripe wallet top-up | [x] | `POST /billing/wallet-topup` Checkout payment; webhook credits ledger; Billing UI amounts; honest `STRIPE_NOT_CONFIGURED` |
 | Advanced analytics (reports) | [x] | Live dispositions/funnel/callbacks/compliance/talk-time; agent CSV export; no fake scheduled digests in live |
+| Manual billing approval | [x] | Stripe/bank pay → `awaiting_approval`; Platform → Billing queue Approve credits wallet / activates plan |
 | Platform maintenance mode | [x] | `PlatformSetting`; blocks tenant login/refresh/API keys; platform Settings tab; public `/auth/status` |
 
 ## Seed accounts (created by `runSeed`)
@@ -150,4 +151,5 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 22. Sales deals are tenant-scoped through `Lead.organizationId`; no fake pipeline in live mode
 23. Stripe wallet top-up never credits without a verified `checkout.session.completed` (idempotent by session id); no fake money when Stripe unset
 24. Live reports never invent scheduled digests or disposition charts — empty ranges stay empty; demo cards are demo-only
+25. Paid Stripe/bank top-ups and plan checkouts never auto-credit or auto-activate — platform Billing queue must Approve
 25. Maintenance mode is server-enforced (`MAINTENANCE_MODE`); only `PLATFORM_SUPER_ADMIN` may authenticate while it is on

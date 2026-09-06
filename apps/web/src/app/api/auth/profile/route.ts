@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ACCESS_TOKEN_COOKIE, AUTH_MODE_COOKIE } from "@/auth/session-config";
 
-const API_BASE = process.env.API_URL ?? "http://localhost:4000";
+import { getApiBaseUrl } from "@/lib/api-base";
+
+const API_BASE = getApiBaseUrl();
 
 export async function POST(request: NextRequest) {
   try {

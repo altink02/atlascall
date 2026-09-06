@@ -1,14 +1,17 @@
-import { Controller, Get, Post, Body, UseGuards, Inject } from "@nestjs/common";
+import { Controller, Get, Post, Body, UseGuards, Inject, Query, BadRequestException } from "@nestjs/common";
 import { BillingService } from "./billing.service.js";
+import { BillingApprovalService } from "./billing-approval.service.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import type { BillingApprovalStatus } from "@prisma/client";
 
 @Controller("billing")
 export class BillingController {
   constructor(
     @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(BillingApprovalService) private readonly approvals: BillingApprovalService,
   ) {}
 
   @Get("plans")
@@ -40,6 +43,45 @@ export class BillingController {
     return {
       success: true,
       data: await this.billing.orgStatus(user.orgId),
+      error: null,
+    };
+  }
+
+  @Get("topup-requests")
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("tenant.billing.view", "platform.billing.manage")
+  async listTopupRequests(
+    @CurrentUser() user: { orgId?: string | null },
+    @Query("status") status?: BillingApprovalStatus,
+  ) {
+    if (!user.orgId) {
+      throw new BadRequestException({ code: "NO_ORG", message: "Organization required" });
+    }
+    return {
+      success: true,
+      data: await this.approvals.listForOrg(user.orgId, status),
+      error: null,
+    };
+  }
+
+  @Post("topup-requests")
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("tenant.billing.view", "platform.billing.manage")
+  async createTopupRequest(
+    @CurrentUser() user: { orgId?: string | null; sub?: string },
+    @Body() body: { amountCents: number; note?: string },
+  ) {
+    if (!user.orgId) {
+      throw new BadRequestException({ code: "NO_ORG", message: "Organization required" });
+    }
+    return {
+      success: true,
+      data: await this.approvals.requestWalletTopup({
+        organizationId: user.orgId,
+        amountCents: body.amountCents,
+        ...(user.sub ? { requestedById: user.sub } : {}),
+        ...(body.note ? { note: body.note } : {}),
+      }),
       error: null,
     };
   }

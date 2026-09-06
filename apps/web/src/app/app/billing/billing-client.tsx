@@ -72,6 +72,9 @@ export function BillingClient({ dict, authMode }: Props) {
   const [txns, setTxns] = useState<Txn[]>([]);
   const [walletOrgId, setWalletOrgId] = useState<string | null>(null);
   const [voucherCode, setVoucherCode] = useState("");
+  const [topupRequests, setTopupRequests] = useState<
+    Array<{ id: string; amountCents: number | null; status: string; createdAt: string }>
+  >([]);
   const [invoices, setInvoices] = useState<
     Array<{
       id: string;
@@ -112,6 +115,12 @@ export function BillingClient({ dict, authMode }: Props) {
         const invJson = await invRes.json();
         setInvoices(invJson.data?.items ?? []);
       }
+
+      const reqRes = await fetch("/api/proxy/billing/topup-requests", { cache: "no-store" });
+      if (reqRes.ok) {
+        const reqJson = await reqRes.json();
+        setTopupRequests(reqJson.data ?? []);
+      }
     })();
   }, [isLive, notify]);
 
@@ -151,6 +160,27 @@ export function BillingClient({ dict, authMode }: Props) {
           : "Stripe is not configured — wallet top-up requires STRIPE_SECRET_KEY"),
       status?.stripeConfigured ? "error" : "info",
     );
+  }
+
+  async function requestTopup(amountCents: number) {
+    if (!isLive) {
+      notify(dict.common.demoBanner, "info");
+      return;
+    }
+    const res = await proxyJson<{ id: string; status: string }>("billing/topup-requests", {
+      method: "POST",
+      body: JSON.stringify({ amountCents, note: "Tenant top-up request" }),
+    });
+    if (!res.ok) {
+      notify(res.error ?? "Could not create top-up request", "error");
+      return;
+    }
+    notify("Top-up requested — waiting for platform approval", "success");
+    const reqRes = await fetch("/api/proxy/billing/topup-requests", { cache: "no-store" });
+    if (reqRes.ok) {
+      const reqJson = await reqRes.json();
+      setTopupRequests(reqJson.data ?? []);
+    }
   }
 
   async function redeemVoucher() {
@@ -254,8 +284,8 @@ export function BillingClient({ dict, authMode }: Props) {
         <div className={shared.panelBody}>
           <p style={{ marginTop: 0, fontSize: "0.85rem", color: "var(--muted)" }}>
             {status?.stripeConfigured
-              ? "Pay with Stripe — balance is credited only after payment succeeds (webhook)."
-              : "Stripe is not configured on this environment (STRIPE_SECRET_KEY). Use a voucher or ask platform admin for a manual top-up."}
+              ? "Pay with Stripe — balance is credited only after platform admin approves the paid request."
+              : "Stripe is not configured. Request a top-up below; platform admin must approve before balance changes."}
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {(status?.walletTopupAmountsCents?.length
@@ -266,13 +296,37 @@ export function BillingClient({ dict, authMode }: Props) {
                 key={cents}
                 type="button"
                 className={shared.btnPrimary}
-                disabled={!isLive || !status?.stripeConfigured}
-                onClick={() => void walletTopup(cents)}
+                disabled={!isLive}
+                onClick={() =>
+                  void (status?.stripeConfigured ? walletTopup(cents) : requestTopup(cents))
+                }
               >
                 €{(cents / 100).toFixed(0)}
               </button>
             ))}
           </div>
+          {topupRequests.length ? (
+            <div className={shared.tableScroll} style={{ marginTop: 12 }}>
+              <table className={shared.table}>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topupRequests.map((r) => (
+                    <tr key={r.id}>
+                      <td>{new Date(r.createdAt).toLocaleString()}</td>
+                      <td>€{((r.amountCents ?? 0) / 100).toFixed(2)}</td>
+                      <td>{r.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </div>
       </section>
 
