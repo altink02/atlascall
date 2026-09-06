@@ -37,7 +37,7 @@ export async function pollTestCallStatus(options: PollOptions): Promise<void> {
     try {
       const res = await fetch(`/api/telephony/test-call/${encodeURIComponent(callId)}`, {
         cache: "no-store",
-        signal,
+        ...(signal ? { signal } : {}),
       });
 
       if (res.status === 429 || res.status >= 500) {
