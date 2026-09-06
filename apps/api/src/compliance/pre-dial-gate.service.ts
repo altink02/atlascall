@@ -203,7 +203,12 @@ export class PreDialGateService {
       );
     }
 
-    if (agentId && campaign.agents.length > 0) {
+    // Platform admins may live-test any campaign without being on the agent roster.
+    if (
+      agentId &&
+      campaign.agents.length > 0 &&
+      input.userRole !== "PLATFORM_SUPER_ADMIN"
+    ) {
       const assigned = campaign.agents.some((a) => a.agentId === agentId);
       if (!assigned) {
         return preDialBlocked(
