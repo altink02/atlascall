@@ -34,6 +34,7 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { EmailModule } from './email/email.module.js';
+import { SalesModule } from './sales/sales.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { PrismaClient } from '@prisma/client';
@@ -59,6 +60,7 @@ const prisma = new PrismaClient();
     IntegrationsModule,
     TelephonyModule,
     LeadsModule,
+    SalesModule,
     UsersModule,
     CallsModule,
     CallerIdsModule,

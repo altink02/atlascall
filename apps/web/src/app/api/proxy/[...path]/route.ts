@@ -157,6 +157,21 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
     }
     return can(role, "tenant.leads.manage") || role === "SUPERVISOR";
   }
+  if (path.startsWith("sales")) {
+    if (method === "GET") {
+      return (
+        can(role, "tenant.leads.manage") ||
+        can(role, "agent.desktop") ||
+        can(role, "reports.tenant") ||
+        role === "PLATFORM_SUPER_ADMIN"
+      );
+    }
+    return (
+      can(role, "tenant.leads.manage") ||
+      can(role, "agent.desktop") ||
+      role === "PLATFORM_SUPER_ADMIN"
+    );
+  }
   if (path.startsWith("callbacks")) {
     return can(role, "agent.callbacks.own") || can(role, "tenant.leads.manage") || can(role, "ops.live.view");
   }

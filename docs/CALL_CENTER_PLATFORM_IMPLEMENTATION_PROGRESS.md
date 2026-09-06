@@ -48,6 +48,7 @@
 | Wallet txn CSV | [x] | `GET /wallet/:orgId/transactions.csv` + Billing export |
 | Daily/monthly spend limits | [x] | Org fields + reserve/pre-auth enforce; Platform Clients form |
 | Sales honesty (no fake live data) | [x] | Live mode empty until Sales API exists |
+| Sales CRM API | [x] | Products + deals CRUD; stage move; feature flag `sales_crm`; Sales UI live |
 | Invoices | [x] | Moved to P2 (statements from wallet); done |
 
 ## P2 — next
@@ -77,6 +78,7 @@
 | Per-tenant recording retention | [x] | `Organization.recordingRetentionDays`; Settings → Company; purge uses org days |
 | SMTP email + password reset | [x] | nodemailer `EmailService`; `email.smtp` live; forgot/reset password; low-balance email |
 | Email user invites | [x] | `inviteByEmail` create + resend-invite; set-password link (72h); SMTP required |
+| Sales CRM (deals + products) | [x] | `/sales` API + UI; tenant-scoped via lead org; `sales_crm` flag |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -113,6 +115,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 20. Worker purge: expired recordings removed after retention days (`pnpm --filter @atlascall/worker run dev`)
 21. Integrations → SMTP enable → Forgot password / reset link; Settings → Company → retention days
 22. Users → Email invite (set-password link) or resend invite on invited rows
+23. Sales → add product / new sale from lead / drag stage (flag `sales_crm`)
 
 ## Decisions
 
@@ -137,3 +140,4 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 19. SMTP must be configured for password-reset email — never fake delivery (`EMAIL_NOT_CONFIGURED`)
 20. Recording retention is per-tenant (`recordingRetentionDays`, default 90); purge honors org days when `retainedUntil` is null
 21. User email invite never emails plaintext passwords — set-password token only; fails with `EMAIL_NOT_CONFIGURED` if SMTP off
+22. Sales deals are tenant-scoped through `Lead.organizationId`; no fake pipeline in live mode

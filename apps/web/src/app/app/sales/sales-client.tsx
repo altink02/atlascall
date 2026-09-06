@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./sales.module.css";
 import local from "./sales-client.module.css";
 import shared from "@/components/module-page.module.css";
@@ -24,15 +24,31 @@ const STAGE_COLORS: Record<SaleStage, string> = {
 
 type Sale = {
   id: string;
+  leadId?: string;
   leadName: string;
   agentName: string;
   product: string;
+  productId?: string | null;
   amount: number;
   currency: string;
   stage: SaleStage;
   probability: number;
   createdAt: string;
 };
+
+type Product = {
+  id?: string;
+  sku: string;
+  name: string;
+  priceCents?: number;
+  price?: number;
+  commissionPct?: number;
+  comm?: number;
+  deals: number;
+  active: boolean;
+};
+
+type LeadOption = { id: string; firstName: string; lastName: string };
 
 const DEMO_SALES: Sale[] = [
   { id: "s1", leadName: "Camille Dupont", agentName: "Marie Agent", product: "Scale Plan", amount: 5988, currency: "EUR", stage: "proposal", probability: 75, createdAt: "2026-08-20" },
@@ -43,7 +59,7 @@ const DEMO_SALES: Sale[] = [
   { id: "s6", leadName: "Pierre Martin", agentName: "Luc Agent", product: "Growth Plan", amount: 2388, currency: "EUR", stage: "lost", probability: 0, createdAt: "2026-08-15" },
 ];
 
-const PRODUCTS = [
+const DEMO_PRODUCTS: Product[] = [
   { sku: "PLAN-STARTER", name: "Starter Plan", price: 9480, comm: 10, deals: 3, active: true },
   { sku: "PLAN-GROWTH", name: "Growth Plan", price: 23880, comm: 15, deals: 5, active: true },
   { sku: "PLAN-SCALE", name: "Scale Plan", price: 59880, comm: 20, deals: 7, active: true },
@@ -54,9 +70,71 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const dict = useDictionary();
   const demo = dict.demo;
   const isLive = authMode === "real";
-  const [sales] = useState<Sale[]>(isLive ? [] : DEMO_SALES);
+  const [sales, setSales] = useState<Sale[]>(isLive ? [] : DEMO_SALES);
+  const [products, setProducts] = useState<Product[]>(isLive ? [] : DEMO_PRODUCTS);
+  const [leads, setLeads] = useState<LeadOption[]>([]);
   const [dragSale, setDragSale] = useState<Sale | null>(null);
-  const products = isLive ? [] : PRODUCTS;
+  const [loading, setLoading] = useState(isLive);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [showSale, setShowSale] = useState(false);
+  const [showProduct, setShowProduct] = useState(false);
+  const [saleLeadId, setSaleLeadId] = useState("");
+  const [saleProductId, setSaleProductId] = useState("");
+  const [saleAmount, setSaleAmount] = useState("");
+  const [productSku, setProductSku] = useState("");
+  const [productName, setProductName] = useState("");
+  const [productPrice, setProductPrice] = useState("");
+  const [productComm, setProductComm] = useState("10");
+  const [saving, setSaving] = useState(false);
+
+  async function loadLive() {
+    setLoading(true);
+    setError(null);
+    try {
+      const [salesRes, productsRes, leadsRes] = await Promise.all([
+        fetch("/api/proxy/sales", { cache: "no-store" }),
+        fetch("/api/proxy/sales/products", { cache: "no-store" }),
+        fetch("/api/proxy/leads?limit=200", { cache: "no-store" }),
+      ]);
+      if (!salesRes.ok) {
+        const j = await salesRes.json().catch(() => ({}));
+        throw new Error(j?.error?.message ?? j?.message ?? "Failed to load sales (enable sales_crm flag?)");
+      }
+      const salesJson = await salesRes.json();
+      setSales((salesJson.data ?? []) as Sale[]);
+      if (productsRes.ok) {
+        const pj = await productsRes.json();
+        setProducts(
+          ((pj.data ?? []) as Array<Record<string, unknown>>).map((p) => ({
+            id: String(p.id),
+            sku: String(p.sku),
+            name: String(p.name),
+            priceCents: Number(p.priceCents ?? 0),
+            commissionPct: Number(p.commissionPct ?? 0),
+            deals: Number(p.deals ?? 0),
+            active: Boolean(p.active),
+          })),
+        );
+      }
+      if (leadsRes.ok) {
+        const lj = await leadsRes.json();
+        const list = (lj.data?.leads ?? []) as LeadOption[];
+        setLeads(list);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load sales");
+      setSales([]);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isLive) return;
+    void loadLive();
+  }, [isLive]);
 
   const wonSales = sales.filter((s) => s.stage === "won");
   const totalWon = wonSales.reduce((sum, s) => sum + s.amount, 0);
@@ -64,39 +142,156 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
   const openDeals = sales.filter((s) => s.stage !== "won" && s.stage !== "lost");
   const avgDealSize = wonSales.length > 0 ? totalWon / wonSales.length : 0;
 
-  const handleDrop = (stage: SaleStage) => {
-    if (!isLive && dragSale) {
-      console.log("Moving sale", dragSale.id, "to stage", stage);
+  async function moveSale(sale: Sale, stage: SaleStage) {
+    if (sale.stage === stage) return;
+    if (!isLive) {
+      setSales((prev) => prev.map((s) => (s.id === sale.id ? { ...s, stage } : s)));
+      return;
     }
+    setError(null);
+    const res = await fetch(`/api/proxy/sales/${sale.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ stage }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json?.error?.message ?? "Failed to update stage");
+      return;
+    }
+    const updated = json.data as Sale;
+    setSales((prev) => prev.map((s) => (s.id === sale.id ? updated : s)));
+  }
+
+  async function createSale(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isLive || !saleLeadId) return;
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const amountEuros = Number(saleAmount);
+      const body: Record<string, unknown> = { leadId: saleLeadId };
+      if (saleProductId) body.productId = saleProductId;
+      if (Number.isFinite(amountEuros) && amountEuros > 0) {
+        body.amountCents = Math.round(amountEuros * 100);
+      }
+      const res = await fetch("/api/proxy/sales", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error?.message ?? "Create sale failed");
+      setSales((prev) => [json.data as Sale, ...prev]);
+      setShowSale(false);
+      setSaleLeadId("");
+      setSaleProductId("");
+      setSaleAmount("");
+      setMessage("Sale created.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Create sale failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function createProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isLive) return;
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const priceEuros = Number(productPrice);
+      const res = await fetch("/api/proxy/sales/products", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sku: productSku.trim(),
+          name: productName.trim(),
+          priceCents: Math.round(priceEuros * 100),
+          commissionPct: Number(productComm) || 0,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error?.message ?? "Create product failed");
+      const p = json.data as Record<string, unknown>;
+      setProducts((prev) => [
+        {
+          id: String(p.id),
+          sku: String(p.sku),
+          name: String(p.name),
+          priceCents: Number(p.priceCents ?? 0),
+          commissionPct: Number(p.commissionPct ?? 0),
+          deals: 0,
+          active: Boolean(p.active),
+        },
+        ...prev,
+      ]);
+      setShowProduct(false);
+      setProductSku("");
+      setProductName("");
+      setProductPrice("");
+      setProductComm("10");
+      setMessage("Product created.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Create product failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const handleDrop = (stage: SaleStage) => {
+    if (dragSale) void moveSale(dragSale, stage);
     setDragSale(null);
   };
+
+  function productPriceCents(p: Product): number {
+    return p.priceCents ?? p.price ?? 0;
+  }
+  function productCommPct(p: Product): number {
+    return p.commissionPct ?? p.comm ?? 0;
+  }
 
   return (
     <div className={styles.page}>
       {isLive ? (
         <p className={shared.bannerLive}>
-          Sales CRM API is not wired yet — live mode shows an empty pipeline (no demo deals).
+          Live Sales CRM — deals and products are tenant-scoped. Drag cards to change stage.
         </p>
       ) : (
         <p className={shared.bannerDemo}>{dict.common.demoBanner}</p>
       )}
-      {/* Header */}
+
+      {error ? <p className={shared.bannerLive} style={{ color: "var(--danger, #b91c1c)" }}>{error}</p> : null}
+      {message ? <p className={shared.bannerLive}>{message}</p> : null}
+
       <div className={styles.header}>
         <div className={styles.headerInfo}>
           <h1>{demo.pageSales}</h1>
           <p>{demo.pageSalesLead}</p>
         </div>
         <div className={styles.headerActions}>
-          <button className={styles.btn} type="button" disabled={isLive}>
+          <button
+            className={styles.btn}
+            type="button"
+            disabled={isLive && loading}
+            onClick={() => setShowSale(true)}
+          >
             + New Sale
           </button>
-          <button className={`${styles.btn} ${styles.btnPrimary}`} type="button" disabled={isLive}>
+          <button
+            className={`${styles.btn} ${styles.btnPrimary}`}
+            type="button"
+            disabled={isLive && loading}
+            onClick={() => setShowProduct(true)}
+          >
             + Add Product
           </button>
         </div>
       </div>
 
-      {/* Summary */}
       <div className={styles.summaryGrid}>
         {[
           { label: "Won Revenue", value: `${(totalWon / 100).toFixed(2)} €`, color: "#22c55e" },
@@ -111,7 +306,8 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         ))}
       </div>
 
-      {/* Kanban Board */}
+      {loading ? <p className={styles.dealMeta}>Loading pipeline…</p> : null}
+
       <div className={styles.board}>
         {STAGES.map((stage) => {
           const stageSales = sales.filter((s) => s.stage === stage);
@@ -135,7 +331,7 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
                   <div
                     key={sale.id}
                     className={styles.dealCard}
-                    draggable={!isLive}
+                    draggable
                     onDragStart={() => setDragSale(sale)}
                     onDragEnd={() => setDragSale(null)}
                     style={{ opacity: dragSale?.id === sale.id ? 0.5 : 1 }}
@@ -180,7 +376,6 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         })}
       </div>
 
-      {/* Products Table */}
       <h2 className={local.sectionTitle}>Products Catalog</h2>
       <div className={local.tableCard}>
         <table className={local.table}>
@@ -201,27 +396,125 @@ export function SalesClient({ authMode = "demo" }: { authMode?: AuthMode }) {
               </tr>
             ) : (
               products.map((p) => (
-              <tr key={p.sku}>
-                <td className={local.sku}>{p.sku}</td>
-                <td className={local.productName}>{p.name}</td>
-                <td className={local.price}>{(p.price / 100).toFixed(2)} €</td>
-                <td>{p.comm}%</td>
-                <td>{p.deals}</td>
-                <td>
-                  <span className={local.statusBadge} style={{
-                    color: p.active ? "#22c55e" : "#ef4444",
-                    borderColor: p.active ? "#22c55e40" : "#ef444440",
-                    background: p.active ? "#22c55e12" : "#ef444412"
-                  }}>
-                    {p.active ? "Active" : "Inactive"}
-                  </span>
-                </td>
-              </tr>
+                <tr key={p.id ?? p.sku}>
+                  <td className={local.sku}>{p.sku}</td>
+                  <td className={local.productName}>{p.name}</td>
+                  <td className={local.price}>{(productPriceCents(p) / 100).toFixed(2)} €</td>
+                  <td>{productCommPct(p)}%</td>
+                  <td>{p.deals}</td>
+                  <td>
+                    <span
+                      className={local.statusBadge}
+                      style={{
+                        color: p.active ? "#22c55e" : "#ef4444",
+                        borderColor: p.active ? "#22c55e40" : "#ef444440",
+                        background: p.active ? "#22c55e12" : "#ef444412",
+                      }}
+                    >
+                      {p.active ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+                </tr>
               ))
             )}
           </tbody>
         </table>
       </div>
+
+      {showSale ? (
+        <div className={local.modalOverlay} onClick={(e) => e.target === e.currentTarget && setShowSale(false)}>
+          <form className={local.modal} onSubmit={createSale}>
+            <h2>New sale</h2>
+            {!isLive ? (
+              <p className={styles.dealMeta}>Demo mode — switch to live to persist deals.</p>
+            ) : (
+              <>
+                <label className={styles.dealMeta}>Lead</label>
+                <select
+                  className={shared.btnSecondary}
+                  style={{ width: "100%", marginBottom: 8 }}
+                  value={saleLeadId}
+                  onChange={(e) => setSaleLeadId(e.target.value)}
+                  required
+                >
+                  <option value="">Select lead…</option>
+                  {leads.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.firstName} {l.lastName}
+                    </option>
+                  ))}
+                </select>
+                <label className={styles.dealMeta}>Product (optional)</label>
+                <select
+                  className={shared.btnSecondary}
+                  style={{ width: "100%", marginBottom: 8 }}
+                  value={saleProductId}
+                  onChange={(e) => {
+                    setSaleProductId(e.target.value);
+                    const p = products.find((x) => x.id === e.target.value);
+                    if (p) setSaleAmount((productPriceCents(p) / 100).toFixed(2));
+                  }}
+                >
+                  <option value="">Custom amount</option>
+                  {products.filter((p) => p.active).map((p) => (
+                    <option key={p.id ?? p.sku} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <label className={styles.dealMeta}>Amount (€)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={saleAmount}
+                  onChange={(e) => setSaleAmount(e.target.value)}
+                  required={!saleProductId}
+                  style={{ width: "100%", marginBottom: 12 }}
+                />
+              </>
+            )}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!isLive || saving}>
+                {saving ? "Saving…" : "Create"}
+              </button>
+              <button type="button" className={styles.btn} onClick={() => setShowSale(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {showProduct ? (
+        <div className={local.modalOverlay} onClick={(e) => e.target === e.currentTarget && setShowProduct(false)}>
+          <form className={local.modal} onSubmit={createProduct}>
+            <h2>Add product</h2>
+            {!isLive ? (
+              <p className={styles.dealMeta}>Demo mode — switch to live to persist products.</p>
+            ) : (
+              <>
+                <label className={styles.dealMeta}>SKU</label>
+                <input value={productSku} onChange={(e) => setProductSku(e.target.value)} required style={{ width: "100%", marginBottom: 8 }} />
+                <label className={styles.dealMeta}>Name</label>
+                <input value={productName} onChange={(e) => setProductName(e.target.value)} required style={{ width: "100%", marginBottom: 8 }} />
+                <label className={styles.dealMeta}>Price (€)</label>
+                <input type="number" min={0} step="0.01" value={productPrice} onChange={(e) => setProductPrice(e.target.value)} required style={{ width: "100%", marginBottom: 8 }} />
+                <label className={styles.dealMeta}>Commission %</label>
+                <input type="number" min={0} max={100} value={productComm} onChange={(e) => setProductComm(e.target.value)} style={{ width: "100%", marginBottom: 12 }} />
+              </>
+            )}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!isLive || saving}>
+                {saving ? "Saving…" : "Create"}
+              </button>
+              <button type="button" className={styles.btn} onClick={() => setShowProduct(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }
