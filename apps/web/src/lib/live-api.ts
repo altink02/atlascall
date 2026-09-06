@@ -105,6 +105,11 @@ export type ReportsSummary = {
     totalTalkMinutes: number;
     totalLeads: number;
     activeCampaigns: number;
+    revenueCents?: number;
+    providerCostCents?: number;
+    marginCents?: number;
+    marginPct?: number;
+    chargedCalls?: number;
   };
   dispositions: { disposition: string; count: number }[];
   agentPerformance: {
@@ -123,6 +128,21 @@ export type ReportsSummary = {
     connected: number;
     connectRate: number;
   }[];
+  margin?: {
+    sellCents: number;
+    buyCents: number;
+    marginCents: number;
+    marginPct: number;
+    chargedCalls: number;
+    byCampaign: Array<{
+      campaignId: string;
+      campaignName: string;
+      calls: number;
+      sellCents: number;
+      buyCents: number;
+      marginCents: number;
+    }>;
+  };
 };
 
 export type ApiRecording = {

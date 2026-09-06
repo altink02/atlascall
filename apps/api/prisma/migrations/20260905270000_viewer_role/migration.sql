@@ -1,0 +1,7 @@
+-- P2: VIEWER role
+DO $$ BEGIN
+  ALTER TYPE "UserRole" ADD VALUE IF NOT EXISTS 'VIEWER';
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+  WHEN others THEN NULL;
+END $$;

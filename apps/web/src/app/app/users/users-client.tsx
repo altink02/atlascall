@@ -25,6 +25,7 @@ const ROLE_COLORS: Record<DemoUser["role"], string> = {
   TENANT_ADMIN: "#8b5cf6",
   SUPERVISOR: "#f59e0b",
   AGENT: "#2f6fed",
+  VIEWER: "#64748b",
 };
 
 export function UsersClient({ dict, authMode }: Props) {
@@ -143,6 +144,7 @@ export function UsersClient({ dict, authMode }: Props) {
     TENANT_ADMIN: u.filterAdmins,
     SUPERVISOR: u.filterSupervisors,
     AGENT: u.filterAgents,
+    VIEWER: roles.VIEWER,
   };
 
   return (
@@ -228,10 +230,17 @@ export function UsersClient({ dict, authMode }: Props) {
               <option value="TENANT_ADMIN">{roles.TENANT_ADMIN}</option>
               <option value="SUPERVISOR">{roles.SUPERVISOR}</option>
               <option value="AGENT">{roles.AGENT}</option>
+              <option value="VIEWER">{roles.VIEWER}</option>
             </select>
           </div>
           <button type="submit" className={styles.primaryBtn} disabled={loading}>
-            {role === "AGENT" ? "Create Agent" : role === "SUPERVISOR" ? "Create Supervisor" : "Create Admin"}
+            {role === "AGENT"
+              ? "Create Agent"
+              : role === "SUPERVISOR"
+                ? "Create Supervisor"
+                : role === "VIEWER"
+                  ? "Create Viewer"
+                  : "Create Admin"}
           </button>
         </form>
       </div>
@@ -247,7 +256,7 @@ export function UsersClient({ dict, authMode }: Props) {
         <div className={styles.cardHeader}>
           <h2>{u.teamMembers} ({filteredUsers.length})</h2>
           <div className={styles.filterTabs}>
-            {(["all", "TENANT_ADMIN", "SUPERVISOR", "AGENT"] as const).map((f) => (
+            {(["all", "TENANT_ADMIN", "SUPERVISOR", "AGENT", "VIEWER"] as const).map((f) => (
               <button key={f} className={`${styles.filterTab} ${filter === f ? styles.active : ""}`} onClick={() => setFilter(f)} type="button">
                 {filterLabels[f]}
               </button>
@@ -333,6 +342,7 @@ export function UsersClient({ dict, authMode }: Props) {
                 <option value="TENANT_ADMIN">{roles.TENANT_ADMIN}</option>
                 <option value="SUPERVISOR">{roles.SUPERVISOR}</option>
                 <option value="AGENT">{roles.AGENT}</option>
+                <option value="VIEWER">{roles.VIEWER}</option>
               </select>
             </div>
             <div className={styles.formActions}>

@@ -98,7 +98,7 @@ export class EntitlementService {
           where: {
             organizationId,
             active: true,
-            role: { in: ["TENANT_ADMIN", "SUPERVISOR", "AGENT"] },
+            role: { in: ["TENANT_ADMIN", "SUPERVISOR", "AGENT", "VIEWER"] },
           },
         });
       case "calls_per_day": {
@@ -123,40 +123,41 @@ export class EntitlementService {
 
   async assertCanCreateUser(organizationId: string, role: string) {
     const resource = roleToQuotaResource(role);
-    if (!resource) return;
-    const snap = await this.getQuota(organizationId, resource);
-    try {
-      assertQuotaAvailable(snap, resource);
-    } catch (e) {
-      const message = e instanceof Error ? e.message.replace(/^QUOTA_EXCEEDED:\s*/, "") : "Quota exceeded";
-      throw new BadRequestException({
-        code: "QUOTA_EXCEEDED",
-        message:
-          role === "AGENT"
-            ? `Agent limit reached. This customer is allowed ${snap.limit} agents and currently has ${snap.used}. Increase the plan limit or upgrade the customer.`
-            : message,
-      });
-    }
+    if (resource) {
+      const snap = await this.getQuota(organizationId, resource);
+      try {
+        assertQuotaAvailable(snap, resource);
+      } catch (e) {
+        const message = e instanceof Error ? e.message.replace(/^QUOTA_EXCEEDED:\s*/, "") : "Quota exceeded";
+        throw new BadRequestException({
+          code: "QUOTA_EXCEEDED",
+          message:
+            role === "AGENT"
+              ? `Agent limit reached. This customer is allowed ${snap.limit} agents and currently has ${snap.used}. Increase the plan limit or upgrade the customer.`
+              : message,
+        });
+      }
 
-    if (!snap.unlimited && snap.softWarn) {
-      const admins = await prisma.user.findMany({
-        where: { organizationId, role: "TENANT_ADMIN", active: true },
-        select: { id: true },
-      });
-      for (const admin of admins) {
-        await prisma.notification
-          .create({
-            data: {
-              userId: admin.id,
-              organizationId,
-              type: "quota_warning",
-              title: `${resource} quota nearly full`,
-              body: `Using ${snap.used} of ${snap.limit} ${resource}.`,
-              href: "/app/users",
-              metadata: { resource, used: snap.used, limit: snap.limit },
-            },
-          })
-          .catch(() => undefined);
+      if (!snap.unlimited && snap.softWarn) {
+        const admins = await prisma.user.findMany({
+          where: { organizationId, role: "TENANT_ADMIN", active: true },
+          select: { id: true },
+        });
+        for (const admin of admins) {
+          await prisma.notification
+            .create({
+              data: {
+                userId: admin.id,
+                organizationId,
+                type: "quota_warning",
+                title: `${resource} quota nearly full`,
+                body: `Using ${snap.used} of ${snap.limit} ${resource}.`,
+                href: "/app/users",
+                metadata: { resource, used: snap.used, limit: snap.limit },
+              },
+            })
+            .catch(() => undefined);
+        }
       }
     }
 

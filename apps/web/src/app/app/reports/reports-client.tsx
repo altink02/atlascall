@@ -13,7 +13,7 @@ const REPORTS = [
   { id: "campaign", name: "Campaign Performance", icon: "📞", desc: "Leads, calls, answers, conversion rate, cost per campaign" },
   { id: "lead_funnel", name: "Lead Funnel", icon: "🔍", desc: "Conversion through status stages over time" },
   { id: "call_outcomes", name: "Call Outcomes", icon: "📊", desc: "Disposition distribution and trends" },
-  { id: "revenue", name: "Revenue & Sales", icon: "💶", desc: "Sales, revenue, commission tracking" },
+  { id: "revenue", name: "Margin & usage charges", icon: "💶", desc: "Sell vs buy from CDR charges — wallet source of truth" },
   { id: "callbacks", name: "Callbacks Report", icon: "📅", desc: "Scheduled, completed, missed callbacks" },
   { id: "talk_time", name: "Talk Time Analysis", icon: "⏱", desc: "Average talk time, ACW, wait time per agent" },
   { id: "compliance", name: "Compliance Report", icon: "🛡", desc: "Blocks, suppression hits, consent coverage" },
@@ -260,7 +260,59 @@ export function ReportsClient({ authMode = "demo" }: { authMode?: AuthMode }) {
         </>
       )}
 
-      {activeReport !== null && !["agent_perf", "campaign"].includes(activeReport) && (
+      {activeReport === "revenue" && (
+        <>
+          <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
+            ← Back to Reports
+          </button>
+          <h2 className={styles.reportTitle}>💶 Margin & usage charges</h2>
+          {!isLive ? (
+            <p className={styles.emptyText}>Switch to live mode to see real CDR sell/buy/margin.</p>
+          ) : !summary?.margin ? (
+            <p className={styles.emptyText}>No margin data for this range.</p>
+          ) : (
+            <>
+              <div className={`${shared.statsRow} ${styles.statsSpaced}`}>
+                {[
+                  { label: "Sell (charged)", value: `€${(summary.margin.sellCents / 100).toFixed(2)}` },
+                  { label: "Buy (provider)", value: `€${(summary.margin.buyCents / 100).toFixed(2)}` },
+                  { label: "Margin", value: `€${(summary.margin.marginCents / 100).toFixed(2)}` },
+                  { label: "Margin %", value: `${summary.margin.marginPct}%` },
+                ].map(({ label, value }) => (
+                  <div key={label} className={shared.statCard}>
+                    <span className={shared.statValue}>{value}</span>
+                    <span className={shared.statLabel}>{label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className={shared.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      {["Campaign", "Calls", "Sell", "Buy", "Margin"].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.margin.byCampaign.map((row) => (
+                      <tr key={row.campaignId}>
+                        <td className={styles.tdStrong}>{row.campaignName}</td>
+                        <td className={styles.tdMono}>{row.calls}</td>
+                        <td className={styles.tdMono}>€{(row.sellCents / 100).toFixed(2)}</td>
+                        <td className={styles.tdMono}>€{(row.buyCents / 100).toFixed(2)}</td>
+                        <td className={styles.tdRevenue}>€{(row.marginCents / 100).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {activeReport !== null && !["agent_perf", "campaign", "revenue"].includes(activeReport) && (
         <>
           <button className={shared.btnGhost} onClick={() => setActiveReport(null)} type="button">
             ← Back to Reports

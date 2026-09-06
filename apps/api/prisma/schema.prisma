@@ -381,6 +381,7 @@ enum UserRole {
   TENANT_ADMIN
   SUPERVISOR
   AGENT
+  VIEWER
 }
 
 enum RegistrationStatus {

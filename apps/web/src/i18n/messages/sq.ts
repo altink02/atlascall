@@ -603,6 +603,7 @@ const sq = {
     TENANT_ADMIN: "Admin Call-center",
     SUPERVISOR: "Supervizor",
     AGENT: "Agjent",
+    VIEWER: "Shikues / Raporte",
   },
   dashboard: {
     welcome: "Mirë se u ktheve",

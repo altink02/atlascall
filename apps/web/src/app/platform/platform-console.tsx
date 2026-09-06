@@ -1389,14 +1389,20 @@ export function PlatformConsole({ dict, authMode }: Props) {
             </div>
             <div className={shared.panelBody}>
               <div className={shared.toolbar} style={{ marginBottom: 12 }}>
-                {(["TENANT_ADMIN", "SUPERVISOR", "AGENT"] as const).map((r) => (
+                {(["TENANT_ADMIN", "SUPERVISOR", "AGENT", "VIEWER"] as const).map((r) => (
                   <button
                     key={r}
                     type="button"
                     className={createUserForm.role === r ? shared.chipActive : shared.chip}
                     onClick={() => setCreateUserForm({ ...createUserForm, role: r })}
                   >
-                    {r === "TENANT_ADMIN" ? "+ Create Customer Admin" : r === "SUPERVISOR" ? "+ Create Supervisor" : "+ Create Agent"}
+                    {r === "TENANT_ADMIN"
+                      ? "+ Create Customer Admin"
+                      : r === "SUPERVISOR"
+                        ? "+ Create Supervisor"
+                        : r === "VIEWER"
+                          ? "+ Create Viewer"
+                          : "+ Create Agent"}
                   </button>
                 ))}
               </div>

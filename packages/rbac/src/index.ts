@@ -11,7 +11,8 @@ export type RoleCode =
   | "PLATFORM_SUPER_ADMIN"
   | "TENANT_ADMIN"
   | "SUPERVISOR"
-  | "AGENT";
+  | "AGENT"
+  | "VIEWER";
 
 export type Permission =
   | "platform.tenants.manage"
@@ -102,6 +103,13 @@ const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
     "agent.callbacks.own",
     "agent.dial",
     "ops.calls.view",
+  ],
+  VIEWER: [
+    "ops.calls.view",
+    "ops.live.view",
+    "ops.recordings.review",
+    "reports.tenant",
+    "tenant.billing.view",
   ],
 };
 
@@ -213,6 +221,16 @@ export function navForRole(role: RoleCode): NavItemId[] {
         "settings",
         "status",
       ];
+    case "VIEWER":
+      return [
+        "dashboard",
+        "live",
+        "calls",
+        "recordings",
+        "reports",
+        "billing",
+        "status",
+      ];
   }
 }
 
@@ -221,6 +239,7 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
   TENANT_ADMIN: "Call-center Admin",
   SUPERVISOR: "Supervisor",
   AGENT: "Agent",
+  VIEWER: "Viewer / Reports",
 };
 
 /** Human-readable access summary (for docs / module info). */
@@ -277,6 +296,19 @@ export const ROLE_ACCESS_SUMMARY: Record<
       "Live wall, recordings, reports",
       "Users, campaigns admin, billing, DIDs",
       "Compliance or integrations",
+    ],
+  },
+  VIEWER: {
+    vicidialApprox: "Reports-only",
+    may: [
+      "View live wall and calls",
+      "Review recordings",
+      "Tenant reports and billing view",
+    ],
+    mayNot: [
+      "Create or edit users, campaigns, leads",
+      "Dial or change agent presence",
+      "Wallet mutations",
     ],
   },
 };

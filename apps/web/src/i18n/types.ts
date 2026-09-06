@@ -603,6 +603,7 @@ export type Dictionary = {
     TENANT_ADMIN: string;
     SUPERVISOR: string;
     AGENT: string;
+    VIEWER: string;
   };
   dashboard: {
     welcome: string;

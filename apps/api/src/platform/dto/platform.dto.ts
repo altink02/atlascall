@@ -28,7 +28,7 @@ export const UpdateOrganizationSchema = z.object({
 export const PlatformUpdateUserSchema = z.object({
   email: z.string().email().optional(),
   name: z.string().min(2).optional(),
-  role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT', 'PLATFORM_SUPER_ADMIN']).optional(),
+  role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT', 'VIEWER', 'PLATFORM_SUPER_ADMIN']).optional(),
   active: z.boolean().optional(),
   organizationId: z.string().optional(),
 });
@@ -55,7 +55,7 @@ export const PlatformCreateUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT']),
+  role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT', 'VIEWER']),
   organizationId: z.string().min(1),
 });
 

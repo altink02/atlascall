@@ -603,6 +603,7 @@ const fr = {
     TENANT_ADMIN: "Admin Call-center",
     SUPERVISOR: "Superviseur",
     AGENT: "Agent",
+    VIEWER: "Lecteur / Rapports",
   },
   dashboard: {
     welcome: "Bon retour",

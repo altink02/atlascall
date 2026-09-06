@@ -157,7 +157,7 @@ export type DemoUser = {
   id: string;
   name: string;
   email: string;
-  role: "TENANT_ADMIN" | "SUPERVISOR" | "AGENT";
+  role: "TENANT_ADMIN" | "SUPERVISOR" | "AGENT" | "VIEWER";
   status: "active" | "invited";
 };
 

@@ -41,6 +41,9 @@ export class ReportsService {
     const totalTalkSec = calls.reduce((s, c) => s + c.durationSec, 0);
     const connectRate = totalCalls > 0 ? Math.round((answered / totalCalls) * 100) : 0;
     const revenueCents = calls.reduce((s, c) => s + (c.customerChargeCents ?? 0), 0);
+    const providerCostCents = calls.reduce((s, c) => s + (c.providerCostCents ?? 0), 0);
+    const marginCents = revenueCents - providerCostCents;
+    const chargedCalls = calls.filter((c) => (c.customerChargeCents ?? 0) > 0 || (c.providerCostCents ?? 0) > 0).length;
 
     const dispositionMap = new Map<string, number>();
     for (const c of calls) {
@@ -80,10 +83,34 @@ export class ReportsService {
         totalLeads: leads,
         activeCampaigns: campaigns.filter((c) => c.state === 'running').length,
         revenueCents,
+        providerCostCents,
+        marginCents,
+        marginPct: revenueCents > 0 ? Math.round((marginCents / revenueCents) * 1000) / 10 : 0,
+        chargedCalls,
       },
       dispositions: [...dispositionMap.entries()].map(([disposition, count]) => ({ disposition, count })),
       agentPerformance: agentPerf,
       campaignPerformance: campaignPerf,
+      margin: {
+        sellCents: revenueCents,
+        buyCents: providerCostCents,
+        marginCents,
+        marginPct: revenueCents > 0 ? Math.round((marginCents / revenueCents) * 1000) / 10 : 0,
+        chargedCalls,
+        byCampaign: campaigns.map((camp) => {
+          const campCalls = calls.filter((c) => c.campaignId === camp.id);
+          const sell = campCalls.reduce((s, c) => s + (c.customerChargeCents ?? 0), 0);
+          const buy = campCalls.reduce((s, c) => s + (c.providerCostCents ?? 0), 0);
+          return {
+            campaignId: camp.id,
+            campaignName: camp.name,
+            calls: campCalls.length,
+            sellCents: sell,
+            buyCents: buy,
+            marginCents: sell - buy,
+          };
+        }),
+      },
     };
   }
 
