@@ -1,16 +1,27 @@
-import { Injectable, ForbiddenException, NotFoundException, Inject } from "@nestjs/common";
+import {
+  Injectable,
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+  Inject,
+  Optional,
+} from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 import {
   DEMO_ORG_ID,
   DEMO_PAID_NUMBER_ID,
   MockNumberProvider,
+  createNumberProvider,
   type DidNumber,
   type NumberProvider,
 } from "@atlascall/numbers";
 import { INTEGRATION_CATALOG } from "@atlascall/integrations";
 import { IntegrationsService } from "../integrations/integrations.service.js";
+import { EntitlementService } from "../billing/entitlement.service.js";
 
 const prisma = new PrismaClient();
+
+const LIVE_NUMBER_DEFS = ["numbers.telnyx", "numbers.twilio"] as const;
 
 /** Demo DID catalog: on in test/dev unless explicitly disabled; off in production unless enabled. */
 function allowDemoNumbers(): boolean {
@@ -30,52 +41,176 @@ export type NumberProviderReadiness = {
   detail: string;
 };
 
+type ResolvedProvider = {
+  provider: NumberProvider;
+  definitionId: string;
+  storeId: string | null;
+};
+
 @Injectable()
 export class NumbersService {
   private readonly mock = new MockNumberProvider({
     includeDemoNumbers: allowDemoNumbers(),
   });
 
-  constructor(@Inject(IntegrationsService) private readonly integrations: IntegrationsService) {}
+  constructor(
+    @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
+    @Optional() @Inject(EntitlementService) private readonly entitlements?: EntitlementService,
+  ) {}
 
   /** Strip any leftover demoPaid rows from API responses when demos are disabled. */
   private withoutDemo(numbers: DidNumber[]): DidNumber[] {
     if (allowDemoNumbers()) return numbers;
     return numbers.filter((n) => !n.demoPaid && n.id !== DEMO_PAID_NUMBER_ID);
   }
-  /** Active provider: mock until real adapters read integration store. */
-  resolveProvider(): NumberProvider {
-    return this.mock;
+
+  private toDid(row: {
+    id: string;
+    e164: string;
+    country: string;
+    kind: string;
+    regionLabel: string | null;
+    status: string;
+    organizationId: string | null;
+    monthlyPriceCents: number;
+    provider: string;
+    providerNumberId: string | null;
+  }): DidNumber {
+    return {
+      id: row.id,
+      e164: row.e164,
+      country: row.country,
+      kind: row.kind as DidNumber["kind"],
+      ...(row.regionLabel ? { regionLabel: row.regionLabel } : {}),
+      status: row.status as DidNumber["status"],
+      ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+      monthlyPriceCents: row.monthlyPriceCents,
+      provider: row.provider,
+      ...(row.providerNumberId ? { providerNumberId: row.providerNumberId } : {}),
+    };
   }
 
-  providerReadiness(): NumberProviderReadiness[] {
-    const configs = this.integrations.list();
+  /**
+   * Prefer enabled live numbers.* integration with secrets (platform global),
+   * else mock when demos are allowed.
+   */
+  resolveProvider(organizationId?: string): ResolvedProvider {
+    const store = this.integrations.getStore();
+    const candidates = this.integrations.listAll().filter((c) =>
+      LIVE_NUMBER_DEFS.includes(c.definitionId as (typeof LIVE_NUMBER_DEFS)[number]),
+    );
+
+    // Prefer org-scoped, then platform-global (organizationId "")
+    const ordered = [
+      ...candidates.filter((c) => organizationId && c.organizationId === organizationId),
+      ...candidates.filter((c) => !c.organizationId),
+      ...candidates,
+    ];
+
+    const seen = new Set<string>();
+    for (const cfg of ordered) {
+      if (seen.has(cfg.id)) continue;
+      seen.add(cfg.id);
+      if (!cfg.enabled) continue;
+      const def = INTEGRATION_CATALOG.find((d) => d.id === cfg.definitionId);
+      if (!def?.adapterImplemented) continue;
+
+      try {
+        if (cfg.definitionId === "numbers.twilio") {
+          const accountSid =
+            String(cfg.settings.accountSid ?? "").trim() ||
+            store.revealSecret(cfg.id, "accountSid") ||
+            "";
+          const authToken = store.revealSecret(cfg.id, "authToken") ?? "";
+          if (!accountSid || !authToken) continue;
+          return {
+            provider: createNumberProvider({
+              type: "twilio",
+              twilio: { accountSid, authToken },
+            }),
+            definitionId: cfg.definitionId,
+            storeId: cfg.id,
+          };
+        }
+        if (cfg.definitionId === "numbers.telnyx") {
+          const apiKey = store.revealSecret(cfg.id, "apiKey") ?? "";
+          if (!apiKey) continue;
+          const connectionId = String(cfg.settings.connectionId ?? "").trim() || undefined;
+          const defaultCountry = String(cfg.settings.defaultCountry ?? "FR").trim() || "FR";
+          return {
+            provider: createNumberProvider({
+              type: "telnyx",
+              telnyx: {
+                apiKey,
+                ...(connectionId ? { connectionId } : {}),
+                defaultCountry,
+              },
+            }),
+            definitionId: cfg.definitionId,
+            storeId: cfg.id,
+          };
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    if (allowDemoNumbers()) {
+      const mockCfg = this.integrations.list().find((c) => c.definitionId === "numbers.mock");
+      if (!mockCfg || mockCfg.enabled !== false) {
+        return {
+          provider: this.mock,
+          definitionId: "numbers.mock",
+          storeId: mockCfg?.id ?? "numbers.mock",
+        };
+      }
+    }
+
+    throw new BadRequestException({
+      code: "NO_NUMBER_PROVIDER",
+      message:
+        "No DID provider configured. Enable Telnyx or Twilio under Integrations and add API credentials, or set ALLOW_DEMO_NUMBERS=true for the mock catalog.",
+    });
+  }
+
+  providerReadiness(organizationId?: string): NumberProviderReadiness[] {
+    const configs = organizationId
+      ? this.integrations.list(organizationId)
+      : this.integrations.list();
     const numberDefs = INTEGRATION_CATALOG.filter((d) => d.category === "numbers");
     const demosAllowed = allowDemoNumbers();
+
+    let resolvedId: string | null = null;
+    try {
+      resolvedId = this.resolveProvider(organizationId).definitionId;
+    } catch {
+      resolvedId = null;
+    }
 
     return numberDefs.map((def) => {
       const cfg = configs.find((c) => c.definitionId === def.id);
       const enabled = cfg?.enabled ?? false;
       const status = cfg?.status ?? "not_configured";
-      const secretsOk = (cfg?.secretsConfigured.length ?? 0) > 0;
+      const secretsOk = (cfg?.secretsConfigured.length ?? 0) > 0 ||
+        (def.id === "numbers.twilio" && Boolean(cfg?.settings?.accountSid));
 
       let active = false;
       if (def.id === "numbers.mock") {
-        active = demosAllowed && enabled;
+        active = demosAllowed && resolvedId === "numbers.mock";
       } else {
-        active = enabled && secretsOk && def.adapterImplemented;
+        active = resolvedId === def.id;
       }
 
       let detail = "Not configured";
       if (def.id === "numbers.mock") {
         detail = demosAllowed
-          ? enabled
+          ? enabled !== false
             ? "Demo catalog — no API keys needed"
             : "Demo catalog disabled — enable in Integrations if needed"
           : "Demo numbers off (ALLOW_DEMO_NUMBERS=false)";
       } else if (!def.adapterImplemented) detail = "Save API keys now; live adapter ships next";
-      else if (active) detail = "Ready for live provisioning";
-      else if (enabled && secretsOk) detail = "Keys saved — awaiting adapter activation";
+      else if (active) detail = "Active — live search & purchase";
+      else if (enabled && secretsOk) detail = "Keys saved — enable to use for provisioning";
       else if (enabled) detail = "Enabled — add required API keys";
 
       return {
@@ -91,8 +226,8 @@ export class NumbersService {
     });
   }
 
-  async catalog(country: string, contains?: string) {
-    const provider = this.resolveProvider();
+  async catalog(country: string, contains?: string, organizationId?: string) {
+    const { provider } = this.resolveProvider(organizationId);
     const health = await provider.healthCheck();
     const numbers = this.withoutDemo(
       await provider.search({
@@ -103,47 +238,152 @@ export class NumbersService {
         ...(contains ? { contains } : {}),
       }),
     );
-    return { provider: provider.name, health, numbers, readiness: this.providerReadiness() };
+    return {
+      provider: provider.name,
+      health,
+      numbers,
+      readiness: this.providerReadiness(organizationId),
+    };
   }
 
   async assigned(organizationId: string) {
-    const provider = this.resolveProvider();
-    const numbers = this.withoutDemo(await provider.listAssigned(organizationId));
-    return { organizationId, numbers, provider: provider.name };
+    const { provider } = this.resolveProvider(organizationId);
+    let fromDb: DidNumber[] = [];
+    try {
+      const rows = await prisma.didNumber.findMany({
+        where: { organizationId, status: "assigned" },
+        orderBy: { createdAt: "desc" },
+      });
+      fromDb = rows.map((r) => this.toDid(r));
+    } catch {
+      fromDb = [];
+    }
+
+    // Merge mock demo inventory when demos are on (not persisted as real DIDs unless purchased).
+    const fromProvider =
+      provider.name === "mock"
+        ? this.withoutDemo(await provider.listAssigned(organizationId))
+        : [];
+
+    const seen = new Set(fromDb.map((n) => n.e164));
+    const merged = [...fromDb, ...fromProvider.filter((n) => !seen.has(n.e164))];
+    return { organizationId, numbers: merged, provider: provider.name };
   }
 
   async purchase(providerNumberId: string, organizationId: string) {
-    const provider = this.resolveProvider();
-    const result = await provider.purchase({ providerNumberId, organizationId });
-    return result;
+    if (this.entitlements) {
+      await this.entitlements.assertCanAssignDid(organizationId);
+    }
+
+    const { provider } = this.resolveProvider(organizationId);
+    let result: { did: DidNumber };
+    try {
+      result = await provider.purchase({ providerNumberId, organizationId });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("NUMBER_UNAVAILABLE")) {
+        throw new BadRequestException({
+          code: "NUMBER_UNAVAILABLE",
+          message: "That number is no longer available.",
+        });
+      }
+      if (msg.includes("CONFIG_REQUIRED") || msg.includes("NO_NUMBER_PROVIDER")) {
+        throw new BadRequestException({
+          code: "NO_NUMBER_PROVIDER",
+          message: "DID provider credentials are missing or invalid.",
+        });
+      }
+      throw new BadRequestException({
+        code: "PURCHASE_FAILED",
+        message: msg.slice(0, 400),
+      });
+    }
+
+    const did = result.did;
+    const row = await prisma.didNumber
+      .upsert({
+        where: { e164: did.e164 },
+        create: {
+          e164: did.e164,
+          country: did.country || "FR",
+          kind: did.kind,
+          ...(did.regionLabel ? { regionLabel: did.regionLabel } : {}),
+          status: "assigned",
+          monthlyPriceCents: did.monthlyPriceCents ?? 0,
+          provider: did.provider,
+          providerNumberId: did.providerNumberId ?? did.id,
+          organizationId,
+        },
+        update: {
+          status: "assigned",
+          organizationId,
+          provider: did.provider,
+          providerNumberId: did.providerNumberId ?? did.id,
+          monthlyPriceCents: did.monthlyPriceCents ?? 0,
+          ...(did.regionLabel ? { regionLabel: did.regionLabel } : {}),
+        },
+      })
+      .catch((e: unknown) => {
+        // Mock/unit tests may lack Organization FK rows; live providers must persist.
+        if (provider.name === "mock") return null;
+        throw e;
+      });
+
+    if (!row) return result;
+    return {
+      did: {
+        ...this.toDid(row),
+        ...(did.demoPaid ? { demoPaid: true as const } : {}),
+      },
+    };
   }
 
   async release(providerNumberId: string, userOrgId: string | null, userRole: string) {
     const did = await prisma.didNumber.findFirst({
       where: {
-        OR: [{ id: providerNumberId }, { providerNumberId }],
+        OR: [{ id: providerNumberId }, { providerNumberId }, { e164: providerNumberId }],
       },
     });
     if (!did) {
-      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Number not found' });
+      // Allow releasing mock-only inventory that was never persisted
+      if (allowDemoNumbers()) {
+        try {
+          await this.mock.release(providerNumberId);
+          return { ok: true, providerNumberId };
+        } catch {
+          /* fall through */
+        }
+      }
+      throw new NotFoundException({ code: "NOT_FOUND", message: "Number not found" });
     }
-    if (userRole !== 'PLATFORM_SUPER_ADMIN') {
+    if (userRole !== "PLATFORM_SUPER_ADMIN") {
       if (!userOrgId || did.organizationId !== userOrgId) {
-        throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot release number outside your organization' });
+        throw new ForbiddenException({
+          code: "FORBIDDEN",
+          message: "Cannot release number outside your organization",
+        });
       }
     }
 
-    const provider = this.resolveProvider();
-    await provider.release(did.providerNumberId ?? did.id);
+    const { provider } = this.resolveProvider(did.organizationId ?? undefined);
+    try {
+      await provider.release(did.providerNumberId ?? did.e164);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      throw new BadRequestException({
+        code: "RELEASE_FAILED",
+        message: msg.slice(0, 400),
+      });
+    }
     await prisma.didNumber.update({
       where: { id: did.id },
-      data: { organizationId: null, status: 'available' },
+      data: { organizationId: null, status: "available" },
     });
     return { ok: true, providerNumberId: did.id };
   }
 
-  async health() {
-    const provider = this.resolveProvider();
+  async health(organizationId?: string) {
+    const { provider } = this.resolveProvider(organizationId);
     return provider.healthCheck();
   }
 

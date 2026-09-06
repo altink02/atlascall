@@ -67,6 +67,7 @@
 | Team delegated quotas | [x] | `Team.maxAgents`; sum capped by org agent quota; add-member enforced |
 | Notification preferences | [x] | Server `NotificationPreference`; Settings UI; create gated by prefs |
 | Background job queue | [x] | `BackgroundJob` + worker polls webhook retries (no Redis required) |
+| Live DID adapters (Twilio/Telnyx) | [x] | `createNumberProvider`; purchase persists `DidNumber`; quota `assertCanAssignDid`; OVH still stub |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -97,6 +98,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 14. Platform Clients: create reseller / assign parent; Agent pause uses break codes; dial blocked when paused
 15. Reports → Margin & usage charges; create VIEWER users on Users / Platform
 16. Settings → Notifications prefs; run `pnpm --filter @atlascall/worker run dev` for webhook retries
+17. Integrations → Telnyx/Twilio numbers: save keys + enable → Numbers catalog searches live; purchase writes Prisma DID
 
 ## Decisions
 
@@ -111,3 +113,4 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 9. VIEWER is read-only (reports/live/calls/recordings/billing view); no dial or mutate perms
 10. Team `maxAgents` sum cannot exceed org agent quota; org create-user quota still authoritative
 11. Notification prefs are server-enforced; failed webhooks enqueue DB jobs for worker retry
+12. DID purchase: live Twilio/Telnyx when Integrations secrets enabled; Prisma is assigned inventory SoT; mock only when demos allowed

@@ -93,9 +93,9 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     category: "numbers",
     name: "Telnyx",
     description:
-      "DID géographiques / portabilité. Collez la clé API quand le compte est prêt.",
+      "DID géographiques / portabilité. Recherche + commande via Available Phone Numbers / Number Orders.",
     docsUrl: "https://developers.telnyx.com/",
-    adapterImplemented: false,
+    adapterImplemented: true,
     fields: [
       {
         key: "apiKey",
@@ -177,9 +177,9 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     id: "numbers.twilio",
     category: "numbers",
     name: "Twilio",
-    description: "Numbers + Voice. Optionnel — adapter stub jusqu’aux credentials.",
+    description: "Numbers + Voice. Recherche + achat via Available / Incoming Phone Numbers API.",
     docsUrl: "https://www.twilio.com/docs",
-    adapterImplemented: false,
+    adapterImplemented: true,
     fields: [
       {
         key: "accountSid",

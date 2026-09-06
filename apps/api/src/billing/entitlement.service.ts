@@ -189,6 +189,21 @@ export class EntitlementService {
     }
   }
 
+  async assertCanAssignDid(organizationId: string) {
+    const snap = await this.getQuota(organizationId, "dids");
+    try {
+      assertQuotaAvailable(snap, "dids");
+    } catch (e) {
+      throw new BadRequestException({
+        code: "QUOTA_EXCEEDED",
+        message:
+          e instanceof Error
+            ? e.message.replace(/^QUOTA_EXCEEDED:\s*/, "")
+            : `DID limit reached (${snap.used}/${snap.limit}).`,
+      });
+    }
+  }
+
   async resolveRate(destination: string): Promise<RateQuote> {
     const rates = await prisma.destinationRate.findMany({
       where: { enabled: true, effectiveFrom: { lte: new Date() } },

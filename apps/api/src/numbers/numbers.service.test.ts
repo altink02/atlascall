@@ -8,7 +8,6 @@ describe("NumbersService", () => {
   beforeEach(() => {
     process.env.ALLOW_DEMO_NUMBERS = "true";
     process.env.NODE_ENV = "test";
-    // Minimal IntegrationsService stand-in — mock disabled unless enabled via store defaults.
     const integrations = {
       list: () => [
         {
@@ -17,6 +16,7 @@ describe("NumbersService", () => {
           category: "numbers",
           enabled: true,
           status: "ready_mock",
+          organizationId: "",
           settings: {},
           secretsConfigured: [],
           updatedAt: new Date().toISOString(),
@@ -27,13 +27,21 @@ describe("NumbersService", () => {
           category: "numbers",
           enabled: false,
           status: "disabled",
+          organizationId: "",
           settings: {},
           secretsConfigured: [],
           updatedAt: new Date().toISOString(),
         },
       ],
+      listAll: () => [],
+      getStore: () => ({
+        revealSecret: () => undefined,
+      }),
     } as unknown as import("../integrations/integrations.service.js").IntegrationsService;
-    svc = new NumbersService(integrations);
+    const entitlements = {
+      assertCanAssignDid: async () => undefined,
+    } as unknown as import("../billing/entitlement.service.js").EntitlementService;
+    svc = new NumbersService(integrations, entitlements);
   });
 
   it("returns catalog with demo paid number", async () => {
@@ -61,5 +69,7 @@ describe("NumbersService", () => {
     const items = svc.providerReadiness();
     expect(items.some((p) => p.id === "numbers.mock")).toBe(true);
     expect(items.some((p) => p.id === "numbers.telnyx")).toBe(true);
+    expect(items.find((p) => p.id === "numbers.telnyx")?.adapterImplemented).toBe(true);
+    expect(items.find((p) => p.id === "numbers.twilio")?.adapterImplemented).toBe(true);
   });
 });
