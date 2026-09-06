@@ -43,8 +43,19 @@ export class DialerService {
   ) {}
 
   async setPresence(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
-    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
     const data = DialerStateSchema.parse(dto);
+    if (!userOrgId) {
+      if (userRole === 'PLATFORM_SUPER_ADMIN' && data.campaignId) {
+        const camp = await prisma.campaign.findUnique({
+          where: { id: data.campaignId },
+          select: { organizationId: true },
+        });
+        if (camp?.organizationId) userOrgId = camp.organizationId;
+      }
+      if (!userOrgId) {
+        throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+      }
+    }
 
     return prisma.agentPresence.upsert({
       where: { userId },
@@ -555,7 +566,13 @@ export class DialerService {
 
   async skipLead(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const { campaignId, leadId } = SkipLeadSchema.parse(dto);
-    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    if (!userOrgId) {
+      if (userRole === 'PLATFORM_SUPER_ADMIN') {
+        const camp = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { organizationId: true } });
+        if (camp?.organizationId) userOrgId = camp.organizationId;
+      }
+      if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    }
 
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
@@ -570,7 +587,13 @@ export class DialerService {
 
   async renewLease(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
     const { campaignId, leadId, leaseToken } = RenewLeaseSchema.parse(dto);
-    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    if (!userOrgId) {
+      if (userRole === 'PLATFORM_SUPER_ADMIN') {
+        const camp = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { organizationId: true } });
+        if (camp?.organizationId) userOrgId = camp.organizationId;
+      }
+      if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    }
 
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
