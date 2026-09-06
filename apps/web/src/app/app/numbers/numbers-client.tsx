@@ -191,6 +191,60 @@ export function NumbersClient({ dict, authMode, canManageCallerIds = false }: Pr
     }
   }
 
+  async function attachNumber() {
+    const raw = portNumber.trim();
+    if (!raw) {
+      setMessageOk(false);
+      setMessage(np.attachFailed);
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    if (!isLive) {
+      setAssigned((prev) => [
+        ...prev,
+        {
+          id: `attach_${raw}`,
+          e164: raw.startsWith("+") ? raw : `+${raw}`,
+          country: "FR",
+          kind: "geographic",
+          status: "assigned",
+          monthlyPriceCents: 0,
+          provider: "wholesale",
+        },
+      ]);
+      setShowPorting(false);
+      setMessageOk(true);
+      setMessage(np.portingSubmitted.replace("{number}", raw));
+      setPortNumber("");
+      setTab("mine");
+      setBusy(false);
+      return;
+    }
+    try {
+      const res = await fetch(`${API}/numbers/attach`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ e164: raw }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(typeof j.message === "string" ? j.message : np.attachFailed);
+      }
+      setShowPorting(false);
+      setMessageOk(true);
+      setMessage(np.portingSubmitted.replace("{number}", raw));
+      setPortNumber("");
+      await load({ silent: true });
+      setTab("mine");
+    } catch (e) {
+      setMessageOk(false);
+      setMessage(e instanceof Error ? e.message : np.attachFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function testNumber(e164: string) {
     setMessageOk(true);
     setMessage(np.testOk.replace("{number}", e164));
@@ -431,12 +485,8 @@ export function NumbersClient({ dict, authMode, canManageCallerIds = false }: Pr
               <button
                 type="button"
                 className={styles.btnPrimary}
-                onClick={() => {
-                  setShowPorting(false);
-                  setMessageOk(true);
-                  setMessage(np.portingSubmitted.replace("{number}", portNumber || "—"));
-                  setPortNumber("");
-                }}
+                disabled={busy}
+                onClick={() => void attachNumber()}
               >
                 {np.portingSubmit}
               </button>

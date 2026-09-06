@@ -68,6 +68,8 @@
 | Notification preferences | [x] | Server `NotificationPreference`; Settings UI; create gated by prefs |
 | Background job queue | [x] | `BackgroundJob` + worker polls webhook retries (no Redis required) |
 | Live DID adapters (Twilio/Telnyx) | [x] | `createNumberProvider`; purchase persists `DidNumber`; quota `assertCanAssignDid`; OVH still stub |
+| Wholesale / manual DID attach | [x] | `POST /numbers/attach`; E.164 normalize; Prisma + `DID_ATTACHED` audit; Numbers UI |
+| Audit CSV export | [x] | `GET /audit/export.csv`; Platform Audit tab export |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -99,6 +101,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 15. Reports → Margin & usage charges; create VIEWER users on Users / Platform
 16. Settings → Notifications prefs; run `pnpm --filter @atlascall/worker run dev` for webhook retries
 17. Integrations → Telnyx/Twilio numbers: save keys + enable → Numbers catalog searches live; purchase writes Prisma DID
+18. Numbers → Attach number (wholesale E.164); Platform Audit → Export audit CSV
 
 ## Decisions
 
@@ -114,3 +117,5 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 10. Team `maxAgents` sum cannot exceed org agent quota; org create-user quota still authoritative
 11. Notification prefs are server-enforced; failed webhooks enqueue DB jobs for worker retry
 12. DID purchase: live Twilio/Telnyx when Integrations secrets enabled; Prisma is assigned inventory SoT; mock only when demos allowed
+13. Wholesale attach adds owned DIDs without carrier purchase APIs; mobile FR kinds stay CLI-restricted
+14. Audit CSV is scoped (platform-wide vs tenant users) and capped at 5000 rows

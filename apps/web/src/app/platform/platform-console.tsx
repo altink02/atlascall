@@ -2248,7 +2248,20 @@ export function PlatformConsole({ dict, authMode }: Props) {
 
       {tab === "audit" && (
         <div className={shared.panel}>
-          <div className={shared.panelHead}><span className={shared.panelHeadTitle}>{p.tabAudit}</span></div>
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>{p.tabAudit}</span>
+            {isReal ? (
+              <button
+                type="button"
+                className={shared.btnSecondary}
+                onClick={() => {
+                  window.open(`${API}/audit/export.csv?limit=2000`, "_blank", "noopener,noreferrer");
+                }}
+              >
+                {p.exportAudit}
+              </button>
+            ) : null}
+          </div>
           <div className={shared.panelBody}>
             <p className={styles.muted}>
               Audit output is metadata-only. Integration secrets and authorization values are redacted and are not displayed here.

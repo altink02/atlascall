@@ -512,6 +512,7 @@ export type Dictionary = {
     portingCancel: string;
     portingSubmit: string;
     portingSubmitted: string;
+    attachFailed: string;
   };
   billingPage: {
     title: string;

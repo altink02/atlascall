@@ -3,6 +3,12 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+function csvEscape(value: unknown): string {
+  const s = value == null ? '' : String(value);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
 @Injectable()
 export class AuditService {
   async listForPlatform(limit = 100) {
@@ -30,5 +36,47 @@ export class AuditService {
       orderBy: { createdAt: 'desc' },
       take: Math.min(limit, 200),
     });
+  }
+
+  async exportCsv(input: {
+    role: string;
+    orgId?: string | null;
+    limit?: number;
+  }): Promise<string> {
+    const take = Math.min(Math.max(input.limit ?? 2000, 1), 5000);
+    const rows =
+      input.role === 'PLATFORM_SUPER_ADMIN'
+        ? await prisma.auditLog.findMany({
+            orderBy: { createdAt: 'desc' },
+            take,
+          })
+        : await this.listForTenant(input.orgId ?? null, input.role, Math.min(take, 2000));
+
+    const header = [
+      'id',
+      'createdAt',
+      'userEmail',
+      'organizationId',
+      'action',
+      'entityType',
+      'entityId',
+      'details',
+    ];
+    const lines = [header.join(',')];
+    for (const row of rows) {
+      lines.push(
+        [
+          csvEscape(row.id),
+          csvEscape(row.createdAt.toISOString()),
+          csvEscape(row.userEmail),
+          csvEscape(row.organizationId ?? ''),
+          csvEscape(row.action),
+          csvEscape(row.entityType),
+          csvEscape(row.entityId),
+          csvEscape(JSON.stringify(row.details ?? {})),
+        ].join(','),
+      );
+    }
+    return lines.join('\n') + '\n';
   }
 }

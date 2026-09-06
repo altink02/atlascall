@@ -214,7 +214,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDefinition[] = [
     category: "numbers",
     name: "Wholesale / custom SIP DID",
     description:
-      "Fournisseur manuel ou wholesale. Vous attachez les numéros à la main ou via API custom.",
+      "Manual / wholesale DIDs. Attach numbers you already own via Numbers → Attach (no carrier purchase API).",
     adapterImplemented: true,
     fields: [
       {

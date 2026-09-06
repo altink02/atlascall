@@ -50,4 +50,15 @@ describe("@atlascall/numbers", () => {
       }),
     ).toThrow(/MOBILE_CLI_RESTRICTED/);
   });
+
+  it("normalizes E.164 for wholesale attach", async () => {
+    const { normalizeDidE164, inferDidMeta, createNumberProvider } = await import("./index.js");
+    expect(normalizeDidE164("+33 1 70 00 00 01")).toBe("+33170000001");
+    expect(inferDidMeta("+33612345678").kind).toBe("mobile");
+    const wholesale = createNumberProvider({ type: "wholesale" });
+    expect(wholesale.name).toBe("wholesale");
+    await expect(
+      wholesale.purchase({ providerNumberId: "x", organizationId: "o" }),
+    ).rejects.toThrow(/USE_ATTACH/);
+  });
 });

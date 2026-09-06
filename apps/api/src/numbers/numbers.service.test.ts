@@ -71,5 +71,12 @@ describe("NumbersService", () => {
     expect(items.some((p) => p.id === "numbers.telnyx")).toBe(true);
     expect(items.find((p) => p.id === "numbers.telnyx")?.adapterImplemented).toBe(true);
     expect(items.find((p) => p.id === "numbers.twilio")?.adapterImplemented).toBe(true);
+    expect(items.find((p) => p.id === "numbers.wholesale")?.detail).toMatch(/Manual attach/i);
+  });
+
+  it("rejects invalid e164 on attach", async () => {
+    await expect(
+      svc.attach({ e164: "not-a-number", organizationId: DEMO_ORG_ID }),
+    ).rejects.toMatchObject({ response: { code: "INVALID_E164" } });
   });
 });

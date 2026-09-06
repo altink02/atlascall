@@ -1,6 +1,7 @@
 /**
  * DID / virtual number inventory.
  * Real provisioning uses Twilio / Telnyx adapters when Integrations secrets are set.
+ * Wholesale attach covers manual / SIP DID inventory without a carrier purchase API.
  * Mock provider enables SaaS UX + tests without buying numbers.
  */
 
@@ -26,6 +27,10 @@ export type { TwilioNumbersConfig } from "./twilio-provider.js";
 
 export { TelnyxNumberProvider } from "./telnyx-provider.js";
 export type { TelnyxNumbersConfig } from "./telnyx-provider.js";
+
+export { WholesaleNumberProvider } from "./wholesale-provider.js";
+
+export { normalizeDidE164, inferDidMeta } from "./e164.js";
 
 export {
   createNumberProvider,
