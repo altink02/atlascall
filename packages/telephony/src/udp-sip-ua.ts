@@ -288,30 +288,42 @@ export class UdpSipUaClient implements SipUaClient {
 
   async invite(destination: string, callId: string): Promise<void> {
     if (!this.started) await this.start();
-    const user = destination.replace(/^\+/, "");
+    const dialUser = this.dialUser(destination);
     const requestUri = this.usesTcp()
-      ? `sip:${user}@${this.config.domain}:${this.config.port};transport=tcp`
-      : `sip:${user}@${this.config.domain}:${this.config.port}`;
+      ? `sip:${dialUser}@${this.config.domain}:${this.config.port};transport=tcp`
+      : `sip:${dialUser}@${this.config.domain}:${this.config.port}`;
+    const toUri = `sip:${dialUser}@${this.config.domain}`;
     const fromTag = crypto.randomBytes(6).toString("hex");
     const branch = `z9hG4bK${crypto.randomBytes(6).toString("hex")}`;
     this.dialogs.set(callId, { fromTag, destination, branch });
 
-    this.log(`INVITE → ${destination} (${this.transportLabel()})`);
+    this.log(`INVITE → ${destination} dial=${dialUser} (${this.transportLabel()})`);
     this.emit({ type: "invite_sent", callId, destination });
     this.emit({ type: "call_state", callId, phase: "initiating" });
 
+    // Avoid 127.0.0.1 in SDP — many trunks (incl. CommPeak) reject it with 503.
+    const mediaHost = (process.env.SIP_MEDIA_IP ?? "").trim() || "0.0.0.0";
     const sdp = [
       "v=0",
-      `o=- ${Date.now()} ${Date.now()} IN IP4 127.0.0.1`,
+      `o=- ${Date.now()} ${Date.now()} IN IP4 ${mediaHost}`,
       "s=ChezRelaisAK",
-      "c=IN IP4 127.0.0.1",
+      `c=IN IP4 ${mediaHost}`,
       "t=0 0",
-      "m=audio 4000 RTP/AVP 0 8 101",
+      "m=audio 10000 RTP/AVP 0 8 101",
       "a=rtpmap:0 PCMU/8000",
       "a=rtpmap:8 PCMA/8000",
       "a=rtpmap:101 telephone-event/8000",
       "a=sendrecv",
     ].join("\r\n");
+
+    const callerId = this.outboundCallerId();
+    const identityHeaders: Record<string, unknown> = {};
+    if (callerId) {
+      const cliUser = callerId.replace(/^\+/, "");
+      identityHeaders["p-asserted-identity"] = `<sip:${cliUser}@${this.config.domain}>`;
+      identityHeaders["remote-party-id"] =
+        `"CLI" <sip:${cliUser}@${this.config.domain}>;party=calling;screen=yes;privacy=off`;
+    }
 
     const build = (
       auth?: { header: "authorization" | "proxy-authorization"; value: unknown },
@@ -321,7 +333,7 @@ export class UdpSipUaClient implements SipUaClient {
       uri: requestUri,
       version: "2.0",
       headers: {
-        to: { uri: `sip:${user}@${this.config.domain}` },
+        to: { uri: toUri },
         from: {
           uri: sipUri(this.config.username, this.config.domain),
           params: { tag: fromTag },
@@ -343,6 +355,8 @@ export class UdpSipUaClient implements SipUaClient {
         "max-forwards": 70,
         "user-agent": "ChezRelaisAK-SIP/1.0",
         "content-type": "application/sdp",
+        allow: "INVITE, ACK, CANCEL, BYE, OPTIONS",
+        ...identityHeaders,
         ...(auth ? { [auth.header]: auth.value } : {}),
       },
       content: sdp,
@@ -375,8 +389,9 @@ export class UdpSipUaClient implements SipUaClient {
       );
       const status = Number((response as { status?: number }).status ?? 0);
       const reason = String((response as { reason?: string }).reason ?? "");
-      this.log(`INVITE final ${status} ${reason}`);
-      this.emit({ type: "response", callId, code: status, reason });
+      const warn = this.responseExtra(response);
+      this.log(`INVITE final ${status} ${reason}${warn ? ` ${warn}` : ""}`);
+      this.emit({ type: "response", callId, code: status, reason: `${reason}${warn ? ` ${warn}` : ""}` });
 
       const to = (response.headers as { to?: { params?: { tag?: string } } })?.to;
       if (to?.params?.tag) {
@@ -386,7 +401,6 @@ export class UdpSipUaClient implements SipUaClient {
 
       if (status >= 200 && status < 300) {
         this.emit({ type: "call_state", callId, phase: "answered", detail: `${status} ${reason}` });
-        // ACK is handled by sip stack for non-2xx; for 200 we should ACK — sip helper:
         try {
           sip.send({
             method: "ACK",
@@ -395,7 +409,10 @@ export class UdpSipUaClient implements SipUaClient {
               to: (response.headers as { to?: unknown }).to,
               from: (response.headers as { from?: unknown }).from,
               "call-id": callId,
-              cseq: { method: "ACK", seq: Number((response.headers as { cseq?: { seq?: number } })?.cseq?.seq ?? 1) },
+              cseq: {
+                method: "ACK",
+                seq: Number((response.headers as { cseq?: { seq?: number } })?.cseq?.seq ?? 1),
+              },
               via: (response.headers as { via?: unknown }).via,
               "max-forwards": 70,
             },
@@ -408,7 +425,7 @@ export class UdpSipUaClient implements SipUaClient {
           type: "call_state",
           callId,
           phase: "failed",
-          detail: `${status} ${reason}`,
+          detail: `${status} ${reason}${warn ? ` ${warn}` : ""}`.trim(),
         });
       }
     } catch (e) {
@@ -418,10 +435,40 @@ export class UdpSipUaClient implements SipUaClient {
     }
   }
 
+  /** Dial string for Request-URI / To — keep +, optional tech prefix. */
+  private dialUser(destination: string): string {
+    const tech = (process.env.SIP_TECH_PREFIX ?? "").trim();
+    // Keep leading + (E.164). CommPeak accepts sip:+383...@domain.
+    if (tech) return `${tech}${destination.replace(/^\+/, "")}`;
+    return destination.startsWith("+") ? destination : `+${destination}`;
+  }
+
+  private outboundCallerId(): string | null {
+    const raw = (this.config.callerId ?? process.env.SIP_CALLER_ID ?? "").trim();
+    if (!raw) return null;
+    // SIP username is not a phone CLI — skip PAI when it matches auth user.
+    if (raw === this.config.username) return null;
+    const compact = raw.replace(/[\s()-]/g, "");
+    if (!/^\+?[1-9]\d{6,14}$/.test(compact)) return null;
+    return compact.startsWith("+") ? compact : `+${compact}`;
+  }
+
+  private responseExtra(response: SipRequest): string {
+    const headers = (response.headers ?? {}) as Record<string, unknown>;
+    const parts: string[] = [];
+    for (const key of ["warning", "Warning", "reason", "Reason", "x-commpeak-error"]) {
+      const v = headers[key];
+      if (!v) continue;
+      const s = typeof v === "string" ? v : JSON.stringify(v);
+      if (s && s !== '""') parts.push(`${key}=${s.slice(0, 160)}`);
+    }
+    return parts.join(" ");
+  }
+
   async bye(callId: string): Promise<void> {
     const dialog = this.dialogs.get(callId);
     if (!dialog) return;
-    const user = dialog.destination.replace(/^\+/, "");
+    const user = this.dialUser(dialog.destination);
     const requestUri = `sip:${user}@${this.config.domain}:${this.config.port}`;
     this.log(`BYE callId=${callId}`);
     try {

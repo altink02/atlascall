@@ -91,7 +91,9 @@ function humanizeTelephonyError(
     case "timeout":
       return `No timely response from provider${sip}. Check network/UDP reachability.`;
     case "caller_id_rejected":
-      return "Caller ID not authorized for this provider account.";
+      return "Caller ID not authorized for this provider account. Use a verified CommPeak Allowed Caller ID / DID.";
+    case "provider_unavailable":
+      return `CommPeak rejected the call${sip}. Check Allowed Caller IDs (verified DID), balance/rate cap, destination on your SIP plan, and SIP_TECH_PREFIX if required. Portal → Failed SIP Calls shows codes 100–141. Detail: ${raw.slice(0, 160)}`;
     default:
       return `${raw}${sip}`;
   }
