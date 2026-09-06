@@ -14,12 +14,14 @@ export async function proxyJson<T = unknown>(
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) {
+      const err = (json as { error?: { message?: string } | string } | null)?.error;
       const msg =
-        (json as { error?: { message?: string } | string })?.error &&
-        typeof (json as { error: { message?: string } }).error === "object"
-          ? (json as { error: { message?: string } }).error.message
-          : res.statusText;
-      return { ok: false, data: null, error: msg ?? "Request failed" };
+        typeof err === "string"
+          ? err
+          : typeof err?.message === "string"
+            ? err.message
+            : res.statusText;
+      return { ok: false, data: null, error: msg || "Request failed" };
     }
     const data = (json as { data?: T })?.data ?? (json as T);
     return { ok: true, data: data as T, error: null };

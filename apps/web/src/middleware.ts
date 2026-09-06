@@ -6,15 +6,17 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
 import { DEFAULT_DEMO_ROLE, ROLE_COOKIE } from "@/auth/role-config";
+import { refreshAccessToken } from "@/auth/refresh-access-token";
 
 const DEMO_MAX_AGE = 60 * 60 * 24 * 365;
+const ACCESS_MAX_AGE = 60 * 60 * 8;
 
 /** Entering demo must clear JWTs so /app never sees mode=demo + leftover token. */
 function withDemoCookies(res: NextResponse): NextResponse {
   res.cookies.set(AUTH_MODE_COOKIE, "demo", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
   res.cookies.set(ROLE_COOKIE, DEFAULT_DEMO_ROLE, { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
-  res.cookies.delete(ACCESS_TOKEN_COOKIE);
-  res.cookies.delete(REFRESH_TOKEN_COOKIE);
+  res.cookies.set(ACCESS_TOKEN_COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
+  res.cookies.set(REFRESH_TOKEN_COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
   return res;
 }
 
@@ -25,7 +27,14 @@ function withRealAppHeaders(request: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-export function middleware(request: NextRequest) {
+function attachLiveSession(res: NextResponse, accessToken: string): NextResponse {
+  res.cookies.set(AUTH_MODE_COOKIE, "real", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
+  res.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, { ...COOKIE_OPTS, maxAge: ACCESS_MAX_AGE });
+  res.cookies.set(ROLE_COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
+  return res;
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/demo" || pathname === "/demo/") {
@@ -46,17 +55,25 @@ export function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith("/app")) {
-    const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+    let token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value?.trim() || "";
+    const refresh = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value?.trim() || "";
     const mode = request.cookies.get(AUTH_MODE_COOKIE)?.value;
 
     // Prefer a valid JWT over a stale demo cookie (fixes "module click logs me out").
     if (token) {
       const res = withRealAppHeaders(request);
+      // Always repair mode when a JWT is present — proxy used to omit Authorization when mode≠real.
       if (mode !== "real") {
-        res.cookies.set(AUTH_MODE_COOKIE, "real", { ...COOKIE_OPTS, maxAge: DEMO_MAX_AGE });
-        res.cookies.delete(ROLE_COOKIE);
+        return attachLiveSession(res, token);
       }
       return res;
+    }
+
+    if (refresh) {
+      const next = await refreshAccessToken(refresh);
+      if (next) {
+        return attachLiveSession(withRealAppHeaders(request), next);
+      }
     }
 
     if (mode === "demo") {

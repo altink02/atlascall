@@ -53,9 +53,22 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
     setSipHealth("");
     try {
       const res = await fetch("/api/proxy/admin/integrations", { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      const list = (json.items ?? json.data?.items ?? []) as IntegrationItem[];
+      const json = (await res.json().catch(() => null)) as {
+        items?: IntegrationItem[];
+        data?: { items?: IntegrationItem[] };
+        error?: { message?: string } | string;
+      } | null;
+      if (!res.ok) {
+        const err = json?.error;
+        const msg =
+          typeof err === "string"
+            ? err
+            : typeof err?.message === "string"
+              ? err.message
+              : `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      const list = (json?.items ?? json?.data?.items ?? []) as IntegrationItem[];
       setItems(list);
       const first = list.find((i) => i.enabled && (i.category === "sip" || i.definitionId?.startsWith("sip.")));
       if (first) setIntegrationId(first.id);
@@ -73,8 +86,8 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
           );
         }
       }
-    } catch {
-      setError("Could not load telephony integrations.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load telephony integrations.");
     } finally {
       setLoading(false);
     }

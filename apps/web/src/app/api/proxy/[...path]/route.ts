@@ -4,8 +4,11 @@ import { ROLE_COOKIE } from "@/auth/role-config";
 import {
   ACCESS_TOKEN_COOKIE,
   AUTH_MODE_COOKIE,
+  COOKIE_OPTS,
+  REFRESH_TOKEN_COOKIE,
 } from "@/auth/session-config";
 import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
+import { refreshAccessToken } from "@/auth/refresh-access-token";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-start";
@@ -13,8 +16,9 @@ import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-s
 /** SIP outbound via proxy can take a while; keep the function alive. */
 export const maxDuration = 60;
 
-const API_BASE = getApiBaseUrl();
 const UPSTREAM_TIMEOUT_MS = 55_000;
+const ACCESS_MAX_AGE = 60 * 60 * 8;
+const MODE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /** Reject path traversal before allowlist checks. */
 function normalizeProxyPath(segments: string[]): string | null {
@@ -228,67 +232,130 @@ async function safeJson(res: Response): Promise<Record<string, unknown> | null> 
   }
 }
 
+function withSessionCookies(res: NextResponse, accessToken: string, refreshed: boolean): NextResponse {
+  // Always repair mode when we have a live JWT (stale/missing mode caused unauthenticated upstream).
+  res.cookies.set(AUTH_MODE_COOKIE, "real", { ...COOKIE_OPTS, maxAge: MODE_MAX_AGE });
+  if (refreshed) {
+    res.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, { ...COOKIE_OPTS, maxAge: ACCESS_MAX_AGE });
+  }
+  return res;
+}
+
+type LiveAuth =
+  | { kind: "live"; token: string; role: RoleCode; refreshed: boolean }
+  | { kind: "demo"; role: RoleCode }
+  | { kind: "unauthorized" }
+  | { kind: "unavailable" };
+
+async function resolveProxyAuth(
+  apiBase: string,
+  jar: Awaited<ReturnType<typeof cookies>>,
+): Promise<LiveAuth> {
+  const mode = jar.get(AUTH_MODE_COOKIE)?.value;
+  let token = jar.get(ACCESS_TOKEN_COOKIE)?.value?.trim() || "";
+  const refresh = jar.get(REFRESH_TOKEN_COOKIE)?.value?.trim() || "";
+  let refreshed = false;
+
+  // Match getAuthContext: any access JWT means live — do not require mode=real.
+  const wantsLive = Boolean(token) || mode === "real";
+  if (!wantsLive) {
+    return { kind: "demo", role: (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode };
+  }
+
+  if (!token && refresh) {
+    const next = await refreshAccessToken(refresh);
+    if (next) {
+      token = next;
+      refreshed = true;
+    }
+  }
+
+  if (!token) {
+    return { kind: "unauthorized" };
+  }
+
+  const resolveRoleFromMe = async (access: string): Promise<LiveAuth> => {
+    try {
+      const meRes = await fetch(`${apiBase}/auth/me`, {
+        headers: { Authorization: `Bearer ${access}` },
+        cache: "no-store",
+      });
+      if (meRes.status === 401 || meRes.status === 403) {
+        if (refresh && !refreshed) {
+          const next = await refreshAccessToken(refresh);
+          if (next) {
+            token = next;
+            refreshed = true;
+            return resolveRoleFromMe(next);
+          }
+        }
+        return { kind: "unauthorized" };
+      }
+      if (meRes.ok) {
+        const meJson = await safeJson(meRes);
+        const fromApi = (meJson?.data as { role?: RoleCode } | undefined)?.role;
+        if (fromApi) {
+          return { kind: "live", token: access, role: fromApi, refreshed };
+        }
+        const soft = decodeAccessTokenClaims(access);
+        if (!soft) return { kind: "unauthorized" };
+        return { kind: "live", token: access, role: soft.role, refreshed };
+      }
+      const soft = decodeAccessTokenClaims(access);
+      if (!soft) return { kind: "unavailable" };
+      return { kind: "live", token: access, role: soft.role, refreshed };
+    } catch {
+      const soft = decodeAccessTokenClaims(access);
+      if (!soft) return { kind: "unavailable" };
+      return { kind: "live", token: access, role: soft.role, refreshed };
+    }
+  };
+
+  return resolveRoleFromMe(token);
+}
+
 async function proxy(request: NextRequest, path: string) {
+  const apiBase = getApiBaseUrl();
   try {
     const jar = await cookies();
-    const mode = jar.get(AUTH_MODE_COOKIE)?.value;
-    const token = jar.get(ACCESS_TOKEN_COOKIE)?.value;
+    const auth = await resolveProxyAuth(apiBase, jar);
 
-    let role: RoleCode;
-    if (mode === "real" && token) {
-      try {
-        const meRes = await fetch(`${API_BASE}/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: "no-store",
-        });
-        if (meRes.status === 401 || meRes.status === 403) {
-          return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-        if (meRes.ok) {
-          const meJson = await safeJson(meRes);
-          const fromApi = (meJson?.data as { role?: RoleCode } | undefined)?.role;
-          if (fromApi) {
-            role = fromApi;
-          } else {
-            const soft = decodeAccessTokenClaims(token);
-            if (!soft) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-            role = soft.role;
-          }
-        } else {
-          // Transient API failure — do not treat as logout/unauthorized.
-          const soft = decodeAccessTokenClaims(token);
-          if (!soft) {
-            return NextResponse.json(
-              { error: "Authentication service temporarily unavailable" },
-              { status: 503 },
-            );
-          }
-          role = soft.role;
-        }
-      } catch {
-        const soft = decodeAccessTokenClaims(token);
-        if (!soft) {
-          return NextResponse.json(
-            { error: "Authentication service temporarily unavailable" },
-            { status: 503 },
-          );
-        }
-        role = soft.role;
-      }
-    } else {
-      role = (jar.get(ROLE_COOKIE)?.value ?? "AGENT") as RoleCode;
+    if (auth.kind === "unauthorized") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "AUTH_REQUIRED",
+            message: "Authentication required. Sign out and sign in again.",
+          },
+        },
+        { status: 401 },
+      );
+    }
+    if (auth.kind === "unavailable") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "AUTH_UNAVAILABLE",
+            message: "Authentication service temporarily unavailable",
+          },
+        },
+        { status: 503 },
+      );
     }
 
+    const role = auth.role;
     if (!allowedForRole(path, role, request.method)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const url = `${API_BASE}/${path}${request.nextUrl.search}`;
+    const url = `${apiBase}/${path}${request.nextUrl.search}`;
     const headers = new Headers();
     const contentType = request.headers.get("content-type");
     if (contentType) headers.set("content-type", contentType);
-    if (mode === "real" && token) {
-      headers.set("Authorization", `Bearer ${token}`);
+    if (auth.kind === "live") {
+      headers.set("Authorization", `Bearer ${auth.token}`);
     }
     if (path === "health" || path.startsWith("health/")) {
       const healthToken = process.env.HEALTH_INTERNAL_SECRET?.trim();
@@ -301,7 +368,7 @@ async function proxy(request: NextRequest, path: string) {
       (path === "telephony/test-call" || /(?:^|\/)test-call$/.test(path));
 
     if (isTestCallPost) {
-      await wakeTelephonyApi(API_BASE);
+      await wakeTelephonyApi(apiBase);
     }
 
     const init: RequestInit = {
@@ -346,7 +413,7 @@ async function proxy(request: NextRequest, path: string) {
     const body = await upstream.text();
 
     if (!body.trim()) {
-      return NextResponse.json(
+      const empty = NextResponse.json(
         {
           success: false,
           error: {
@@ -358,9 +425,10 @@ async function proxy(request: NextRequest, path: string) {
         },
         { status: upstream.status >= 400 ? upstream.status : 502 },
       );
+      return auth.kind === "live" ? withSessionCookies(empty, auth.token, auth.refreshed) : empty;
     }
 
-    return new NextResponse(body, {
+    const proxied = new NextResponse(body, {
       status: upstream.status,
       headers: {
         "content-type": upstream.headers.get("content-type") ?? "application/json",
@@ -369,6 +437,7 @@ async function proxy(request: NextRequest, path: string) {
           : {}),
       },
     });
+    return auth.kind === "live" ? withSessionCookies(proxied, auth.token, auth.refreshed) : proxied;
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "AbortError";
     return NextResponse.json(
