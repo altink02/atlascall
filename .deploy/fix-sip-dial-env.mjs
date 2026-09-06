@@ -62,5 +62,11 @@ async function upsert(k, v) {
 }
 
 await upsert("SIP_TRANSPORT", "tcp");
-await upsert("SIP_CALLER_ID", "");
+
+// Empty string is rejected by Render — delete the var so account default CLI applies.
+const del = await fetch(`${API}/env-vars/${encodeURIComponent("SIP_CALLER_ID")}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${key}` },
+});
+console.log("DELETE SIP_CALLER_ID", del.status);
 console.log("Done. Redeploy to apply.");
