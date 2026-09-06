@@ -144,6 +144,10 @@ export class EntitlementService {
           select: { id: true },
         });
         for (const admin of admins) {
+          const prefs = await prisma.notificationPreference.findUnique({
+            where: { userId: admin.id },
+          });
+          if (prefs && !prefs.quotaAlerts) continue;
           await prisma.notification
             .create({
               data: {

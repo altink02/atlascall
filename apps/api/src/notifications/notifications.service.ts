@@ -1,7 +1,38 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaClient, NotificationType } from '@prisma/client';
+import { z } from 'zod';
 
 const prisma = new PrismaClient();
+
+export type NotificationPrefs = {
+  callbacks: boolean;
+  campaignAlerts: boolean;
+  supportReplies: boolean;
+  billingAlerts: boolean;
+  quotaAlerts: boolean;
+  importAlerts: boolean;
+  systemAlerts: boolean;
+};
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  callbacks: true,
+  campaignAlerts: true,
+  supportReplies: true,
+  billingAlerts: true,
+  quotaAlerts: true,
+  importAlerts: true,
+  systemAlerts: true,
+};
+
+export const NotificationPrefsSchema = z.object({
+  callbacks: z.boolean(),
+  campaignAlerts: z.boolean(),
+  supportReplies: z.boolean(),
+  billingAlerts: z.boolean(),
+  quotaAlerts: z.boolean(),
+  importAlerts: z.boolean(),
+  systemAlerts: z.boolean(),
+});
 
 type CreateNotificationInput = {
   userId: string;
@@ -13,9 +44,79 @@ type CreateNotificationInput = {
   metadata?: Record<string, unknown>;
 };
 
+function prefKeyForType(type: NotificationType): keyof NotificationPrefs {
+  switch (type) {
+    case 'callback_due':
+    case 'callback_missed':
+      return 'callbacks';
+    case 'campaign_state':
+      return 'campaignAlerts';
+    case 'support_reply':
+      return 'supportReplies';
+    case 'billing_low_balance':
+      return 'billingAlerts';
+    case 'quota_warning':
+      return 'quotaAlerts';
+    case 'import_complete':
+    case 'import_failed':
+      return 'importAlerts';
+    case 'webhook_failed':
+    case 'system':
+    default:
+      return 'systemAlerts';
+  }
+}
+
 @Injectable()
 export class NotificationsService {
+  async getPreferences(userId: string): Promise<NotificationPrefs> {
+    const row = await prisma.notificationPreference.findUnique({ where: { userId } });
+    if (!row) return { ...DEFAULT_PREFS };
+    return {
+      callbacks: row.callbacks,
+      campaignAlerts: row.campaignAlerts,
+      supportReplies: row.supportReplies,
+      billingAlerts: row.billingAlerts,
+      quotaAlerts: row.quotaAlerts,
+      importAlerts: row.importAlerts,
+      systemAlerts: row.systemAlerts,
+    };
+  }
+
+  async setPreferences(userId: string, prefs: NotificationPrefs) {
+    const parsed = NotificationPrefsSchema.safeParse(prefs);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.errors.map((e) => e.message).join('; '),
+      });
+    }
+    const row = await prisma.notificationPreference.upsert({
+      where: { userId },
+      create: { userId, ...parsed.data },
+      update: parsed.data,
+    });
+    return {
+      callbacks: row.callbacks,
+      campaignAlerts: row.campaignAlerts,
+      supportReplies: row.supportReplies,
+      billingAlerts: row.billingAlerts,
+      quotaAlerts: row.quotaAlerts,
+      importAlerts: row.importAlerts,
+      systemAlerts: row.systemAlerts,
+    };
+  }
+
+  private async isTypeEnabled(userId: string, type: NotificationType): Promise<boolean> {
+    const prefs = await this.getPreferences(userId);
+    return prefs[prefKeyForType(type)];
+  }
+
   async create(input: CreateNotificationInput) {
+    const enabled = await this.isTypeEnabled(input.userId, input.type);
+    if (!enabled) {
+      return null;
+    }
     return prisma.notification.create({
       data: {
         userId: input.userId,

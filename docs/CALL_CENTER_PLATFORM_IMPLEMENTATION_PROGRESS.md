@@ -48,7 +48,7 @@
 | Wallet txn CSV | [x] | `GET /wallet/:orgId/transactions.csv` + Billing export |
 | Daily/monthly spend limits | [x] | Org fields + reserve/pre-auth enforce; Platform Clients form |
 | Sales honesty (no fake live data) | [x] | Live mode empty until Sales API exists |
-| Invoices | [ ] | Defer (wallet is source of truth); P2 |
+| Invoices | [x] | Moved to P2 (statements from wallet); done |
 
 ## P2 — next
 
@@ -65,6 +65,8 @@
 | Billing margin report | [x] | `reports/summary.margin` from CDR sell/buy; Reports → Margin & usage charges |
 | VIEWER role | [x] | Reports-only RBAC + create in Users/Platform; seats quota applies |
 | Team delegated quotas | [x] | `Team.maxAgents`; sum capped by org agent quota; add-member enforced |
+| Notification preferences | [x] | Server `NotificationPreference`; Settings UI; create gated by prefs |
+| Background job queue | [x] | `BackgroundJob` + worker polls webhook retries (no Redis required) |
 
 ## Seed accounts (created by `runSeed`)
 

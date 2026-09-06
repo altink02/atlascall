@@ -819,6 +819,51 @@ model Notification {
   @@index([organizationId, createdAt])
 }
 
+/// Per-user in-app notification preferences (server source of truth).
+model NotificationPreference {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  callbacks       Boolean  @default(true)
+  campaignAlerts  Boolean  @default(true)
+  supportReplies  Boolean  @default(true)
+  billingAlerts   Boolean  @default(true)
+  quotaAlerts     Boolean  @default(true)
+  importAlerts    Boolean  @default(true)
+  systemAlerts    Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
+}
+
+enum BackgroundJobStatus {
+  pending
+  processing
+  completed
+  failed
+  dead
+}
+
+/// DB-backed queue — worker polls without requiring Redis for P2.
+model BackgroundJob {
+  id           String              @id @default(cuid())
+  queue        String
+  jobType      String
+  payloadJson  Json
+  status       BackgroundJobStatus @default(pending)
+  attempts     Int                 @default(0)
+  maxAttempts  Int                 @default(5)
+  runAfter     DateTime            @default(now())
+  lockedAt     DateTime?
+  lockedBy     String?
+  lastError    String?
+  idempotencyKey String?           @unique
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  completedAt  DateTime?
+
+  @@index([status, runAfter, queue])
+  @@index([queue, jobType, status])
+}
+
 enum SupportTicketStatus {
   open
   answered

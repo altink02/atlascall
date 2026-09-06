@@ -9,6 +9,7 @@ import {
 import { PrismaClient, WalletTxnType } from "@prisma/client";
 import { can } from "@atlascall/rbac";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 
 const prisma = new PrismaClient();
 
@@ -56,6 +57,7 @@ export type WalletMutationInput = {
 export class WalletService {
   constructor(
     @Optional() @Inject(WebhooksService) private readonly webhooks?: WebhooksService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
 
   private assertPlatformBilling(role: string) {
@@ -303,8 +305,8 @@ export class WalletService {
       select: { id: true },
     });
     for (const admin of admins) {
-      await prisma.notification.create({
-        data: {
+      if (this.notifications) {
+        await this.notifications.create({
           userId: admin.id,
           organizationId,
           type: "billing_low_balance",
@@ -312,8 +314,20 @@ export class WalletService {
           body: `Available balance is €${(wallet.balanceCents / 100).toFixed(2)} (threshold €${(org.lowBalanceThresholdCents / 100).toFixed(2)}). Top up to avoid blocked outbound calls.`,
           href: "/app/billing",
           metadata: { balanceCents: wallet.balanceCents },
-        },
-      });
+        });
+      } else {
+        await prisma.notification.create({
+          data: {
+            userId: admin.id,
+            organizationId,
+            type: "billing_low_balance",
+            title: "Low wallet balance",
+            body: `Available balance is €${(wallet.balanceCents / 100).toFixed(2)} (threshold €${(org.lowBalanceThresholdCents / 100).toFixed(2)}). Top up to avoid blocked outbound calls.`,
+            href: "/app/billing",
+            metadata: { balanceCents: wallet.balanceCents },
+          },
+        });
+      }
     }
 
     const dayKey = new Date().toISOString().slice(0, 10);

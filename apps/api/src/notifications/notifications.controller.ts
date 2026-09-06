@@ -1,11 +1,18 @@
-import { Controller, Get, Patch, Param, UseGuards, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Param, Put, UseGuards, Inject } from '@nestjs/common';
 import { NotificationsService } from './notifications.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
 import { RequirePermissions } from '../auth/rbac.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 
-const NOTIFY_PERMS = ['agent.desktop', 'tenant.users.manage', 'ops.live.view', 'platform.tenants.manage'] as const;
+const NOTIFY_PERMS = [
+  'agent.desktop',
+  'tenant.users.manage',
+  'ops.live.view',
+  'platform.tenants.manage',
+  'reports.tenant',
+  'tenant.billing.view',
+] as const;
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -18,6 +25,26 @@ export class NotificationsController {
     return {
       success: true,
       data: await this.notifications.list(user.sub),
+      error: null,
+    };
+  }
+
+  @Get('preferences')
+  @RequirePermissions(...NOTIFY_PERMS)
+  async getPreferences(@CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.notifications.getPreferences(user.sub),
+      error: null,
+    };
+  }
+
+  @Put('preferences')
+  @RequirePermissions(...NOTIFY_PERMS)
+  async setPreferences(@CurrentUser() user: any, @Body() body: unknown) {
+    return {
+      success: true,
+      data: await this.notifications.setPreferences(user.sub, body as any),
       error: null,
     };
   }
