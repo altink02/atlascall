@@ -318,6 +318,72 @@ async function ensureDefaultScripta(orgId: string) {
   });
 }
 
+async function ensureDemoDialReadiness(orgId: string) {
+  const demoE164 = '+33158990001';
+  let did = await prisma.didNumber.findFirst({
+    where: { organizationId: orgId, e164: demoE164 },
+  });
+  if (!did) {
+    did = await prisma.didNumber.upsert({
+      where: { e164: demoE164 },
+      create: {
+        e164: demoE164,
+        country: 'FR',
+        kind: 'geographic',
+        regionLabel: 'Paris (demo)',
+        status: 'assigned',
+        monthlyPriceCents: 0,
+        provider: 'wholesale',
+        organizationId: orgId,
+      },
+      update: {
+        organizationId: orgId,
+        status: 'assigned',
+        provider: 'wholesale',
+      },
+    });
+  }
+
+  let cli = await prisma.callerId.findFirst({
+    where: { organizationId: orgId, e164: demoE164 },
+  });
+  if (!cli) {
+    cli = await prisma.callerId.create({
+      data: {
+        organizationId: orgId,
+        e164: demoE164,
+        label: 'Demo Paris CLI',
+        enabled: true,
+        isDefault: true,
+      },
+    });
+  } else if (!cli.enabled || !cli.isDefault) {
+    cli = await prisma.callerId.update({
+      where: { id: cli.id },
+      data: { enabled: true, isDefault: true },
+    });
+  }
+
+  const campaign = await prisma.campaign.findFirst({
+    where: { organizationId: orgId, name: 'FR B2B Sales — Paris' },
+  });
+  if (!campaign) return { didId: did.id, callerIdId: cli.id, campaignId: null as string | null };
+
+  // Demo campaign stays dialable any day/hour so seed E2E and support can verify outbound.
+  const updated = await prisma.campaign.update({
+    where: { id: campaign.id },
+    data: {
+      phoneNumberId: did.id,
+      callerIdId: cli.id,
+      callingHoursStart: '00:00',
+      callingHoursEnd: '23:59',
+      workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      state: campaign.state === 'draft' ? 'ready' : campaign.state,
+    },
+  });
+  return { didId: did.id, callerIdId: cli.id, campaignId: updated.id };
+}
+
 async function ensureDemoData(orgId: string) {
   const agent = await prisma.user.findFirst({ where: { email: 'agent@demo-atlascall.io' } });
   const script = await prisma.script.findFirst({ where: { organizationId: orgId, published: true } });
@@ -335,12 +401,26 @@ async function ensureDemoData(orgId: string) {
         state: 'ready',
         maxAttempts: 3,
         leadCount: 3,
+        callingHoursStart: '00:00',
+        callingHoursEnd: '23:59',
+        workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
       },
     });
     await prisma.campaignAgent.create({
       data: { campaignId: campaign.id, agentId: agent.id },
     });
+  } else {
+    const linked = await prisma.campaignAgent.findFirst({
+      where: { campaignId: campaign.id, agentId: agent.id },
+    });
+    if (!linked) {
+      await prisma.campaignAgent.create({
+        data: { campaignId: campaign.id, agentId: agent.id },
+      });
+    }
   }
+
+  await ensureDemoDialReadiness(orgId);
 
   const leads = [
     { firstName: 'Camille', lastName: 'Dupont', company: 'Nord Soft', phone: '+33611000001' },

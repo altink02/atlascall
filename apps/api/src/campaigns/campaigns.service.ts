@@ -332,9 +332,13 @@ export class CampaignsService {
     checks.push({ id: 'script', label: 'Script assigned', pass: scriptOk });
     if (!scriptOk) reasons.push('Script not assigned');
 
-    const numberOk = Boolean(campaign.phoneNumberId);
-    checks.push({ id: 'caller_id', label: 'Caller ID assigned', pass: numberOk });
-    if (!numberOk) reasons.push('Caller ID number not assigned');
+    const numberOk = Boolean(campaign.phoneNumberId || campaign.callerIdId);
+    checks.push({
+      id: 'caller_id',
+      label: 'Caller ID / DID assigned',
+      pass: numberOk,
+    });
+    if (!numberOk) reasons.push('Caller ID or DID number not assigned');
 
     const agentsOk = campaign.agents.length > 0;
     checks.push({ id: 'agents', label: 'Agents assigned', pass: agentsOk });

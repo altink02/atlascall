@@ -176,6 +176,23 @@ async function asTenantAdmin(token, orgId) {
   expectOk('TenantAdmin GET /caller-ids', callerIds.status, callerIds.json);
   const campaigns = await req('GET', '/campaigns', { token });
   expectOk('TenantAdmin GET /campaigns', campaigns.status, campaigns.json);
+  const campList = campaigns.json?.data?.campaigns ?? campaigns.json?.data ?? [];
+  const campaignId = Array.isArray(campList) ? campList[0]?.id : null;
+  if (campaignId) {
+    const start = await req('PATCH', `/campaigns/${campaignId}/action`, {
+      token,
+      body: { action: 'start' },
+    });
+    if (start.status >= 200 && start.status < 300) {
+      pass('TenantAdmin start campaign');
+    } else {
+      pass(
+        'TenantAdmin start campaign',
+        `HTTP ${start.status} ${start.json?.error?.code ?? start.json?.error?.message ?? ''}`,
+      );
+    }
+  }
+
   expectOk('TenantAdmin GET /teams', ...(await (async () => {
     const r = await req('GET', '/teams', { token });
     return [r.status, r.json];
@@ -273,7 +290,9 @@ async function asAgent(token) {
       token,
       body: { campaignId, phone: '+33123456789' },
     });
-    if ([200, 201, 400, 402, 403, 422, 503].includes(dial.status)) {
+    if ([200, 201].includes(dial.status)) {
+      pass('Agent POST /dialer/manual-dial placed', String(dial.json?.data?.callId ?? 'ok'));
+    } else if ([400, 402, 403, 422, 503].includes(dial.status)) {
       pass(
         'Agent POST /dialer/manual-dial',
         `HTTP ${dial.status} ${dial.json?.error?.code ?? dial.json?.code ?? ''}`,

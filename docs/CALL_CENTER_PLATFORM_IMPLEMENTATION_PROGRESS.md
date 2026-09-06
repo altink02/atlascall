@@ -79,6 +79,7 @@
 | SMTP email + password reset | [x] | nodemailer `EmailService`; `email.smtp` live; forgot/reset password; low-balance email |
 | Email user invites | [x] | `inviteByEmail` create + resend-invite; set-password link (72h); SMTP required |
 | Sales CRM (deals + products) | [x] | `/sales` API + UI; tenant-scoped via lead org; `sales_crm` flag |
+| Demo dial readiness | [x] | Seed/repair CLI+DID; campaign accepts callerId OR DID; 24/7 demo schedule |
 
 ## Seed accounts (created by `runSeed`)
 
