@@ -39,9 +39,14 @@ export function MediaDiagnosticsPanel() {
   const runMicTest = useCallback(async () => {
     patch("secure", secureContext() ? "pass" : "fail", secureContext() ? "Secure context OK" : "HTTPS required for getUserMedia");
     const md = navigator.mediaDevices;
-    patch("mediaDevices", md?.getUserMedia ? "pass" : "fail", md ? "mediaDevices present" : "mediaDevices missing");
+    const canGetUserMedia = Boolean(md);
+    patch(
+      "mediaDevices",
+      canGetUserMedia ? "pass" : "fail",
+      canGetUserMedia ? "mediaDevices present" : "mediaDevices missing",
+    );
 
-    if (!md?.getUserMedia) {
+    if (!md) {
       patch("permission", "fail", "Cannot query without mediaDevices");
       patch("capture", "fail", "Unavailable");
       return;
