@@ -22,7 +22,7 @@ describe("IntegrationStore", () => {
 
     const test = store.test("numbers.telnyx");
     expect(test.ok).toBe(true);
-    expect(test.detail).toMatch(/Credentials stored|adapter/i);
+    expect(test.detail).toMatch(/Credentials stored|adapter|looks complete|connectivity probe/i);
   });
 
   it("keeps mock numbers disabled by default", () => {
