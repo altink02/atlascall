@@ -19,9 +19,8 @@ export type ProviderFactoryInput = {
 function mockAllowed(explicit?: boolean): boolean {
   if (explicit === true) return true;
   if (explicit === false) return false;
-  if (process.env.ALLOW_MOCK_TELEPHONY === "true") return true;
-  if (process.env.NODE_ENV === "production") return false;
-  return true;
+  // Never default to mock — even in development — without explicit opt-in.
+  return process.env.ALLOW_MOCK_TELEPHONY === "true";
 }
 
 /** Create a telephony provider instance from a type + config (no hardcoded UI coupling). */

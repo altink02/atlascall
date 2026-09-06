@@ -189,14 +189,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       return { provider: trunk, sip: trunk, name: type };
     }
 
+    // Unknown integration types never silently mock — opt-in only.
+    const allowMock = process.env.ALLOW_MOCK_TELEPHONY === "true";
     return {
-      provider: process.env.ALLOW_MOCK_TELEPHONY === "true" || process.env.NODE_ENV !== "production"
-        ? new MockTelephonyProvider()
-        : new UnconfiguredTelephonyProvider(),
-      name:
-        process.env.ALLOW_MOCK_TELEPHONY === "true" || process.env.NODE_ENV !== "production"
-          ? "mock"
-          : "unconfigured",
+      provider: allowMock ? new MockTelephonyProvider() : new UnconfiguredTelephonyProvider(),
+      name: allowMock ? "mock" : "unconfigured",
     };
   }
 

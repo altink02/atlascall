@@ -136,6 +136,17 @@ export async function bootstrapSeed(_app: INestApplication): Promise<void> {
     }
   }
 
+  const allowDemoRepair =
+    process.env.ALLOW_DEMO_OUTBOUND_REPAIR === 'true' ||
+    process.env.SEED_ON_START === 'true' ||
+    process.env.NODE_ENV !== 'production';
+  if (!allowDemoRepair) {
+    console.log(
+      '[bootstrap] Skipping demo outbound repair (set ALLOW_DEMO_OUTBOUND_REPAIR=true or SEED_ON_START=true to enable).',
+    );
+    return;
+  }
+
   try {
     await repairDemoOutboundIfPresent();
   } catch (err) {

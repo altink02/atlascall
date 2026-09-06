@@ -19,7 +19,13 @@ export const TEST_CALL_TERMINAL_PHASES = new Set([
 type PollOptions = {
   callId: string;
   /** Return false to stop the loop. */
-  onStatus: (status: string, payload: { detail?: string | null }) => boolean | void;
+  onStatus: (
+    status: string,
+    payload: {
+      detail?: string | null;
+      diagnostic?: { message?: string; operatorAction?: string } | null;
+    },
+  ) => boolean | void;
   intervalMs?: number;
   signal?: AbortSignal;
 };
@@ -53,7 +59,11 @@ export async function pollTestCallStatus(options: PollOptions): Promise<void> {
       }
 
       const json = (await res.json().catch(() => null)) as {
-        data?: { status?: string; detail?: string | null };
+        data?: {
+          status?: string;
+          detail?: string | null;
+          diagnostic?: { message?: string; operatorAction?: string } | null;
+        };
       } | null;
       const status = json?.data?.status?.trim();
       if (!status) {
@@ -62,7 +72,10 @@ export async function pollTestCallStatus(options: PollOptions): Promise<void> {
       }
 
       delay = intervalMs;
-      const cont = onStatus(status, { detail: json?.data?.detail ?? null });
+      const cont = onStatus(status, {
+        detail: json?.data?.detail ?? null,
+        diagnostic: json?.data?.diagnostic ?? null,
+      });
       if (cont === false || TEST_CALL_TERMINAL_PHASES.has(status)) return;
       if (!TEST_CALL_SETUP_PHASES.has(status)) return;
 

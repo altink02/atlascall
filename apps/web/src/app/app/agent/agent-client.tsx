@@ -23,6 +23,7 @@ import {
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
 import { AgentNotes } from "@/components/agent-notes";
 import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
+import { formatDialError } from "@/lib/telephony/format-dial-error";
 import {
   dispositionForUnansweredStatus,
   isAnsweredTelephonyStatus,
@@ -142,6 +143,7 @@ function CallControls({
   onHold,
   onTransfer,
   onDtmf,
+  mediaUnsupported,
   dict,
 }: {
   callState: CallState;
@@ -153,6 +155,8 @@ function CallControls({
   onHold: () => void;
   onTransfer: () => void;
   onDtmf: () => void;
+  /** LIVE signaling-only: transfer/DTMF have no media path. */
+  mediaUnsupported?: boolean;
   dict: Dictionary;
 }) {
   const ui = dict.agentUi;
@@ -223,7 +227,8 @@ function CallControls({
               className={styles.callButtonSecondary}
               onClick={onTransfer}
               type="button"
-              disabled={callState !== "connected"}
+              disabled={mediaUnsupported || callState !== "connected"}
+              title={mediaUnsupported ? ui.transferSoon : undefined}
             >
               <IconTransfer className={styles.btnIcon} />
               <span>{ui.transfer}</span>
@@ -232,7 +237,8 @@ function CallControls({
               className={styles.callButtonSecondary}
               onClick={onDtmf}
               type="button"
-              disabled={callState !== "connected"}
+              disabled={mediaUnsupported || callState !== "connected"}
+              title={mediaUnsupported ? ui.dtmfSoon : undefined}
             >
               <IconKeypad className={styles.btnIcon} />
               <span>{ui.dtmf}</span>
@@ -764,10 +770,28 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       callId,
       signal: ac.signal,
       intervalMs: 2500,
-      onStatus: (status) => {
+      onStatus: (status, payload) => {
         if (isAnsweredTelephonyStatus(status)) {
           callAnsweredRef.current = true;
           setCallState("connected");
+          return false;
+        }
+        if (status === "failed") {
+          notify(
+            formatDialError(
+              { data: { detail: payload.detail, diagnostic: payload.diagnostic } },
+              ui.phoneError,
+            ),
+            "error",
+          );
+          void refreshTrunkStatus();
+          if (!callAnsweredRef.current) {
+            void autoWrapUnanswered(callId, "no_answer");
+          } else {
+            setCallState("idle");
+            setPhoneStatus("connected");
+            setCurrentCallId(null);
+          }
           return false;
         }
         const unanswered = dispositionForUnansweredStatus(status);
@@ -775,7 +799,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
           void autoWrapUnanswered(callId, unanswered);
           return false;
         }
-        if (status === "failed" || status === "ended" || status === "completed") {
+        if (status === "ended" || status === "completed") {
           setCallState("idle");
           setPhoneStatus("connected");
           setCurrentCallId(null);
@@ -848,6 +872,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     lead?: Record<string, unknown>;
     callId?: string;
     status?: string;
+    detail?: string | null;
+    diagnostic?: { message?: string; operatorAction?: string } | null;
   }) => {
     if (data?.blocked) {
       notify(data.reasons?.join(", ") ?? "Blocked", "error");
@@ -877,8 +903,12 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     } else if (status === "ended" || status === "failed" || status === "completed") {
       const callId = data?.call?.id ?? data?.callId;
       setCallState("idle");
-      if (callId && status === "failed") {
-        void autoWrapUnanswered(callId, "no_answer");
+      if (status === "failed") {
+        notify(formatDialError({ data }, ui.phoneError), "error");
+        void refreshTrunkStatus();
+        if (callId) {
+          void autoWrapUnanswered(callId, "no_answer");
+        }
       }
     } else {
       setCallState("ringing");
@@ -919,7 +949,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.data) {
-          notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
+          notify(formatDialError(json, ui.phoneError), "error");
           setCallState("idle");
           void refreshTrunkStatus();
           return;
@@ -936,7 +966,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
-        notify(json?.error?.message ?? ui.phoneError, "error");
+        notify(formatDialError(json, ui.phoneError), "error");
         setCallState("idle");
         void refreshTrunkStatus();
         return;
@@ -992,7 +1022,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.success) {
-          notify(json?.error?.message ?? ui.phoneError, "error");
+          notify(formatDialError(json, ui.phoneError), "error");
           setCallState("idle");
           void refreshTrunkStatus();
           throw new Error("dial_failed");
@@ -1008,7 +1038,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.data) {
-        notify(json?.error?.message ?? json?.error ?? ui.phoneError, "error");
+        notify(formatDialError(json, ui.phoneError), "error");
         setCallState("idle");
         void refreshTrunkStatus();
         throw new Error("dial_failed");
@@ -1413,6 +1443,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               onHold={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")}
               onTransfer={() => notify(ui.transferSoon, "info")}
               onDtmf={() => notify(ui.dtmfSoon, "info")}
+              mediaUnsupported={authMode === "real"}
               dict={dict}
             />
             ) : null}

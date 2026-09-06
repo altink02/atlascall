@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "../src/index.js";
 
 describe("parseEnv", () => {
-  it("defaults to mock telephony and fail-closed compliance", () => {
+  it("defaults to unconfigured telephony and fail-closed compliance", () => {
     const env = parseEnv({
       SESSION_SECRET: "x".repeat(32),
     });
-    expect(env.TELEPHONY_PROVIDER).toBe("mock");
+    expect(env.TELEPHONY_PROVIDER).toBe("unconfigured");
     expect(env.COMPLIANCE_FAIL_CLOSED).toBe(true);
     expect(env.APP_NAME).toBe("AtlasCall");
   });

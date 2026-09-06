@@ -1,6 +1,7 @@
 # LIVE Mode Fake Feature Audit
 
 **Created:** 2026-09-06  
+**Updated:** 2026-09-06  
 **Companion:** `docs/CURRENT_SYSTEM_AUDIT.md`  
 **Rule:** Demo may simulate. LIVE (`authMode=real` + production API) must not pretend.
 
@@ -11,58 +12,46 @@
 | Layer | Quality |
 |-------|---------|
 | Web UI demo branches (`authMode !== "real"`) | Mostly well gated |
-| Softphone simulation | Gated by `allowSoftphoneSimulation` (demo only) — default prop risk if omitted |
-| **Server defaults** | **Weak** — mock telephony, silent recordings, seed repair |
-| Agent honesty | **Weak** — default/reconnect “connected” |
+| Softphone simulation | Gated by `allowSoftphoneSimulation` (demo only) |
+| Server defaults | Fail-closed mock / unconfigured unless `ALLOW_MOCK_TELEPHONY` |
+| Agent honesty | Trunk-ready label; dial errors surface `operatorAction` |
+| Recordings | `hasAudio` / stream fail-closed |
+| Notes / Scripts | API SoT in LIVE |
 
 ---
 
 ## Findings
 
-| FILE | PATTERN | LIVE RISK | ACTION |
-|------|---------|-----------|--------|
-| `apps/api/src/telephony/telephony.service.ts` | Default/fallback MockTelephonyProvider | **high** | Fail closed in production unless `ALLOW_MOCK_TELEPHONY=true` |
-| `packages/config/src/index.ts` | `TELEPHONY_PROVIDER` default `mock` | **high** | Default `unconfigured` / require explicit |
-| `packages/telephony/src/provider-registry.ts` | Unknown type → mock | **high** | Throw / reject |
-| `packages/telephony/src/mock-provider.ts` | Simulated placeCall | **high** | Label TEST MODE; block in prod gate |
-| `apps/api/src/recordings/recordings.service.ts` | silentWav + hasAudio true | **high** | hasAudio only if file exists |
-| `packages/telephony/src/twilio-provider.ts` | demo.twilio.com TwiML default | **high** | Require explicit TwiML URL |
-| `apps/api/src/seed/*` | SEED_ON_START / demo repair | **high** | Prod off by default |
-| `apps/web/.../agent-client.tsx` | Reconnect / default connected | **high** | Health-driven status |
-| `apps/web/.../agent-client.tsx` | Demo lead/KPI first paint | **med** | Empty loading state |
-| `apps/web/src/components/agent-notes.tsx` | localStorage SoT | **med** | API persist or label device-only |
-| `apps/web/.../scripts` + `scripta.ts` | LIVE fallback localStorage | **med** | Fail closed |
-| `apps/web/.../live-client.tsx` | Listen/Coach/Transfer no-ops | **med** | Disable + NOT_SUPPORTED |
-| `apps/api/.../billing.controller.ts` | public entitlements/demo | **med** | Protect or remove |
-| `apps/api/.../numbers.service.ts` | MockNumberProvider | **med** | Explicit ALLOW_DEMO_NUMBERS only |
-| Dialer/Autodialer/Reports demo timers & KPIs | setTimeout / hardcoded | **low** | Keep demo-only (already gated) |
+| FILE | PATTERN | LIVE RISK | ACTION | STATUS |
+|------|---------|-----------|--------|--------|
+| `apps/api/src/telephony/telephony.service.ts` | Default/fallback Mock | high | Opt-in `ALLOW_MOCK_TELEPHONY` only | Done |
+| `packages/config` | TELEPHONY_PROVIDER default | high | Default `unconfigured` | Done |
+| `packages/telephony/src/provider-registry.ts` | Unknown → mock | high | Throw; mock opt-in only | Done |
+| `apps/api/src/recordings/recordings.service.ts` | silentWav + hasAudio | high | File-backed only | Done |
+| `packages/telephony/src/twilio-provider.ts` | demo TwiML | high | Require TwiML URL | Done |
+| `apps/api/src/bootstrap-seed.ts` | demo outbound repair | high | Prod off unless `ALLOW_DEMO_OUTBOUND_REPAIR` / `SEED_ON_START` | Done |
+| `apps/web/.../agent-client.tsx` | phone status / transfer | med | Health-gated; Transfer/DTMF NOT_SUPPORTED | Done |
+| `apps/web/.../agent-client.tsx` | dial errors | med | Show diagnostic.operatorAction | Done |
+| `apps/web/.../notes` / scripts | localStorage SoT | med | API / fail-closed | Done |
+| `apps/web/.../live-client.tsx` | Listen/Coach no-ops | med | Disabled unsupported | Done |
 
 ---
 
-## Top 15 isolation targets
+## Remaining (not fake — real blockers)
 
-1. Production refuse mock telephony without opt-in  
-2. No silent boot fallback to mock when SIP configured  
-3. Provider registry never silently mocks unknown types  
-4. Recordings honesty  
-5. Twilio TwiML required  
-6. Agent phone status from health  
-7. Disable SEED_ON_START in production  
-8. Disable demo dial repair in production  
-9. Numbers mock opt-in only  
-10. Remove/protect entitlements/demo  
-11. Agent empty first paint  
-12. Hide unsupported live wall actions  
-13. Notes API or explicit device-only  
-14. Scripts fail closed on API error  
-15. Softphone default authMode fail-closed  
+1. CommPeak INVITE → SIP 503 (carrier portal: Failed SIP Calls, Allowed CLI, tech prefix, plan)
+2. Agent talk path / media bridge (`docs/MEDIA_BRIDGE_ARCHITECTURE.md`)
+3. Doctor panel richer SIP/media diagnostics
+4. Durable multi-instance live call map (Redis) if scaling API
 
 ---
 
 ## Status
 
-- [x] Audit written  
-- [ ] Production mock gate implemented  
-- [ ] Recordings honesty  
-- [ ] Agent phone status honesty  
-- [ ] Remaining items tracked in CURRENT_SYSTEM_AUDIT execution plan  
+- [x] Audit written
+- [x] Production mock gate (constructor + unknown integration + registry)
+- [x] Recordings honesty
+- [x] Agent phone status honesty + trunk-ready label
+- [x] Demo outbound repair gated in production
+- [x] Dial UI surfaces operatorAction
+- [x] Remaining items tracked in CURRENT_SYSTEM_AUDIT execution plan

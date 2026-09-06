@@ -132,7 +132,7 @@ UI (agent / autodialer / Dialer)
 
 ## 4. Fake / demo leakage (summary)
 
-See also upcoming `docs/LIVE_MODE_FAKE_FEATURE_AUDIT.md` (detailed file list).
+See also `docs/LIVE_MODE_FAKE_FEATURE_AUDIT.md` (detailed file list).
 
 **Must isolate or remove from LIVE:**
 
