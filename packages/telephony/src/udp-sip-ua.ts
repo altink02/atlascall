@@ -71,7 +71,8 @@ export class UdpSipUaClient implements SipUaClient {
   }
 
   private inviteTimeoutMs(): number {
-    return this.config.inviteTimeoutMs ?? 30_000;
+    // Real PSTN ring time — do not stop at first 100 Trying.
+    return this.config.inviteTimeoutMs ?? 60_000;
   }
 
   async start(): Promise<void> {
@@ -128,13 +129,26 @@ export class UdpSipUaClient implements SipUaClient {
     this.started = false;
   }
 
-  private sendAsync(request: SipRequest, timeoutMs?: number): Promise<SipRequest> {
+  /**
+   * Wait for a final SIP response (>=200). Provisional 1xx (100/180/183)
+   * must not resolve — otherwise INVITE sticks forever after "100 Trying".
+   */
+  private sendUntilFinal(
+    request: SipRequest,
+    timeoutMs?: number,
+    onProvisional?: (response: SipRequest) => void,
+  ): Promise<SipRequest> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error("SIP_TIMEOUT: no response from registrar/proxy"));
+        reject(new Error("SIP_TIMEOUT: no final response from registrar/proxy"));
       }, timeoutMs ?? this.inviteTimeoutMs());
 
       sip.send(request, (response: SipRequest) => {
+        const status = Number((response as { status?: number }).status ?? 0);
+        if (status >= 100 && status < 200) {
+          onProvisional?.(response);
+          return;
+        }
         clearTimeout(timer);
         resolve(response);
       });
@@ -148,9 +162,14 @@ export class UdpSipUaClient implements SipUaClient {
       cseq?: number,
     ) => SipRequest,
     timeoutMs?: number,
+    onProvisional?: (response: SipRequest) => void,
   ): Promise<SipRequest> {
     let cseq = 1;
-    let response = await this.sendAsync(buildRequest(undefined, cseq), timeoutMs);
+    let response = await this.sendUntilFinal(
+      buildRequest(undefined, cseq),
+      timeoutMs,
+      onProvisional,
+    );
     const status = Number((response as { status?: number }).status ?? 0);
     if (status !== 401 && status !== 407) return response;
 
@@ -194,9 +213,10 @@ export class UdpSipUaClient implements SipUaClient {
       status === 407 ? "proxy-authorization" : "authorization";
     cseq += 1;
     // sip.js stringifier expects authorization as an array of auth objects.
-    response = await this.sendAsync(
+    response = await this.sendUntilFinal(
       buildRequest({ header: authHeader, value: [headerObject] }, cseq),
       timeoutMs,
+      onProvisional,
     );
     void headerString;
     return response;
@@ -328,11 +348,34 @@ export class UdpSipUaClient implements SipUaClient {
       content: sdp,
     });
 
+    const onProvisional = (provisional: SipRequest) => {
+      const code = Number((provisional as { status?: number }).status ?? 0);
+      const reason = String((provisional as { reason?: string }).reason ?? "");
+      this.log(`INVITE provisional ${code} ${reason}`);
+      this.emit({ type: "response", callId, code, reason });
+      const to = (provisional.headers as { to?: { params?: { tag?: string } } })?.to;
+      if (to?.params?.tag) {
+        const d = this.dialogs.get(callId);
+        if (d) d.toTag = to.params.tag;
+      }
+      this.emit({
+        type: "call_state",
+        callId,
+        phase: "ringing",
+        detail: `${code} ${reason}`.trim(),
+      });
+    };
+
     try {
-      const response = await this.withDigest("INVITE", build);
+      const response = await this.withDigest(
+        "INVITE",
+        build,
+        this.inviteTimeoutMs(),
+        onProvisional,
+      );
       const status = Number((response as { status?: number }).status ?? 0);
       const reason = String((response as { reason?: string }).reason ?? "");
-      this.log(`INVITE response ${status} ${reason}`);
+      this.log(`INVITE final ${status} ${reason}`);
       this.emit({ type: "response", callId, code: status, reason });
 
       const to = (response.headers as { to?: { params?: { tag?: string } } })?.to;
@@ -341,9 +384,6 @@ export class UdpSipUaClient implements SipUaClient {
         if (d) d.toTag = to.params.tag;
       }
 
-      if (status >= 100 && status < 200) {
-        this.emit({ type: "call_state", callId, phase: "ringing", detail: `${status} ${reason}` });
-      }
       if (status >= 200 && status < 300) {
         this.emit({ type: "call_state", callId, phase: "answered", detail: `${status} ${reason}` });
         // ACK is handled by sip stack for non-2xx; for 200 we should ACK — sip helper:
@@ -355,7 +395,7 @@ export class UdpSipUaClient implements SipUaClient {
               to: (response.headers as { to?: unknown }).to,
               from: (response.headers as { from?: unknown }).from,
               "call-id": callId,
-              cseq: { method: "ACK", seq: 1 },
+              cseq: { method: "ACK", seq: Number((response.headers as { cseq?: { seq?: number } })?.cseq?.seq ?? 1) },
               via: (response.headers as { via?: unknown }).via,
               "max-forwards": 70,
             },
@@ -385,7 +425,7 @@ export class UdpSipUaClient implements SipUaClient {
     const requestUri = `sip:${user}@${this.config.domain}:${this.config.port}`;
     this.log(`BYE callId=${callId}`);
     try {
-      await this.sendAsync({
+      await this.sendUntilFinal({
         method: "BYE",
         uri: requestUri,
         headers: {
@@ -409,7 +449,7 @@ export class UdpSipUaClient implements SipUaClient {
           ],
           "max-forwards": 70,
         },
-      });
+      }, 10_000);
     } finally {
       this.emit({ type: "call_state", callId, phase: "ended" });
       this.dialogs.delete(callId);

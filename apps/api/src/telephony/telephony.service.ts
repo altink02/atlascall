@@ -835,9 +835,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       (providerCallId ? this.live.get(providerCallId) : undefined);
 
     // SIP stack keys calls by provider UUID, not the DB cuid returned to the UI.
-    if (tracked?.sip && providerCallId) {
+    // After the DB/SIP id unify, callId itself is the SIP key once INVITE starts.
+    if (tracked?.sip) {
+      const sipKey = providerCallId ?? callId;
       try {
-        const phase = await tracked.sip.getSipCallStatus(providerCallId);
+        const phase = await tracked.sip.getSipCallStatus(sipKey);
         const mapped =
           phase === "initiating"
             ? "initiated"
@@ -854,6 +856,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
                 ...(phase === "ended" || phase === "failed"
                   ? { endedAt: new Date() }
                   : {}),
+                ...(!providerCallId ? { providerCallId: sipKey } : {}),
               },
             })
             .catch(() => undefined);
