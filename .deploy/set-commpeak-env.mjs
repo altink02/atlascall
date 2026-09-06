@@ -51,7 +51,7 @@ async function main() {
   upsert('SIP_PASSWORD', sipPass);
   upsert('SIP_DOMAIN', process.env.SIP_DOMAIN || 'sip.commpeak.com');
   upsert('SIP_PORT', process.env.SIP_PORT || '5060');
-  upsert('SIP_TRANSPORT', process.env.SIP_TRANSPORT || 'udp');
+  upsert('SIP_TRANSPORT', process.env.SIP_TRANSPORT || 'tcp');
   upsert('SIP_CHANNEL_LIMIT', process.env.SIP_CHANNEL_LIMIT || '1');
   upsert('SIP_WS_URL', process.env.SIP_WS_URL || 'wss://sip.commpeak.com:7443');
   upsert('SIP_CALLER_ID', process.env.SIP_CALLER_ID || sipUser);

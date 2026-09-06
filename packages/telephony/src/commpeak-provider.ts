@@ -93,8 +93,9 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
       await this.register();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      // Cloud hosts (e.g. Render) often block UDP SIP — retry once over TCP.
+      // Cloud hosts (e.g. Render) often block UDP SIP — retry once over TCP when dialing.
       if (
+        options?.strict &&
         this.config.transport === "udp" &&
         /SIP_TIMEOUT|no response/i.test(msg)
       ) {
@@ -108,8 +109,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
         } catch (e2) {
           const msg2 = e2 instanceof Error ? e2.message : String(e2);
           this.log(`connect: TCP fallback failed (${msg2})`);
-          if (options?.strict) throw e2 instanceof Error ? e2 : new Error(msg2);
-          return;
+          throw e2 instanceof Error ? e2 : new Error(msg2);
         }
       }
       this.log(`connect: register deferred (${msg})`);

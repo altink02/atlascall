@@ -82,8 +82,8 @@ export function loadSipProviderConfig(
   const password = env.SIP_PASSWORD ?? "";
   const domain = (env.SIP_DOMAIN ?? "sip.commpeak.com").trim();
   const port = Number(env.SIP_PORT ?? "5060");
-  const transport = ((env.SIP_TRANSPORT ?? "udp").trim().toLowerCase() ||
-    "udp") as SipTransport;
+  const transport = ((env.SIP_TRANSPORT ?? "tcp").trim().toLowerCase() ||
+    "tcp") as SipTransport;
   const channelLimit = Math.max(1, Number(env.SIP_CHANNEL_LIMIT ?? "1") || 1);
   const wsUrl = (env.SIP_WS_URL ?? "").trim() || undefined;
   const callerId = (env.SIP_CALLER_ID ?? "").trim() || undefined;
