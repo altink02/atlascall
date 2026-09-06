@@ -9,7 +9,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "dev": "tsx watch src/main.ts",
-    "start": "node dist/main.js",
+    "start": "prisma migrate deploy && node dist/main.js",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "test": "prisma generate && vitest run",
     "lint": "prisma generate && tsc -p tsconfig.json --noEmit"

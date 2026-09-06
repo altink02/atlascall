@@ -11,12 +11,14 @@ import { TelephonyService } from '../telephony/telephony.service.js';
 import { PreDialGateService } from '../compliance/pre-dial-gate.service.js';
 import { CallbacksService } from '../callbacks/callbacks.service.js';
 import { BillingService } from '../billing/billing.service.js';
+import { HopperLeaseService } from './hopper-lease.service.js';
 import {
   DialNextSchema,
   ManualDialSchema,
   DialerStateSchema,
   CompleteWrapUpSchema,
   SkipLeadSchema,
+  RenewLeaseSchema,
 } from './dto/dialer.dto.js';
 import { resolveCallbackDue } from '../common/callback-time.js';
 
@@ -36,6 +38,7 @@ export class DialerService {
     private readonly preDial: PreDialGateService,
     private readonly callbacks: CallbacksService,
     private readonly billing: BillingService,
+    private readonly hopper: HopperLeaseService,
   ) {}
 
   async setPresence(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
@@ -96,25 +99,19 @@ export class DialerService {
       throw new ForbiddenException({ code: 'NOT_ASSIGNED', message: 'Not assigned to campaign' });
     }
 
-    const entry = await prisma.dialerHopperEntry.findFirst({
-      where: {
-        campaignId,
-        lockedByAgent: null,
-      },
-      orderBy: { priority: 'asc' },
-    });
-
-    if (!entry) {
+    const claim = await this.hopper.claimNext(campaignId, userId);
+    if (!claim) {
       return { lead: null, message: 'Queue empty' };
     }
 
-    await prisma.dialerHopperEntry.update({
-      where: { id: entry.id },
-      data: { lockedByAgent: userId, lockedAt: new Date() },
-    });
-
-    const lead = await prisma.lead.findUnique({ where: { id: entry.leadId } });
-    return { lead, hopperEntryId: entry.id, campaign };
+    const lead = await prisma.lead.findUnique({ where: { id: claim.leadId } });
+    return {
+      lead,
+      hopperEntryId: claim.entryId,
+      leaseToken: claim.leaseToken,
+      leaseExpiresAt: claim.leaseExpiresAt.toISOString(),
+      campaign,
+    };
   }
 
   async dialNext(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
@@ -232,9 +229,17 @@ export class DialerService {
 
     if (!gate.ok) {
       if (unlockHopperOnFail) {
-        await prisma.dialerHopperEntry.deleteMany({
-          where: { campaignId: campaign.id, leadId: lead.id },
-        });
+        // Transient / compliance blocks unlock (do not delete) so another cycle can retry.
+        // Permanent DNC / consent withdrawal removes the lead from the hopper.
+        const permanent =
+          gate.code === 'DNC_SUPPRESSED' ||
+          gate.code === 'MISSING_REQUIRED_CONSENT' ||
+          gate.codes.includes('DNC_SUPPRESSED');
+        if (permanent) {
+          await this.hopper.remove(campaign.id, lead.id);
+        } else {
+          await this.hopper.release(campaign.id, lead.id, userId, { bumpPriority: 3 });
+        }
       }
       return {
         blocked: true,
@@ -394,10 +399,7 @@ export class DialerService {
         data: { status: 'failed', endedAt: new Date() },
       });
       if (unlockHopperOnFail) {
-        await prisma.dialerHopperEntry.updateMany({
-          where: { campaignId: campaign.id, leadId: lead.id },
-          data: { lockedByAgent: null, lockedAt: null },
-        });
+        await this.hopper.release(campaign.id, lead.id, userId, { bumpPriority: 2 });
       }
       const message = err instanceof Error ? err.message : 'Telephony error';
       if (message.includes('TELEPHONY_UNHEALTHY') || message.includes('not configured')) {
@@ -490,15 +492,9 @@ export class DialerService {
     if (call.campaignId && call.leadId) {
       const unanswered = data.disposition === 'no_answer' || data.disposition === 'busy';
       if (unanswered) {
-        // Keep in hopper for retry — unlock so the next agent/cycle can pick it up.
-        await prisma.dialerHopperEntry.updateMany({
-          where: { campaignId: call.campaignId, leadId: call.leadId },
-          data: { lockedByAgent: null, lockedAt: null, priority: { increment: 5 } },
-        });
+        await this.hopper.release(call.campaignId, call.leadId, userId, { bumpPriority: 5 });
       } else {
-        await prisma.dialerHopperEntry.deleteMany({
-          where: { campaignId: call.campaignId, leadId: call.leadId },
-        });
+        await this.hopper.remove(call.campaignId, call.leadId);
       }
     }
 
@@ -524,12 +520,39 @@ export class DialerService {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
     }
 
-    await prisma.dialerHopperEntry.updateMany({
-      where: { campaignId, leadId, lockedByAgent: userId },
-      data: { lockedByAgent: null, lockedAt: null, priority: { increment: 10 } },
-    });
+    await this.hopper.release(campaignId, leadId, userId, { bumpPriority: 10 });
 
     return { skipped: true, leadId, campaignId };
+  }
+
+  async renewLease(userId: string, userOrgId: string | null, userRole: string, dto: unknown) {
+    const { campaignId, leadId, leaseToken } = RenewLeaseSchema.parse(dto);
+    if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+
+    const ok = await this.hopper.renew(campaignId, leadId, userId, leaseToken);
+    if (!ok) {
+      throw new BadRequestException({
+        code: 'LEASE_NOT_HELD',
+        message: 'Hopper lease expired or not held by this agent.',
+      });
+    }
+    return { renewed: true, campaignId, leadId };
+  }
+
+  async expireStaleLeases(campaignId: string, userOrgId: string | null, userRole: string) {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Campaign not found' });
+    if (userRole !== 'PLATFORM_SUPER_ADMIN' && campaign.organizationId !== userOrgId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+    }
+    const released = await this.hopper.expireStaleLeases(campaignId);
+    return { released };
   }
 
   async pauseQueue(campaignId: string, userOrgId: string | null, userRole: string) {

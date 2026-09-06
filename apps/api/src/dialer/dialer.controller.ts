@@ -70,6 +70,26 @@ export class DialerController {
     };
   }
 
+  @Post('lease/renew')
+  @RequirePermissions('agent.autodial', 'agent.desktop')
+  async renewLease(@CurrentUser() user: any, @Body() body: unknown) {
+    return {
+      success: true,
+      data: await this.dialer.renewLease(user.sub, user.orgId, user.role, body),
+      error: null,
+    };
+  }
+
+  @Post('campaigns/:id/expire-leases')
+  @RequirePermissions('tenant.campaigns.manage', 'agent.autodial')
+  async expireLeases(@Param('id') id: string, @CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.dialer.expireStaleLeases(id, user.orgId, user.role),
+      error: null,
+    };
+  }
+
   @Patch('campaigns/:id/pause')
   @RequirePermissions('tenant.campaigns.manage', 'agent.autodial')
   async pause(@Param('id') id: string, @CurrentUser() user: any) {

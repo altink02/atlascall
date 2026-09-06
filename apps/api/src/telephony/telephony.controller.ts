@@ -201,4 +201,25 @@ export class TelephonyController {
     const result = await this.telephony.testConnection(integrationId);
     return { success: true, data: result };
   }
+
+  /**
+   * Media bridge join — NOT IMPLEMENTED.
+   * Returns structured NOT_SUPPORTED so LIVE UI never pretends agents can talk.
+   * See docs/MEDIA_BRIDGE_ARCHITECTURE.md.
+   */
+  @Post("calls/:callId/media-session")
+  @RequirePermissions("agent.desktop", "agent.dial", "agent.autodial")
+  mediaSession(@Param("callId") callId: string) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        code: "NOT_SUPPORTED",
+        message:
+          "Media bridge is not implemented. Agent mic cannot join the SIP call yet. See MEDIA_BRIDGE_ARCHITECTURE.md.",
+        callId,
+        status: "MEDIA_UNAVAILABLE",
+      },
+    };
+  }
 }

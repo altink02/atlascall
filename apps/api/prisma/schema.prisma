@@ -984,18 +984,23 @@ model LeadNote {
 }
 
 model DialerHopperEntry {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   campaignId     String
   leadId         String
-  priority       Int      @default(0)
+  priority       Int       @default(0)
   lockedByAgent  String?
   lockedAt       DateTime?
-  createdAt      DateTime @default(now())
+  /// Soft lease end — expired leases are reclaimable by any ready agent.
+  leaseExpiresAt DateTime?
+  /// Opaque claim token so only the leasing agent (or expiry) can release.
+  leaseToken     String?
+  createdAt      DateTime  @default(now())
 
   @@unique([campaignId, leadId])
   @@index([campaignId, priority])
   @@index([organizationId])
+  @@index([campaignId, leaseExpiresAt])
 }
 
 enum ApiKeyStatus {

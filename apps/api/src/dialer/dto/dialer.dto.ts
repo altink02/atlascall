@@ -51,3 +51,9 @@ export const SkipLeadSchema = z.object({
   campaignId: z.string(),
   leadId: z.string(),
 });
+
+export const RenewLeaseSchema = z.object({
+  campaignId: z.string().min(1),
+  leadId: z.string().min(1),
+  leaseToken: z.string().min(8),
+});
