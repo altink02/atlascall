@@ -188,9 +188,13 @@ It is done when E2E behavior is tested (mock scenarios explicit; LIVE never pret
 
 ## 8. Next actions taken after this document
 
-1. Write `docs/LIVE_MODE_FAKE_FEATURE_AUDIT.md`
-2. Fail-closed mock telephony in production
-3. Expand structured telephony errors (retryable, actions)
-4. Fix agent phone-connected honesty + start mic diagnostic shell
-5. Recording `hasAudio` honesty
-6. Continue Phase 2+ without claiming CommPeak 503 “fixed” until portal evidence shows route success
+1. ~~Write `docs/LIVE_MODE_FAKE_FEATURE_AUDIT.md`~~
+2. ~~Fail-closed mock telephony in production~~
+3. ~~Expand structured telephony errors (retryable, actions)~~
+4. ~~Fix agent phone-connected honesty + start mic diagnostic shell~~
+5. ~~Recording `hasAudio` honesty~~
+6. ~~Single Call id (dialer → placeOutbound); no superseded orphans~~
+7. ~~Live wall Listen/Coach/Transfer hidden as unsupported~~
+8. ~~Agent LIVE empty first paint~~
+9. Continue Phase 2+: CampaignPreflightService, durable hopper leases, media bridge design
+10. Do not claim CommPeak 503 “fixed” until portal evidence shows route success
