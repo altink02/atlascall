@@ -173,6 +173,11 @@ export class UdpSipUaClient implements SipUaClient {
     const status = Number((response as { status?: number }).status ?? 0);
     if (status !== 401 && status !== 407) return response;
 
+    // INVITE non-2xx finals require ACK before the authenticated re-INVITE.
+    if (method === "INVITE") {
+      this.ackChallenge(response, buildRequest(undefined, cseq));
+    }
+
     const headers = (response.headers ?? {}) as Record<string, unknown>;
     const www =
       headers["www-authenticate"] ??
@@ -220,6 +225,32 @@ export class UdpSipUaClient implements SipUaClient {
     );
     void headerString;
     return response;
+  }
+
+  /** ACK a non-2xx INVITE final (401/407/4xx/5xx) so the dialog can re-INVITE. */
+  private ackChallenge(challengeResponse: SipRequest, originalInvite: SipRequest): void {
+    try {
+      const reqHeaders = (originalInvite.headers ?? {}) as Record<string, unknown>;
+      const resHeaders = (challengeResponse.headers ?? {}) as Record<string, unknown>;
+      sip.send({
+        method: "ACK",
+        uri: originalInvite.uri,
+        headers: {
+          to: resHeaders.to ?? reqHeaders.to,
+          from: reqHeaders.from,
+          "call-id": reqHeaders["call-id"],
+          cseq: {
+            method: "ACK",
+            seq: Number((reqHeaders.cseq as { seq?: number } | undefined)?.seq ?? 1),
+          },
+          via: reqHeaders.via,
+          "max-forwards": 70,
+        },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log(`ACK after challenge failed: ${msg}`);
+    }
   }
 
   async register(): Promise<void> {
@@ -302,7 +333,7 @@ export class UdpSipUaClient implements SipUaClient {
     this.emit({ type: "call_state", callId, phase: "initiating" });
 
     // Avoid 127.0.0.1 in SDP — many trunks (incl. CommPeak) reject it with 503.
-    const mediaHost = (process.env.SIP_MEDIA_IP ?? "").trim() || "0.0.0.0";
+    const mediaHost = await this.resolveMediaHost();
     const sdp = [
       "v=0",
       `o=- ${Date.now()} ${Date.now()} IN IP4 ${mediaHost}`,
@@ -435,12 +466,34 @@ export class UdpSipUaClient implements SipUaClient {
     }
   }
 
-  /** Dial string for Request-URI / To — keep +, optional tech prefix. */
+  /** Dial string for Request-URI / To — optional tech prefix + format. */
   private dialUser(destination: string): string {
     const tech = (process.env.SIP_TECH_PREFIX ?? "").trim();
-    // Keep leading + (E.164). CommPeak accepts sip:+383...@domain.
-    if (tech) return `${tech}${destination.replace(/^\+/, "")}`;
-    return destination.startsWith("+") ? destination : `+${destination}`;
+    const format = (process.env.SIP_DIAL_FORMAT ?? "digits").trim().toLowerCase();
+    const digits = destination.replace(/^\+/, "");
+    let user: string;
+    if (format === "e164" || format === "plus") {
+      user = destination.startsWith("+") ? destination : `+${digits}`;
+    } else if (format === "00") {
+      user = `00${digits}`;
+    } else {
+      // Default: bare international digits (common for CommPeak SIP accounts).
+      user = digits;
+    }
+    return tech ? `${tech}${user.replace(/^\+/, "").replace(/^00/, "")}` : user;
+  }
+
+  private async resolveMediaHost(): Promise<string> {
+    const forced = (process.env.SIP_MEDIA_IP ?? "").trim();
+    if (forced && /^\d{1,3}(\.\d{1,3}){3}$/.test(forced)) return forced;
+    try {
+      const { lookup } = await import("node:dns/promises");
+      const r = await lookup(this.config.domain, { family: 4 });
+      if (r?.address) return r.address;
+    } catch {
+      /* fall through */
+    }
+    return "203.0.113.10";
   }
 
   private outboundCallerId(): string | null {
@@ -456,11 +509,20 @@ export class UdpSipUaClient implements SipUaClient {
   private responseExtra(response: SipRequest): string {
     const headers = (response.headers ?? {}) as Record<string, unknown>;
     const parts: string[] = [];
-    for (const key of ["warning", "Warning", "reason", "Reason", "x-commpeak-error"]) {
+    for (const key of Object.keys(headers)) {
+      if (!/warning|reason|commpeak|x-/i.test(key)) continue;
       const v = headers[key];
       if (!v) continue;
       const s = typeof v === "string" ? v : JSON.stringify(v);
       if (s && s !== '""') parts.push(`${key}=${s.slice(0, 160)}`);
+    }
+    if (parts.length === 0) {
+      try {
+        const dump = JSON.stringify(headers).slice(0, 400);
+        if (dump && dump !== "{}") parts.push(`headers=${dump}`);
+      } catch {
+        /* ignore */
+      }
     }
     return parts.join(" ");
   }
