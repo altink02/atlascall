@@ -5,17 +5,17 @@ import { AppShell } from "@/components/app-shell";
 import { TelephonyIntegrationsClient } from "./telephony-integrations-client";
 
 export default async function TelephonyIntegrationsPage() {
-  const { authMode, role } = await getAppContext();
+  const { authMode, role, basePath } = await getAppContext();
   if (
     !can(role, "tenant.telephony.manage") &&
     !can(role, "platform.integrations.manage") &&
     !can(role, "agent.dial")
   ) {
-    redirect("/app");
+    redirect(basePath);
   }
   return (
     <AppShell active="/app/integrations/telephony">
-      <TelephonyIntegrationsClient authMode={authMode} />
+      <TelephonyIntegrationsClient authMode={authMode} basePath={basePath} />
     </AppShell>
   );
 }

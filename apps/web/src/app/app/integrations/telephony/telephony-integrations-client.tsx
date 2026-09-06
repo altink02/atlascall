@@ -17,7 +17,7 @@ type IntegrationItem = {
   organizationId?: string | null;
 };
 
-type Props = { authMode: AuthMode };
+type Props = { authMode: AuthMode; basePath: "/app" | "/demo/app" };
 
 /** One row per SIP definition — prefer org-assigned clones over the global catalog twin. */
 function dedupeSipProviders(items: IntegrationItem[]): IntegrationItem[] {
@@ -47,7 +47,7 @@ function displayName(item: IntegrationItem): string {
   return base;
 }
 
-export function TelephonyIntegrationsClient({ authMode }: Props) {
+export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
   const isLive = authMode === "real";
   const [items, setItems] = useState<IntegrationItem[]>([]);
   const [loading, setLoading] = useState(isLive);
@@ -131,7 +131,7 @@ export function TelephonyIntegrationsClient({ authMode }: Props) {
         title="SIP integrations"
         lead="One trunk per provider. Assign trunks to tenants from Platform → Providers. Place a test call below."
         actions={
-          <Link href="/app/admin/integrations" className={shared.btnSecondary}>
+          <Link href={`${basePath}/admin/integrations`} className={shared.btnSecondary}>
             Full catalog
           </Link>
         }

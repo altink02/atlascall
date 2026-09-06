@@ -10,6 +10,8 @@ type CallerIdRow = {
   label: string | null;
   enabled: boolean;
   isDefault: boolean;
+  usedByCount?: number;
+  usedByPreview?: string[];
 };
 
 type Props = { authMode: AuthMode; canManage: boolean };
@@ -32,6 +34,8 @@ export function CallerIdsPanel({ authMode, canManage }: Props) {
           label: "Demo HQ",
           enabled: true,
           isDefault: true,
+          usedByCount: 1,
+          usedByPreview: ["Demo Agent"],
         },
       ]);
       return;
@@ -198,13 +202,14 @@ export function CallerIdsPanel({ authMode, canManage }: Props) {
                 <th>Label</th>
                 <th>Status</th>
                 <th>Default</th>
+                <th>Used by</th>
                 {canManage ? <th>Actions</th> : null}
               </tr>
             </thead>
             <tbody>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={canManage ? 5 : 4}>No caller IDs yet.</td>
+                  <td colSpan={canManage ? 6 : 5}>No caller IDs yet.</td>
                 </tr>
               ) : (
                 items.map((row) => (
@@ -215,6 +220,15 @@ export function CallerIdsPanel({ authMode, canManage }: Props) {
                     <td>{row.label || "—"}</td>
                     <td>{row.enabled ? "enabled" : "disabled"}</td>
                     <td>{row.isDefault ? "yes" : "—"}</td>
+                    <td>
+                      {(row.usedByCount ?? 0) > 0
+                        ? `${(row.usedByPreview ?? []).join(", ")}${
+                            (row.usedByCount ?? 0) > (row.usedByPreview?.length ?? 0)
+                              ? ` +${(row.usedByCount ?? 0) - (row.usedByPreview?.length ?? 0)}`
+                              : ""
+                          }`
+                        : "—"}
+                    </td>
                     {canManage ? (
                       <td style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
                         {isLive && !row.isDefault ? (

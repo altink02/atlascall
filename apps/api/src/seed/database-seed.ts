@@ -420,7 +420,35 @@ async function ensureDemoData(orgId: string) {
     }
   }
 
-  await ensureDemoDialReadiness(orgId);
+  const dialReady = await ensureDemoDialReadiness(orgId);
+
+  // Demo agent gets an explicit SIP + CLI assignment so Users /auth/me show dial defaults.
+  try {
+    const sip = await prisma.integrationConfig.findFirst({
+      where: {
+        organizationId: orgId,
+        enabled: true,
+        OR: [{ category: 'sip' }, { definitionId: { startsWith: 'sip.' } }],
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    await prisma.userTelephonyAssignment.upsert({
+      where: { userId: agent.id },
+      create: {
+        userId: agent.id,
+        organizationId: orgId,
+        integrationId: sip?.id ?? null,
+        callerIdId: dialReady.callerIdId,
+      },
+      update: {
+        organizationId: orgId,
+        ...(sip ? { integrationId: sip.id } : {}),
+        callerIdId: dialReady.callerIdId,
+      },
+    });
+  } catch {
+    // Table may be missing on older DBs mid-migrate; seed continues.
+  }
 
   const leads = [
     { firstName: 'Camille', lastName: 'Dupont', company: 'Nord Soft', phone: '+33611000001' },

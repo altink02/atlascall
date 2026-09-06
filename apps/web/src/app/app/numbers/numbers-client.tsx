@@ -41,9 +41,19 @@ type ProviderReadiness = {
   detail: string;
 };
 
-type Props = { dict: Dictionary; authMode: AuthMode; canManageCallerIds?: boolean };
+type Props = {
+  dict: Dictionary;
+  authMode: AuthMode;
+  canManageCallerIds?: boolean;
+  basePath: "/app" | "/demo/app";
+};
 
-export function NumbersClient({ dict, authMode, canManageCallerIds = false }: Props) {
+export function NumbersClient({
+  dict,
+  authMode,
+  canManageCallerIds = false,
+  basePath,
+}: Props) {
   const isLive = authMode === "real";
   const np = dict.numbersPage;
   const mi = dict.moduleInfo;
@@ -307,7 +317,7 @@ export function NumbersClient({ dict, authMode, canManageCallerIds = false }: Pr
       <section className={styles.providerPanel}>
         <div className={styles.providerHead}>
           <h2>{np.providersTitle}</h2>
-          <Link href="/app/admin/integrations" className={styles.providerLink}>
+          <Link href={`${basePath}/admin/integrations`} className={styles.providerLink}>
             {np.configureProviders} ↗
           </Link>
         </div>

@@ -21,7 +21,7 @@ export function SettingsClient({ authMode, basePath }: Props) {
     { title: "Security", desc: "Change password", href: `${basePath}/settings/security` },
     { title: "Notifications", desc: "In-app notification preferences", href: `${basePath}/settings/notifications` },
     { title: "Company", desc: "Organization name and defaults", href: `${basePath}/settings/company` },
-    { title: "Telephony", desc: "SIP trunks and outbound defaults", href: `${basePath}/settings/telephony` },
+    { title: "Telephony", desc: "SIP trunks and outbound defaults", href: `${basePath}/integrations/telephony` },
     { title: "Developer", desc: "API keys and event webhooks", href: `${basePath}/settings/developer` },
   ];
 
@@ -29,7 +29,7 @@ export function SettingsClient({ authMode, basePath }: Props) {
     { title: sp.cardNumbers, desc: sp.cardNumbersDesc, href: `${basePath}/numbers` },
     { title: sp.cardBilling, desc: sp.cardBillingDesc, href: `${basePath}/billing` },
     { title: sp.cardCompliance, desc: sp.cardComplianceDesc, href: `${basePath}/compliance` },
-    { title: sp.cardIntegrations, desc: sp.cardIntegrationsDesc, href: `${basePath}/admin/integrations` },
+    { title: sp.cardIntegrations, desc: sp.cardIntegrationsDesc, href: `${basePath}/integrations/telephony` },
     { title: sp.cardUsers, desc: sp.cardUsersDesc, href: `${basePath}/users` },
     { title: sp.cardRecordings, desc: sp.cardRecordingsDesc, href: `${basePath}/recordings` },
   ];

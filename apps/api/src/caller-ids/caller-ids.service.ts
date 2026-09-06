@@ -58,7 +58,42 @@ export class CallerIdsService {
       where: { organizationId },
       orderBy: [{ isDefault: 'desc' }, { label: 'asc' }, { e164: 'asc' }],
     });
-    return { items };
+
+    let usedByMap = new Map<string, { count: number; names: string[] }>();
+    try {
+      const assignments = await prisma.userTelephonyAssignment.findMany({
+        where: {
+          organizationId,
+          callerIdId: { in: items.map((i) => i.id).filter(Boolean) },
+        },
+        select: {
+          callerIdId: true,
+          user: { select: { name: true, email: true } },
+        },
+      });
+      usedByMap = new Map();
+      for (const a of assignments) {
+        if (!a.callerIdId) continue;
+        const label = a.user.name?.trim() || a.user.email;
+        const prev = usedByMap.get(a.callerIdId) ?? { count: 0, names: [] };
+        prev.count += 1;
+        if (prev.names.length < 3) prev.names.push(label);
+        usedByMap.set(a.callerIdId, prev);
+      }
+    } catch {
+      // Assignment table may be absent during rolling migrate.
+    }
+
+    return {
+      items: items.map((row) => {
+        const used = usedByMap.get(row.id);
+        return {
+          ...row,
+          usedByCount: used?.count ?? 0,
+          usedByPreview: used?.names ?? [],
+        };
+      }),
+    };
   }
 
   async create(userRole: string, userOrgId: string | null, body: unknown) {

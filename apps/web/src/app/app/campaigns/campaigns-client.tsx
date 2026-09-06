@@ -35,6 +35,30 @@ interface ExtendedCampaign {
   createdAt: string;
 }
 
+function dedupeSipOptions(
+  items: {
+    id: string;
+    definitionId?: string;
+    name?: string;
+    category?: string;
+    enabled?: boolean;
+  }[],
+): { id: string; label: string }[] {
+  const sip = items.filter((i) => i.category === "sip" || i.definitionId?.startsWith("sip."));
+  const byDef = new Map<string, { id: string; label: string }>();
+  for (const item of sip) {
+    if (item.enabled === false) continue;
+    const def = item.definitionId ?? item.id.split("__").pop() ?? item.id;
+    const label = item.name ?? def;
+    const isOrg = item.id.includes("__");
+    const existing = byDef.get(def);
+    if (!existing || (isOrg && !existing.id.includes("__"))) {
+      byDef.set(def, { id: item.id, label: isOrg ? `${label} (assigned)` : label });
+    }
+  }
+  return [...byDef.values()];
+}
+
 // ─── Static data helpers ────────────────────────────────────────────────────────
 
 function extendDemo(c: DemoCampaign): ExtendedCampaign {
@@ -183,6 +207,8 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   const [wNumber, setWNumber] = useState("+33184990042");
   const [wIntegrationId, setWIntegrationId] = useState("");
   const [wCallerIdId, setWCallerIdId] = useState("");
+  const [sipOptions, setSipOptions] = useState<{ id: string; label: string }[]>([]);
+  const [callerOptions, setCallerOptions] = useState<{ id: string; label: string; e164: string }[]>([]);
   const [wStartTime, setWStartTime] = useState("09:00");
   const [wEndTime, setWEndTime] = useState("18:00");
   const [wDays, setWDays] = useState<Set<string>>(
@@ -219,6 +245,55 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   useEffect(() => {
     void loadCampaigns();
   }, [loadCampaigns]);
+
+  useEffect(() => {
+    if (!showWizard || !isLive) return;
+    let cancelled = false;
+    void (async () => {
+      const [integRes, cliRes] = await Promise.all([
+        fetch("/api/proxy/admin/integrations", { cache: "no-store" }),
+        fetch("/api/proxy/caller-ids", { cache: "no-store" }),
+      ]);
+      if (cancelled) return;
+      if (integRes.ok) {
+        const json = (await integRes.json()) as {
+          items?: {
+            id: string;
+            definitionId?: string;
+            name?: string;
+            category?: string;
+            enabled?: boolean;
+          }[];
+          data?: {
+            items?: {
+              id: string;
+              definitionId?: string;
+              name?: string;
+              category?: string;
+              enabled?: boolean;
+            }[];
+          };
+        };
+        setSipOptions(dedupeSipOptions(json.items ?? json.data?.items ?? []));
+      }
+      if (cliRes.ok) {
+        const json = (await cliRes.json()) as {
+          data?: { items?: { id: string; e164: string; label?: string | null; enabled?: boolean }[] };
+        };
+        const list = (json.data?.items ?? []).filter((c) => c.enabled !== false);
+        setCallerOptions(
+          list.map((c) => ({
+            id: c.id,
+            e164: c.e164,
+            label: c.label ? `${c.label} (${c.e164})` : c.e164,
+          })),
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showWizard, isLive]);
 
   // ─── Filtered list ───────────────────────────────────────────────────────────
 
@@ -1060,54 +1135,73 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
                 </>
               )}
 
-              {/* Step 3 — Phone Number */}
+              {/* Step 3 — Outbound telephony (optional campaign override) */}
               {wizardStep === 3 && (
                 <>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="w-number">Caller ID Number</label>
-                    <select
-                      id="w-number"
-                      value={wNumber}
-                      onChange={(e) => setWNumber(e.target.value)}
-                    >
-                      <option value="+33184990042">
-                        +33 1 84 99 00 42 (FR — Paid demo)
-                      </option>
-                      <option value="+33184990043">
-                        +33 1 84 99 00 43 (FR)
-                      </option>
-                      <option value="+33184990044">
-                        +33 1 84 99 00 44 (FR)
-                      </option>
-                      <option value="+33184990045">
-                        +33 1 84 99 00 45 (FR)
-                      </option>
-                    </select>
-                    <p className={styles.formHint}>
-                      Numbers are provisioned from your DID catalog. Real SIP
-                      routing is configured in Integrations.
-                    </p>
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="w-integration-id">Integration ID (optional)</label>
-                    <input
-                      id="w-integration-id"
-                      type="text"
-                      value={wIntegrationId}
-                      onChange={(e) => setWIntegrationId(e.target.value)}
-                      placeholder="sip.commpeak"
-                    />
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="w-caller-id-id">Caller ID record ID (optional)</label>
-                    <input
-                      id="w-caller-id-id"
-                      type="text"
-                      value={wCallerIdId}
-                      onChange={(e) => setWCallerIdId(e.target.value)}
-                      placeholder="CallerId database ID"
-                    />
-                  </div>
+                  {isLive ? (
+                    <>
+                      <div className={styles.formGroup}>
+                        <label htmlFor="w-integration-id">SIP trunk (optional)</label>
+                        <select
+                          id="w-integration-id"
+                          value={wIntegrationId}
+                          onChange={(e) => setWIntegrationId(e.target.value)}
+                        >
+                          <option value="">Agent / org default</option>
+                          {sipOptions.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <p className={styles.formHint}>
+                          Leave blank to use each agent&apos;s assignment, then the org default SIP.
+                        </p>
+                      </div>
+                      <div className={styles.formGroup}>
+                        <label htmlFor="w-caller-id-id">Caller ID (optional)</label>
+                        <select
+                          id="w-caller-id-id"
+                          value={wCallerIdId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setWCallerIdId(id);
+                            const match = callerOptions.find((c) => c.id === id);
+                            if (match) setWNumber(match.e164);
+                          }}
+                        >
+                          <option value="">Agent / org default</option>
+                          {callerOptions.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <p className={styles.formHint}>
+                          Optional campaign pin. Manage numbers under Numbers → Caller IDs.
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <div className={styles.formGroup}>
+                      <label htmlFor="w-number">Caller ID Number</label>
+                      <select
+                        id="w-number"
+                        value={wNumber}
+                        onChange={(e) => setWNumber(e.target.value)}
+                      >
+                        <option value="+33184990042">
+                          +33 1 84 99 00 42 (FR — Paid demo)
+                        </option>
+                        <option value="+33184990043">+33 1 84 99 00 43 (FR)</option>
+                        <option value="+33184990044">+33 1 84 99 00 44 (FR)</option>
+                        <option value="+33184990045">+33 1 84 99 00 45 (FR)</option>
+                      </select>
+                      <p className={styles.formHint}>
+                        Demo numbers only. Live mode uses real SIP and caller ID records.
+                      </p>
+                    </div>
+                  )}
                 </>
               )}
 
