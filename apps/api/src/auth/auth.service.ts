@@ -1,11 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  Inject,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { sign } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
+import { EmailService } from '../email/email.service.js';
 
 const prisma = new PrismaClient();
 const JWT_EXPIRY = '8h';
@@ -14,6 +22,7 @@ function jwtSecret(): string {
   return getJwtSecret();
 }
 const REFRESH_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -24,7 +33,7 @@ export class AuthService {
   private redis: any = null;
   private readonly memoryRefresh = new Map<string, { userId: string; expiresAt: number }>();
 
-  constructor() {
+  constructor(@Optional() @Inject(EmailService) private readonly email?: EmailService) {
     this.initRedis();
   }
 
@@ -341,8 +350,88 @@ export class AuthService {
     const valid = await bcrypt.compare(currentPassword, user.passwordHash);
     if (!valid) throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Invalid password' });
     const newHash = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({ where: { id: userId }, data: { passwordHash: newHash } });
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: newHash,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+        refreshTokenHash: null,
+      },
+    });
     return { success: true };
+  }
+
+  /**
+   * Request a password-reset email. Requires SMTP. Does not reveal whether the email exists
+   * when SMTP is configured; returns EMAIL_NOT_CONFIGURED when mail cannot be sent.
+   */
+  async forgotPassword(email: string): Promise<{ ok: true; emailed: boolean }> {
+    if (!this.email?.isConfigured()) {
+      throw new ServiceUnavailableException({
+        code: 'EMAIL_NOT_CONFIGURED',
+        message:
+          'Password reset email requires SMTP. Enable email.smtp under Integrations (host + fromAddress).',
+      });
+    }
+
+    const normalized = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalized } });
+    if (!user || !user.active || !user.passwordHash) {
+      return { ok: true, emailed: false };
+    }
+
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hashRefreshToken(token);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+      },
+    });
+
+    const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? 'http://localhost:3000';
+    const link = `${webBase}/reset-password?token=${encodeURIComponent(token)}`;
+    await this.email.send({
+      to: user.email,
+      subject: 'Reset your AtlasCall password',
+      text: `Reset your password using this link (valid 1 hour):\n\n${link}\n\nIf you did not request this, ignore this email.`,
+      html: `<p>Reset your password using this link (valid 1 hour):</p><p><a href="${link}">${link}</a></p><p>If you did not request this, ignore this email.</p>`,
+    });
+
+    await this.logAudit(user.id, user.email, 'PASSWORD_RESET_REQUESTED', 'User', user.id, {});
+    return { ok: true, emailed: true };
+  }
+
+  async resetPasswordWithToken(token: string, newPassword: string): Promise<{ ok: true }> {
+    const tokenHash = hashRefreshToken(token);
+    const user = await prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: new Date() },
+      },
+    });
+    if (!user) {
+      throw new BadRequestException({
+        code: 'INVALID_RESET_TOKEN',
+        message: 'Reset link is invalid or expired. Request a new one.',
+      });
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+        refreshTokenHash: null,
+        failedLogins: 0,
+        lockedUntil: null,
+      },
+    });
+    await this.logAudit(user.id, user.email, 'PASSWORD_RESET_COMPLETED', 'User', user.id, {});
+    return { ok: true };
   }
 
   private generateRefreshToken(): string {

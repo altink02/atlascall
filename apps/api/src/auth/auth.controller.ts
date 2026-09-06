@@ -14,13 +14,16 @@ import {
 import { AuthService } from './auth.service.js';
 import {
   ChangePasswordSchema,
+  ForgotPasswordSchema,
   LoginSchema,
   RefreshSchema,
   RegisterSchema,
+  ResetPasswordWithTokenSchema,
   UpdateProfileSchema,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { Public } from './public.decorator.js';
 import type { FastifyRequest } from 'fastify';
 import { RateLimit } from '../common/rate-limit.decorator.js';
 
@@ -52,6 +55,28 @@ export class AuthController {
   async register(@Body() body: unknown) {
     const dto = parseOrThrow(RegisterSchema, body);
     return { success: true, data: await this.auth.register(dto), error: null };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 10, windowMs: 60_000 })
+  async forgotPassword(@Body() body: unknown) {
+    const dto = parseOrThrow(ForgotPasswordSchema, body);
+    return { success: true, data: await this.auth.forgotPassword(dto.email), error: null };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 10, windowMs: 60_000 })
+  async resetPassword(@Body() body: unknown) {
+    const dto = parseOrThrow(ResetPasswordWithTokenSchema, body);
+    return {
+      success: true,
+      data: await this.auth.resetPasswordWithToken(dto.token, dto.newPassword),
+      error: null,
+    };
   }
 
   @Post('logout')

@@ -31,8 +31,8 @@ export class RecordingsController {
 
   @Get('policy')
   @RequirePermissions('ops.recordings.review', 'reports.tenant', 'tenant.settings.manage')
-  policy() {
-    return { success: true, data: this.recordings.retentionPolicy(), error: null };
+  async policy(@CurrentUser() user: { orgId?: string | null }) {
+    return { success: true, data: await this.recordings.retentionPolicy(user.orgId ?? null), error: null };
   }
 
   @Get(':id/playback')

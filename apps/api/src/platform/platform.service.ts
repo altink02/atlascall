@@ -252,6 +252,14 @@ export class PlatformService {
         ...(dto.parentOrganizationId !== undefined
           ? { parentOrganizationId: dto.parentOrganizationId }
           : {}),
+        ...(dto.recordingRetentionDays !== undefined
+          ? {
+              recordingRetentionDays: Math.min(
+                3650,
+                Math.max(1, Math.floor(dto.recordingRetentionDays)),
+              ),
+            }
+          : {}),
       },
     });
 

@@ -23,6 +23,7 @@ export const UpdateOrganizationSchema = z.object({
   planCode: z.enum(['starter', 'growth', 'scale', 'enterprise']).optional(),
   orgKind: z.enum(['customer', 'reseller']).optional(),
   parentOrganizationId: z.string().nullable().optional(),
+  recordingRetentionDays: z.number().int().min(1).max(3650).optional(),
 });
 
 export const PlatformUpdateUserSchema = z.object({

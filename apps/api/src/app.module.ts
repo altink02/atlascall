@@ -32,6 +32,8 @@ import { FeatureFlagsModule } from './feature-flags/feature-flags.module.js';
 import { VouchersModule } from './vouchers/vouchers.module.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
+import { EmailModule } from './email/email.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { PrismaClient } from '@prisma/client';
@@ -41,6 +43,8 @@ const prisma = new PrismaClient();
 @Module({
   imports: [
     AuthModule,
+    EmailModule,
+    OrganizationsModule,
     HealthModule,
     BillingModule,
     WalletModule,

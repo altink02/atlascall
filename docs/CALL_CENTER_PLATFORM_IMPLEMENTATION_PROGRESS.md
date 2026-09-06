@@ -73,7 +73,9 @@
 | Audit CSV export | [x] | `GET /audit/export.csv`; Platform Audit tab export |
 | Org suspend enforcement | [x] | Shared `assertOrgOperable*`; login/refresh/JWT/API keys/wallet/dial blocked |
 | Suspend force-logout | [x] | On suspend transition: clear refresh hashes + revoke org API keys |
-| Recording retention purge | [x] | 90-day policy; `retainedUntil` index; worker purge; stream/get reject expired |
+| Recording retention purge | [x] | 90-day default; `retainedUntil` index; worker purge; stream/get reject expired |
+| Per-tenant recording retention | [x] | `Organization.recordingRetentionDays`; Settings → Company; purge uses org days |
+| SMTP email + password reset | [x] | nodemailer `EmailService`; `email.smtp` live; forgot/reset password; low-balance email |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -107,13 +109,14 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 17. Integrations → Telnyx/Twilio/OVH numbers: save keys + enable → Numbers catalog; OVH unpaid orders return payment URL (no fake assign)
 18. Numbers → Attach number (wholesale E.164); Platform Audit → Export audit CSV
 19. Suspend a client → sessions + API keys revoked; login/dial/wallet blocked; unsuspend restores after re-login
-20. Worker purge: expired recordings removed after 90 days (`pnpm --filter @atlascall/worker run dev`)
+20. Worker purge: expired recordings removed after retention days (`pnpm --filter @atlascall/worker run dev`)
+21. Integrations → SMTP enable → Forgot password / reset link; Settings → Company → retention days
 
 ## Decisions
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `…wallet_quotas` … `…notification_prefs_jobs`, `…recording_retained_until_idx`
+3. Migrations: `…wallet_quotas` … `…notification_prefs_jobs`, `…recording_retained_until_idx`, `…retention_password_reset`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
@@ -129,3 +132,5 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 16. Recording retention default is 90 days; worker purges expired rows + demo audio files
 17. OVH purchase never fakes assignment — unpaid orders return `OVH_ORDER_PAYMENT_REQUIRED` with checkout URL; re-purchase claims after payment
 18. Suspending an org revokes refresh tokens and active API keys (`ORG_ACCESS_REVOKED` audit)
+19. SMTP must be configured for password-reset email — never fake delivery (`EMAIL_NOT_CONFIGURED`)
+20. Recording retention is per-tenant (`recordingRetentionDays`, default 90); purge honors org days when `retainedUntil` is null

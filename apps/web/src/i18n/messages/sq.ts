@@ -909,7 +909,7 @@ const sq = {
     open: "Hap →",
     retentionTitle: "Ruajtja e regjistrimeve",
     retentionBody:
-      "Ruajtja e parazgjedhur: 90 ditë · Worker fshin audion e skaduar · Supervizorët mund të rishikojnë të gjitha regjistrimet e tenant-it.",
+      "Parazgjedhja 90 ditë (e ndryshueshme te Cilësimet → Kompania). Worker fshin audion e skaduar. Supervizorët mund të rishikojnë të gjitha regjistrimet e tenant-it.",
   },
   leadsPage: {
     search: "Kërko lead-et…",

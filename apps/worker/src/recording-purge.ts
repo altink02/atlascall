@@ -1,6 +1,5 @@
 /**
- * Purge call recordings past retention.
- * Mirrors apps/api/src/common/recording-retention.ts (DEFAULT = 90 days).
+ * Purge call recordings past retention (per-org days when retainedUntil is null).
  */
 import { existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -36,16 +35,37 @@ export async function purgeExpiredRecordings(
   const now = opts?.now ?? new Date();
   const limit = opts?.limit ?? 50;
   const root = opts?.recordingsRoot ?? process.env.RECORDINGS_ROOT ?? join(process.cwd(), "recordings");
-  const cutoff = retentionCutoff(now);
 
-  const expired = await prisma.callRecording.findMany({
-    where: {
-      OR: [{ retainedUntil: { lt: now } }, { retainedUntil: null, createdAt: { lt: cutoff } }],
-    },
+  // Explicit expiry first
+  const byDate = await prisma.callRecording.findMany({
+    where: { retainedUntil: { lt: now } },
     take: limit,
-    select: { id: true, storagePath: true },
+    select: { id: true, storagePath: true, organizationId: true, createdAt: true, retainedUntil: true },
   });
 
+  const remaining = Math.max(0, limit - byDate.length);
+  const nullRetention =
+    remaining > 0
+      ? await prisma.callRecording.findMany({
+          where: { retainedUntil: null },
+          take: remaining * 3,
+          select: {
+            id: true,
+            storagePath: true,
+            organizationId: true,
+            createdAt: true,
+            retainedUntil: true,
+            organization: { select: { recordingRetentionDays: true } },
+          },
+        })
+      : [];
+
+  const expiredNull = nullRetention.filter((row) => {
+    const days = row.organization?.recordingRetentionDays ?? DEFAULT_RECORDING_RETENTION_DAYS;
+    return row.createdAt.getTime() < retentionCutoff(now, days).getTime();
+  }).slice(0, remaining);
+
+  const expired = [...byDate, ...expiredNull];
   for (const row of expired) {
     safeUnlink(root, row.storagePath);
     await prisma.callRecording.delete({ where: { id: row.id } }).catch(() => undefined);

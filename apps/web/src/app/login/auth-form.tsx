@@ -99,6 +99,9 @@ export function AuthForm({
             required
           />
         </label>
+        <p className={styles.formFine} style={{ marginTop: "-0.35rem" }}>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </p>
         <div className={styles.actions}>
           <button type="submit" className={styles.btnPrimary} disabled={loading}>
             {loading ? loadingLabel : submitLabel}

@@ -36,3 +36,12 @@ export type ChangePasswordDto = z.infer<typeof ChangePasswordSchema>;
 export const RefreshSchema = z.object({
   refreshToken: z.string().min(16),
 });
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+export const ResetPasswordWithTokenSchema = z.object({
+  token: z.string().min(16),
+  newPassword: z.string().min(8),
+});

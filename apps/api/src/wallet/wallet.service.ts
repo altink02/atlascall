@@ -10,6 +10,7 @@ import { PrismaClient, WalletTxnType } from "@prisma/client";
 import { can } from "@atlascall/rbac";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
+import { EmailService } from "../email/email.service.js";
 
 const prisma = new PrismaClient();
 
@@ -58,6 +59,7 @@ export class WalletService {
   constructor(
     @Optional() @Inject(WebhooksService) private readonly webhooks?: WebhooksService,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(EmailService) private readonly email?: EmailService,
   ) {}
 
   private assertPlatformBilling(role: string) {
@@ -330,6 +332,23 @@ export class WalletService {
             metadata: { balanceCents: wallet.balanceCents },
           },
         });
+      }
+    }
+
+    if (this.email?.isConfigured()) {
+      const adminUsers = await prisma.user.findMany({
+        where: { organizationId, role: "TENANT_ADMIN", active: true },
+        select: { email: true },
+      });
+      const body = `Available balance is €${(wallet.balanceCents / 100).toFixed(2)} (threshold €${(org.lowBalanceThresholdCents / 100).toFixed(2)}). Top up in AtlasCall Billing to avoid blocked outbound calls.`;
+      for (const admin of adminUsers) {
+        await this.email
+          .send({
+            to: admin.email,
+            subject: "AtlasCall: low wallet balance",
+            text: body,
+          })
+          .catch(() => undefined);
       }
     }
 

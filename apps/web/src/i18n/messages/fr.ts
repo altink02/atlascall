@@ -909,7 +909,7 @@ const fr = {
     open: "Ouvrir →",
     retentionTitle: "Rétention des enregistrements",
     retentionBody:
-      "Rétention par défaut : 90 jours · Le worker purge l’audio expiré · Les superviseurs peuvent revoir tous les enregistrements du tenant.",
+      "Par défaut 90 jours (modifiable dans Paramètres → Entreprise). Le worker purge l’audio expiré. Les superviseurs peuvent revoir tous les enregistrements du tenant.",
   },
   leadsPage: {
     search: "Rechercher des leads…",

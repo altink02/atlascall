@@ -189,6 +189,9 @@ function allowedForRole(path: string, role: RoleCode, method: string): boolean {
   if (path.startsWith("recordings")) {
     return can(role, "ops.recordings.review") || can(role, "reports.tenant");
   }
+  if (path.startsWith("organizations")) {
+    return can(role, "tenant.settings.manage") || role === "PLATFORM_SUPER_ADMIN";
+  }
   if (path.startsWith("platform/")) {
     return role === "PLATFORM_SUPER_ADMIN";
   }

@@ -909,7 +909,7 @@ const en = {
     open: "Open →",
     retentionTitle: "Recording retention",
     retentionBody:
-      "Default retention: 90 days · Worker purges expired audio · Supervisors can review all tenant recordings.",
+      "Default 90 days (editable under Settings → Company). Worker purges expired audio. Supervisors can review all tenant recordings.",
   },
   leadsPage: {
     search: "Search leads...",
