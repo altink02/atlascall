@@ -26,15 +26,12 @@ export class BillingController {
 
   @Get("entitlements/demo")
   demoEntitlements() {
-    // Fail-closed in production — demo entitlements are lab-only.
-    if (
-      process.env.NODE_ENV === "production" &&
-      process.env.ALLOW_DEMO_ENTITLEMENTS !== "true"
-    ) {
+    // Explicit opt-in only — never open in production by NODE_ENV alone.
+    if (process.env.ALLOW_DEMO_ENTITLEMENTS !== "true") {
       throw new BadRequestException({
         code: "NOT_AVAILABLE",
         message:
-          "Demo entitlements are disabled in production. Use GET /billing/status with a real org session.",
+          "Demo entitlements are disabled. Set ALLOW_DEMO_ENTITLEMENTS=true for lab only, or use GET /billing/status with a real org session.",
       });
     }
     return this.billing.entitlementsFor({
