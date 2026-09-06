@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject, Header, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject, Header, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { LeadsService } from './leads.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -94,7 +95,15 @@ export class LeadsController {
 
   @Post(':id/notes')
   @RequirePermissions(...READ_PERMS)
-  async addNote(@Param('id') id: string, @CurrentUser() user: any, @Body() body: { note: string }) {
-    return { success: true, data: await this.leads.addNote(id, user.sub, user.orgId, user.role, body.note), error: null };
+  async addNote(@Param('id') id: string, @CurrentUser() user: any, @Body() body: unknown) {
+    const parsed = z.object({ note: z.string().trim().min(1).max(5000) }).safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ code: 'INVALID_NOTE', message: 'note is required (1–5000 chars)' });
+    }
+    return {
+      success: true,
+      data: await this.leads.addNote(id, user.sub, user.orgId, user.role, parsed.data.note),
+      error: null,
+    };
   }
 }

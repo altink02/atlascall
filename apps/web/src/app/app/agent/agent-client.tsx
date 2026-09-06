@@ -21,6 +21,7 @@ import {
   type CurrentLead,
 } from "@/demo/agent-data";
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
+import { AgentNotes } from "@/components/agent-notes";
 import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
 import {
   dispositionForUnansweredStatus,
@@ -1534,6 +1535,38 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
             </div>
             ) : null}
 
+            {!isAgentRole && lead.id ? (
+            <div className={styles.card} data-testid="agent-lead-notes">
+              <div className={styles.cardBody} style={{ padding: 0 }}>
+                <AgentNotes
+                  authMode={authMode}
+                  leadId={lead.id}
+                  callId={currentCallId ?? undefined}
+                  labels={{
+                    title: ui.notesLabel,
+                    personalNotes: ui.personalNotes,
+                    scriptNotes: ui.scriptNotes,
+                    talkingPoints: ui.talkingPoints,
+                    objectionHandlers: ui.objectionHandlers,
+                    placeholderPersonal: ui.placeholderPersonal,
+                    placeholderScript: ui.placeholderScript,
+                    placeholderTalking: ui.placeholderTalking,
+                    placeholderObjection: ui.placeholderObjection,
+                    save: dict.common.save,
+                    saved: "Saved",
+                    saving: dict.common.saving,
+                    empty: "No lead notes yet.",
+                    loadError: "Could not load notes from API.",
+                    saveError: "Could not save note.",
+                    history: "Lead notes",
+                    draftHint: "Demo pad — stored on this device only.",
+                    apiHint: "Notes are saved to this lead in the database.",
+                  }}
+                />
+              </div>
+            </div>
+            ) : null}
+
             {!isAgentRole ? (
             <div className={styles.card}>
               <div className={styles.cardHeader}>
@@ -1630,6 +1663,37 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 numberLabel: ui.phoneLabel,
                 }}
               />
+              ) : null}
+              {lead.id ? (
+                <div className={styles.card} data-testid="agent-lead-notes">
+                  <div className={styles.cardBody} style={{ padding: 0 }}>
+                    <AgentNotes
+                      authMode={authMode}
+                      leadId={lead.id}
+                      callId={currentCallId ?? undefined}
+                      labels={{
+                        title: ui.notesLabel,
+                        personalNotes: ui.personalNotes,
+                        scriptNotes: ui.scriptNotes,
+                        talkingPoints: ui.talkingPoints,
+                        objectionHandlers: ui.objectionHandlers,
+                        placeholderPersonal: ui.placeholderPersonal,
+                        placeholderScript: ui.placeholderScript,
+                        placeholderTalking: ui.placeholderTalking,
+                        placeholderObjection: ui.placeholderObjection,
+                        save: dict.common.save,
+                        saved: "Saved",
+                        saving: dict.common.saving,
+                        empty: "No lead notes yet.",
+                        loadError: "Could not load notes from API.",
+                        saveError: "Could not save note.",
+                        history: "Lead notes",
+                        draftHint: "Demo pad — stored on this device only.",
+                        apiHint: "Notes are saved to this lead in the database.",
+                      }}
+                    />
+                  </div>
+                </div>
               ) : null}
             </div>
           ) : null}

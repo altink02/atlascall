@@ -462,8 +462,24 @@ export class DialerService {
         data: {
           lastContactAt: endedAt,
           status: leadStatus,
+          ...(data.notes?.trim() ? { notes: data.notes.trim() } : {}),
         },
       });
+
+      if (data.notes?.trim()) {
+        const author = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { name: true },
+        });
+        await prisma.leadNote.create({
+          data: {
+            leadId: call.leadId,
+            authorId: userId,
+            authorName: author?.name ?? 'Agent',
+            body: data.notes.trim(),
+          },
+        });
+      }
     }
 
     if (data.scheduleCallbackAt && call.leadId) {
