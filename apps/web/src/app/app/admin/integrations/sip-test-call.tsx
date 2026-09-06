@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import styles from "./sip-test-call.module.css";
+import { pollTestCallStatus, TEST_CALL_SETUP_PHASES } from "@/lib/telephony/poll-test-call";
 
 type CallStatus = "idle" | "initiating" | "ringing" | "answered" | "ended" | "failed" | "completed";
 
@@ -41,27 +42,26 @@ export function SipTestCallPanel({ integrations = [] }: Props) {
     if (!integrationId && enabled[0]) setIntegrationId(enabled[0].definitionId);
   }, [enabled, integrationId]);
 
-  const poll = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/telephony/test-call/${encodeURIComponent(id)}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const json = (await res.json()) as { data?: { status?: string } };
-      const next = (json.data?.status ?? "initiating") as CallStatus;
-      setStatus(next);
-      if (next === "ended" || next === "failed" || next === "completed") setCallId(null);
-    } catch {
-      /* ignore poll errors */
-    }
-  }, []);
+  const needsStatusPoll = Boolean(callId) && TEST_CALL_SETUP_PHASES.has(status);
 
   useEffect(() => {
-    if (!callId) return;
-    if (status === "ended" || status === "failed") return;
-    const t = setInterval(() => void poll(callId), 2000);
-    return () => clearInterval(t);
-  }, [callId, status, poll]);
+    if (!needsStatusPoll || !callId) return;
+    const ac = new AbortController();
+    void pollTestCallStatus({
+      callId,
+      signal: ac.signal,
+      intervalMs: 2500,
+      onStatus: (next) => {
+        setStatus(next as CallStatus);
+        if (next === "ended" || next === "failed" || next === "completed") {
+          setCallId(null);
+          return false;
+        }
+        return TEST_CALL_SETUP_PHASES.has(next);
+      },
+    });
+    return () => ac.abort();
+  }, [needsStatusPoll, callId]);
 
   async function startCall() {
     setBusy(true);

@@ -19,6 +19,7 @@ import {
   type CurrentLead,
 } from "@/demo/agent-data";
 import { ScriptaPanel } from "@/components/scripta/scripta-panel";
+import { pollTestCallStatus } from "@/lib/telephony/poll-test-call";
 import {
   IconHold,
   IconKeypad,
@@ -576,35 +577,38 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     };
   }, [callState]);
 
+  const needsAgentStatusPoll =
+    authMode === "real" &&
+    Boolean(currentCallId) &&
+    (callState === "dialing" || callState === "ringing");
+
   useEffect(() => {
-    if (authMode !== "real" || !currentCallId) return;
-    if (callState !== "dialing" && callState !== "ringing") return;
-    const timer = window.setInterval(() => {
-      void fetch(`/api/telephony/test-call/${encodeURIComponent(currentCallId)}`, {
-        cache: "no-store",
-      })
-        .then((res) => res.json())
-        .then((payload: { data?: { status?: string; detail?: string | null } }) => {
-          const status = payload.data?.status;
-          if (!status) return;
-          if (status === "answered" || status === "connected") setCallState("connected");
-          else if (status === "failed" || status === "ended" || status === "completed") {
-            setCallState("idle");
-            setPhoneStatus("connected");
-            if (status === "failed" || status === "ended" || status === "completed") {
-              setCurrentCallId(null);
-            }
-            if (status === "failed") {
-              notify(payload.data?.detail || ui.phoneError, "error");
-            }
-          } else {
-            setCallState("ringing");
+    if (!needsAgentStatusPoll || !currentCallId) return;
+    const ac = new AbortController();
+    void pollTestCallStatus({
+      callId: currentCallId,
+      signal: ac.signal,
+      intervalMs: 2500,
+      onStatus: (status, payload) => {
+        if (status === "answered" || status === "connected") {
+          setCallState("connected");
+          return false;
+        }
+        if (status === "failed" || status === "ended" || status === "completed") {
+          setCallState("idle");
+          setPhoneStatus("connected");
+          setCurrentCallId(null);
+          if (status === "failed") {
+            notify(payload.detail || ui.phoneError, "error");
           }
-        })
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [authMode, currentCallId, callState, notify, ui.phoneError]);
+          return false;
+        }
+        setCallState("ringing");
+        return true;
+      },
+    });
+    return () => ac.abort();
+  }, [needsAgentStatusPoll, currentCallId, notify, ui.phoneError]);
 
   useEffect(() => {
     if (showDisposition) {

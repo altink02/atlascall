@@ -9,7 +9,7 @@ import { can, type RoleCode } from "@atlascall/rbac";
 import { decodeAccessTokenClaims } from "@/auth/access-token-claims";
 import { getApiBaseUrl } from "@/lib/api-base";
 
-export const maxDuration = 60;
+export const maxDuration = 15;
 
 
 type Ctx = { params: Promise<{ callId: string }> };
@@ -49,10 +49,17 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
   const headers: HeadersInit = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const upstream = await fetch(`${getApiBaseUrl()}/telephony/test-call/${encodeURIComponent(callId)}`, {
-      headers,
-      cache: "no-store",
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8_000);
+    let upstream: Response;
+    try {
+      upstream = await fetch(
+        `${getApiBaseUrl()}/telephony/test-call/${encodeURIComponent(callId)}`,
+        { headers, cache: "no-store", signal: controller.signal },
+      );
+    } finally {
+      clearTimeout(timer);
+    }
     const text = await upstream.text();
     if (!text.trim()) {
       return NextResponse.json(
@@ -64,10 +71,18 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
       status: upstream.status,
       headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
     });
-  } catch {
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
     return NextResponse.json(
-      { success: false, error: { message: "Upstream telephony API unreachable" } },
-      { status: 502 },
+      {
+        success: false,
+        error: {
+          message: timedOut
+            ? "Telephony status timed out — retry shortly."
+            : "Upstream telephony API unreachable",
+        },
+      },
+      { status: timedOut ? 504 : 502 },
     );
   }
 }

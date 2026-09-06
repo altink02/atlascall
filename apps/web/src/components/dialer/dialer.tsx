@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthMode } from "@/auth/session-config";
+import { pollTestCallStatus, TEST_CALL_SETUP_PHASES } from "@/lib/telephony/poll-test-call";
 import styles from "./dialer.module.css";
 
 type CallerIdItem = {
@@ -126,20 +127,25 @@ export function Dialer({
     return () => window.clearInterval(timer);
   }, [status]);
 
+  const needsStatusPoll =
+    authMode === "real" &&
+    Boolean(providerCallId) &&
+    TEST_CALL_SETUP_PHASES.has(status);
+
   useEffect(() => {
-    if (authMode !== "real" || !providerCallId || !ACTIVE_STATES.has(status)) return;
-    const timer = window.setInterval(() => {
-      void fetch(`/api/telephony/test-call/${encodeURIComponent(providerCallId)}`, {
-        cache: "no-store",
-      })
-        .then((response) => readJson(response))
-        .then((payload) => {
-          if (payload.data?.status) setStatus(payload.data.status);
-        })
-        .catch(() => undefined);
-    }, 1500);
-    return () => window.clearInterval(timer);
-  }, [authMode, providerCallId, status]);
+    if (!needsStatusPoll || !providerCallId) return;
+    const ac = new AbortController();
+    void pollTestCallStatus({
+      callId: providerCallId,
+      signal: ac.signal,
+      intervalMs: 2500,
+      onStatus: (next) => {
+        setStatus(next);
+        return TEST_CALL_SETUP_PHASES.has(next);
+      },
+    });
+    return () => ac.abort();
+  }, [needsStatusPoll, providerCallId]);
 
   useEffect(() => () => clearDemoTimers(), [clearDemoTimers]);
 
