@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   evaluateEntitlements,
   getPlan,
@@ -8,18 +8,34 @@ import {
 } from "@atlascall/billing";
 import { PrismaClient } from "@prisma/client";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { WalletService } from "../wallet/wallet.service.js";
 
 const prisma = new PrismaClient();
+
+/** Fixed EUR top-up amounts (cents) offered in Checkout. */
+export const WALLET_TOPUP_AMOUNTS_CENTS = [2500, 5000, 10000, 25000, 50000] as const;
+
+export function isAllowedWalletTopupAmount(amountCents: number): boolean {
+  return (WALLET_TOPUP_AMOUNTS_CENTS as readonly number[]).includes(amountCents);
+}
 
 /**
  * Stripe adapter — live Checkout when STRIPE_SECRET_KEY is set.
  */
 @Injectable()
 export class BillingService {
+  constructor(
+    @Optional() @Inject(WalletService) private readonly wallets?: WalletService,
+  ) {}
+
   getCatalog() {
     return ["starter", "growth", "scale", "enterprise"].map((code) =>
       getPlan(code as PlanCode),
     );
+  }
+
+  walletTopupAmounts() {
+    return [...WALLET_TOPUP_AMOUNTS_CENTS];
   }
 
   entitlementsFor(input: {
@@ -66,7 +82,12 @@ export class BillingService {
 
   async orgStatus(organizationId: string | null) {
     if (!organizationId) {
-      return { plan: null, stripeConfigured: this.stripeConfigured(), telephonyConfigured: this.telephonyConfigured() };
+      return {
+        plan: null,
+        stripeConfigured: this.stripeConfigured(),
+        telephonyConfigured: this.telephonyConfigured(),
+        walletTopupAmountsCents: this.walletTopupAmounts(),
+      };
     }
     const [org, sub, wallet, packages, overrides] = await Promise.all([
       prisma.organization.findUnique({ where: { id: organizationId } }),
@@ -138,6 +159,7 @@ export class BillingService {
       stripeConfigured: this.stripeConfigured(),
       telephonyConfigured: this.telephonyConfigured(),
       telephonyProvider: process.env.TELEPHONY_PROVIDER ?? "mock",
+      walletTopupAmountsCents: this.walletTopupAmounts(),
     };
   }
 
@@ -166,15 +188,17 @@ export class BillingService {
       });
     }
 
+    const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? "http://localhost:3000";
     const params = new URLSearchParams({
       mode: "subscription",
       "line_items[0][price]": priceId,
       "line_items[0][quantity]": "1",
       customer_email: email,
-      success_url: body.successUrl ?? `${process.env.WEB_URL ?? "http://localhost:3000"}/app/billing?success=1`,
-      cancel_url: body.cancelUrl ?? `${process.env.WEB_URL ?? "http://localhost:3000"}/app/billing?cancel=1`,
+      success_url: body.successUrl ?? `${webBase}/app/billing?success=1`,
+      cancel_url: body.cancelUrl ?? `${webBase}/app/billing?cancel=1`,
       "metadata[organizationId]": organizationId,
       "metadata[planCode]": body.planCode,
+      "metadata[kind]": "plan_subscription",
     });
 
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -192,7 +216,66 @@ export class BillingService {
     }
 
     const session = (await res.json()) as { id: string; url: string };
-    return { sessionId: session.id, url: session.url };
+    return { sessionId: session.id, url: session.url, plan: plan.code };
+  }
+
+  /**
+   * One-time payment Checkout that credits the org wallet via webhook (no fake money).
+   */
+  async createWalletTopupCheckout(
+    organizationId: string | null,
+    email: string,
+    body: { amountCents: number; successUrl?: string; cancelUrl?: string; actorUserId?: string },
+  ) {
+    if (!this.stripeConfigured()) {
+      throw new BadRequestException({
+        code: "STRIPE_NOT_CONFIGURED",
+        message: "Add STRIPE_SECRET_KEY to enable wallet top-up checkout",
+      });
+    }
+    if (!organizationId) {
+      throw new BadRequestException({ code: "NO_ORG", message: "Organization required" });
+    }
+    if (!isAllowedWalletTopupAmount(body.amountCents)) {
+      throw new BadRequestException({
+        code: "INVALID_AMOUNT",
+        message: `Amount must be one of: ${WALLET_TOPUP_AMOUNTS_CENTS.join(", ")} cents`,
+      });
+    }
+
+    const euros = (body.amountCents / 100).toFixed(2);
+    const webBase = process.env.WEB_URL ?? process.env.APP_URL ?? "http://localhost:3000";
+    const params = new URLSearchParams({
+      mode: "payment",
+      "line_items[0][price_data][currency]": "eur",
+      "line_items[0][price_data][unit_amount]": String(body.amountCents),
+      "line_items[0][price_data][product_data][name]": `AtlasCall wallet top-up (€${euros})`,
+      "line_items[0][quantity]": "1",
+      customer_email: email,
+      success_url: body.successUrl ?? `${webBase}/app/billing?topup=1`,
+      cancel_url: body.cancelUrl ?? `${webBase}/app/billing?topup_cancel=1`,
+      "metadata[kind]": "wallet_topup",
+      "metadata[organizationId]": organizationId,
+      "metadata[amountCents]": String(body.amountCents),
+      "metadata[actorUserId]": body.actorUserId ?? "",
+    });
+
+    const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params,
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new BadRequestException({ code: "STRIPE_ERROR", message: err.slice(0, 300) });
+    }
+
+    const session = (await res.json()) as { id: string; url: string };
+    return { sessionId: session.id, url: session.url, amountCents: body.amountCents };
   }
 
   /** Increment billable minutes after completed talk time. */
@@ -207,10 +290,10 @@ export class BillingService {
 
   verifyStripeSignature(payload: Buffer, signatureHeader: string): boolean {
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (!secret) return process.env.NODE_ENV !== 'production';
+    if (!secret) return process.env.NODE_ENV !== "production";
 
-    const parts = signatureHeader.split(',').reduce<Record<string, string>>((acc, part) => {
-      const [k, v] = part.split('=');
+    const parts = signatureHeader.split(",").reduce<Record<string, string>>((acc, part) => {
+      const [k, v] = part.split("=");
       if (k && v) acc[k] = v;
       return acc;
     }, {});
@@ -223,8 +306,8 @@ export class BillingService {
       return false;
     }
 
-    const signed = `${timestamp}.${payload.toString('utf8')}`;
-    const expected = createHmac('sha256', secret).update(signed).digest('hex');
+    const signed = `${timestamp}.${payload.toString("utf8")}`;
+    const expected = createHmac("sha256", secret).update(signed).digest("hex");
     try {
       return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
     } catch {
@@ -234,42 +317,91 @@ export class BillingService {
 
   async handleStripeWebhook(rawBody: Buffer, signature: string) {
     if (!this.verifyStripeSignature(rawBody, signature)) {
-      throw new BadRequestException({ code: 'INVALID_SIGNATURE', message: 'Stripe signature verification failed' });
+      throw new BadRequestException({
+        code: "INVALID_SIGNATURE",
+        message: "Stripe signature verification failed",
+      });
     }
 
-    const event = JSON.parse(rawBody.toString('utf8')) as {
+    const event = JSON.parse(rawBody.toString("utf8")) as {
       type: string;
       data: { object: Record<string, unknown> };
     };
 
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case "checkout.session.completed": {
         const session = event.data.object;
-        const orgId = session.metadata as { organizationId?: string; planCode?: string } | undefined;
-        const organizationId = orgId?.organizationId;
-        const planCode = (orgId?.planCode ?? 'growth') as PlanCode;
-        if (organizationId) {
+        const metadata = (session.metadata ?? {}) as {
+          organizationId?: string;
+          planCode?: string;
+          kind?: string;
+          amountCents?: string;
+          actorUserId?: string;
+        };
+        const organizationId = metadata.organizationId;
+        const sessionId = typeof session.id === "string" ? session.id : "";
+
+        if (metadata.kind === "wallet_topup") {
+          if (!organizationId || !sessionId) {
+            return { type: event.type, synced: false, kind: "wallet_topup", reason: "missing_meta" };
+          }
+          const paymentStatus = session.payment_status;
+          if (paymentStatus && paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
+            return { type: event.type, synced: false, kind: "wallet_topup", reason: "unpaid" };
+          }
+          const amountTotal =
+            typeof session.amount_total === "number"
+              ? session.amount_total
+              : Number.parseInt(String(metadata.amountCents ?? "0"), 10);
+          if (!Number.isInteger(amountTotal) || amountTotal <= 0) {
+            return { type: event.type, synced: false, kind: "wallet_topup", reason: "bad_amount" };
+          }
+          const currency =
+            typeof session.currency === "string" ? session.currency : "eur";
+          if (!this.wallets) {
+            throw new BadRequestException({
+              code: "WALLET_UNAVAILABLE",
+              message: "Wallet service not wired for Stripe top-up",
+            });
+          }
+          await this.wallets.creditStripeTopup({
+            organizationId,
+            amountCents: amountTotal,
+            stripeSessionId: sessionId,
+            actorUserId: metadata.actorUserId || null,
+            currency,
+          });
+          return { type: event.type, synced: true, kind: "wallet_topup", amountCents: amountTotal };
+        }
+
+        // Plan subscription checkout — do not treat wallet sessions as plan upgrades.
+        const planCode = (metadata.planCode ?? "growth") as PlanCode;
+        if (organizationId && (metadata.kind === "plan_subscription" || metadata.planCode)) {
           await prisma.subscription.upsert({
             where: { organizationId },
             create: {
               organizationId,
               planCode,
-              status: 'active',
+              status: "active",
               seatsUsed: 0,
               didsUsed: 0,
               minutesUsed: 0,
             },
-            update: { planCode, status: 'active' },
+            update: { planCode, status: "active" },
           });
+          return { type: event.type, synced: true, kind: "plan_subscription" };
         }
-        return { type: event.type, synced: Boolean(organizationId) };
+        return { type: event.type, synced: false, kind: "unknown_checkout" };
       }
-      case 'customer.subscription.updated':
-      case 'customer.subscription.deleted': {
-        const sub = event.data.object as { metadata?: { organizationId?: string }; status?: string };
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted": {
+        const sub = event.data.object as {
+          metadata?: { organizationId?: string };
+          status?: string;
+        };
         const organizationId = sub.metadata?.organizationId;
         if (organizationId) {
-          const status = (sub.status ?? 'canceled') as SubscriptionStatus;
+          const status = (sub.status ?? "canceled") as SubscriptionStatus;
           await prisma.subscription.updateMany({
             where: { organizationId },
             data: { status },

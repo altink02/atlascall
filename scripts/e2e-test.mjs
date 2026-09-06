@@ -167,6 +167,28 @@ async function asTenantAdmin(token, orgId) {
     expectOk('TenantAdmin GET /billing/status', billing.status, billing.json);
   }
 
+  {
+    const topup = await req('POST', '/billing/wallet-topup', {
+      token,
+      body: { amountCents: 5000 },
+    });
+    if (topup.status >= 200 && topup.status < 300 && topup.json?.data?.url) {
+      pass('TenantAdmin POST /billing/wallet-topup (Stripe URL)');
+    } else if (
+      topup.status === 400 &&
+      (topup.json?.error?.code === 'STRIPE_NOT_CONFIGURED' ||
+        String(topup.json?.message ?? '').includes('STRIPE') ||
+        String(topup.json?.error?.message ?? '').includes('STRIPE'))
+    ) {
+      pass('TenantAdmin POST /billing/wallet-topup (honest STRIPE_NOT_CONFIGURED)');
+    } else {
+      fail(
+        'TenantAdmin POST /billing/wallet-topup',
+        `HTTP ${topup.status} ${JSON.stringify(topup.json?.error ?? topup.json).slice(0, 200)}`,
+      );
+    }
+  }
+
   const numbers = await req('GET', '/numbers/assigned', { token });
   expectOk('TenantAdmin GET /numbers/assigned', numbers.status, numbers.json);
   const catalog = await req('GET', '/numbers/catalog?country=FR', { token });

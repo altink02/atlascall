@@ -33,6 +33,7 @@ type BillingStatus = {
   stripeConfigured?: boolean;
   telephonyConfigured?: boolean;
   telephonyProvider?: string;
+  walletTopupAmountsCents?: number[];
   wallet?: {
     balanceCents: number;
     availableCents: number;
@@ -130,6 +131,28 @@ export function BillingClient({ dict, authMode }: Props) {
     notify(res.error ?? bp.stripeNote, "info");
   }
 
+  async function walletTopup(amountCents: number) {
+    if (!isLive) {
+      notify(dict.common.demoBanner, "info");
+      return;
+    }
+    const res = await proxyJson<{ url?: string }>("billing/wallet-topup", {
+      method: "POST",
+      body: JSON.stringify({ amountCents }),
+    });
+    if (res.ok && res.data?.url) {
+      window.location.href = res.data.url;
+      return;
+    }
+    notify(
+      res.error ??
+        (status?.stripeConfigured
+          ? "Could not start Stripe top-up"
+          : "Stripe is not configured — wallet top-up requires STRIPE_SECRET_KEY"),
+      status?.stripeConfigured ? "error" : "info",
+    );
+  }
+
   async function redeemVoucher() {
     if (!isLive) {
       notify(dict.common.demoBanner, "info");
@@ -196,7 +219,8 @@ export function BillingClient({ dict, authMode }: Props) {
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
       {wallet?.lowBalance ? (
         <p className={shared.bannerLive} style={{ borderColor: "var(--danger, #c44)" }}>
-          Low balance warning — available €{((wallet.availableCents ?? 0) / 100).toFixed(2)}. Contact your platform admin to top up.
+          Low balance warning — available €{((wallet.availableCents ?? 0) / 100).toFixed(2)}. Top up below
+          {status?.stripeConfigured ? " with Stripe" : " via voucher or ask your platform admin"}.
         </p>
       ) : null}
 
@@ -222,6 +246,35 @@ export function BillingClient({ dict, authMode }: Props) {
           <span className={shared.compactStatLabel}>Minutes used</span>
         </article>
       </div>
+
+      <section className={shared.panel} style={{ marginBottom: 16 }}>
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>Wallet top-up</span>
+        </div>
+        <div className={shared.panelBody}>
+          <p style={{ marginTop: 0, fontSize: "0.85rem", color: "var(--muted)" }}>
+            {status?.stripeConfigured
+              ? "Pay with Stripe — balance is credited only after payment succeeds (webhook)."
+              : "Stripe is not configured on this environment (STRIPE_SECRET_KEY). Use a voucher or ask platform admin for a manual top-up."}
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {(status?.walletTopupAmountsCents?.length
+              ? status.walletTopupAmountsCents
+              : [2500, 5000, 10000, 25000, 50000]
+            ).map((cents) => (
+              <button
+                key={cents}
+                type="button"
+                className={shared.btnPrimary}
+                disabled={!isLive || !status?.stripeConfigured}
+                onClick={() => void walletTopup(cents)}
+              >
+                €{(cents / 100).toFixed(0)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className={shared.panel} style={{ marginBottom: 16 }}>
         <div className={shared.panelHead}>

@@ -57,4 +57,31 @@ export class BillingController {
       error: null,
     };
   }
+
+  @Post("wallet-topup")
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("tenant.billing.view", "platform.billing.manage")
+  async walletTopup(
+    @CurrentUser() user: { orgId?: string | null; email?: string; sub?: string },
+    @Body() body: { amountCents: number; successUrl?: string; cancelUrl?: string },
+  ) {
+    const payload: {
+      amountCents: number;
+      successUrl?: string;
+      cancelUrl?: string;
+      actorUserId?: string;
+    } = { amountCents: body.amountCents };
+    if (body.successUrl) payload.successUrl = body.successUrl;
+    if (body.cancelUrl) payload.cancelUrl = body.cancelUrl;
+    if (user.sub) payload.actorUserId = user.sub;
+    return {
+      success: true,
+      data: await this.billing.createWalletTopupCheckout(
+        user.orgId ?? null,
+        user.email ?? "",
+        payload,
+      ),
+      error: null,
+    };
+  }
 }

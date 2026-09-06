@@ -80,6 +80,7 @@
 | Email user invites | [x] | `inviteByEmail` create + resend-invite; set-password link (72h); SMTP required |
 | Sales CRM (deals + products) | [x] | `/sales` API + UI; tenant-scoped via lead org; `sales_crm` flag |
 | Demo dial readiness | [x] | Seed/repair CLI+DID; campaign accepts callerId OR DID; 24/7 demo schedule |
+| Stripe wallet top-up | [x] | `POST /billing/wallet-topup` Checkout payment; webhook credits ledger; Billing UI amounts; honest `STRIPE_NOT_CONFIGURED` |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -117,6 +118,7 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 21. Integrations → SMTP enable → Forgot password / reset link; Settings → Company → retention days
 22. Users → Email invite (set-password link) or resend invite on invited rows
 23. Sales → add product / new sale from lead / drag stage (flag `sales_crm`)
+24. Billing → Wallet top-up (€25–€500) when Stripe configured; balance only after webhook
 
 ## Decisions
 
@@ -142,3 +144,4 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 20. Recording retention is per-tenant (`recordingRetentionDays`, default 90); purge honors org days when `retainedUntil` is null
 21. User email invite never emails plaintext passwords — set-password token only; fails with `EMAIL_NOT_CONFIGURED` if SMTP off
 22. Sales deals are tenant-scoped through `Lead.organizationId`; no fake pipeline in live mode
+23. Stripe wallet top-up never credits without a verified `checkout.session.completed` (idempotent by session id); no fake money when Stripe unset

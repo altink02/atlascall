@@ -47,11 +47,13 @@ export type WalletMutationInput = {
   amountCents: number;
   type: WalletTxnType;
   description: string;
-  createdById: string;
+  createdById?: string | null;
   idempotencyKey: string;
   referenceType?: string;
   referenceId?: string;
   metadata?: Record<string, unknown>;
+  /** Stripe webhooks must credit after payment even if the tenant is suspended. */
+  skipOperableCheck?: boolean;
 };
 
 @Injectable()
@@ -213,8 +215,10 @@ export class WalletService {
       });
     }
 
-    const { assertOrganizationOperableMutation } = await import("../common/org-operable.js");
-    await assertOrganizationOperableMutation(input.organizationId);
+    if (!input.skipOperableCheck) {
+      const { assertOrganizationOperableMutation } = await import("../common/org-operable.js");
+      await assertOrganizationOperableMutation(input.organizationId);
+    }
 
     const existing = await prisma.walletTransaction.findUnique({
       where: { idempotencyKey: input.idempotencyKey },
@@ -390,6 +394,56 @@ export class WalletService {
     await this.audit(actorId, organizationId, "WALLET_TOPUP", txn.id, {
       amountCents,
       reason,
+    });
+    return txn;
+  }
+
+  /**
+   * Credit wallet after a paid Stripe Checkout session (idempotent by session id).
+   * Does not require platform role — called only from verified webhooks.
+   */
+  async creditStripeTopup(input: {
+    organizationId: string;
+    amountCents: number;
+    stripeSessionId: string;
+    actorUserId?: string | null;
+    currency?: string;
+  }) {
+    if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+      throw new BadRequestException({
+        code: "INVALID_AMOUNT",
+        message: "Stripe top-up amount must be a positive integer (cents).",
+      });
+    }
+    if (!input.stripeSessionId?.trim()) {
+      throw new BadRequestException({
+        code: "INVALID_SESSION",
+        message: "Stripe session id required for wallet top-up.",
+      });
+    }
+    const currency = (input.currency ?? "eur").toLowerCase();
+    if (currency !== "eur") {
+      throw new BadRequestException({
+        code: "UNSUPPORTED_CURRENCY",
+        message: "Wallet top-ups are EUR only.",
+      });
+    }
+    const sessionId = input.stripeSessionId.trim();
+    const txn = await this.mutate({
+      organizationId: input.organizationId,
+      amountCents: input.amountCents,
+      type: "TOPUP",
+      description: `Stripe wallet top-up (€${(input.amountCents / 100).toFixed(2)})`,
+      createdById: input.actorUserId ?? null,
+      idempotencyKey: `stripe:wallet_topup:${sessionId}`,
+      referenceType: "stripe_checkout_session",
+      referenceId: sessionId,
+      metadata: { source: "stripe", kind: "wallet_topup", sessionId },
+      skipOperableCheck: true,
+    });
+    await this.audit(input.actorUserId ?? "stripe", input.organizationId, "WALLET_TOPUP_STRIPE", txn.id, {
+      amountCents: input.amountCents,
+      stripeSessionId: sessionId,
     });
     return txn;
   }

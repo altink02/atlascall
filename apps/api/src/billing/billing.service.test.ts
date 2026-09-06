@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BillingService } from "./billing.service.js";
+import {
+  BillingService,
+  isAllowedWalletTopupAmount,
+  WALLET_TOPUP_AMOUNTS_CENTS,
+} from "./billing.service.js";
 
 describe("BillingService", () => {
   const billing = new BillingService();
@@ -19,5 +23,83 @@ describe("BillingService", () => {
       minutesUsed: 0,
     });
     expect(() => billing.assertCanDial(e)).toThrow(/BILLING_BLOCKED/);
+  });
+
+  it("allows fixed wallet top-up amounts only", () => {
+    expect(WALLET_TOPUP_AMOUNTS_CENTS).toContain(5000);
+    expect(isAllowedWalletTopupAmount(5000)).toBe(true);
+    expect(isAllowedWalletTopupAmount(1234)).toBe(false);
+  });
+
+  it("rejects wallet top-up checkout when Stripe is not configured", async () => {
+    const prev = process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_SECRET_KEY;
+    try {
+      await expect(
+        billing.createWalletTopupCheckout("org1", "a@b.c", { amountCents: 5000 }),
+      ).rejects.toMatchObject({ response: { code: "STRIPE_NOT_CONFIGURED" } });
+    } finally {
+      if (prev !== undefined) process.env.STRIPE_SECRET_KEY = prev;
+    }
+  });
+
+  it("rejects disallowed wallet top-up amounts when Stripe is configured", async () => {
+    const prev = process.env.STRIPE_SECRET_KEY;
+    process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    try {
+      await expect(
+        billing.createWalletTopupCheckout("org1", "a@b.c", { amountCents: 999 }),
+      ).rejects.toMatchObject({ response: { code: "INVALID_AMOUNT" } });
+    } finally {
+      if (prev !== undefined) process.env.STRIPE_SECRET_KEY = prev;
+      else delete process.env.STRIPE_SECRET_KEY;
+    }
+  });
+
+  it("credits wallet on wallet_topup checkout webhook and skips plan upsert", async () => {
+    const credited: Array<Record<string, unknown>> = [];
+    const wallets = {
+      creditStripeTopup: async (input: Record<string, unknown>) => {
+        credited.push(input);
+        return { id: "txn1" };
+      },
+    };
+    const svc = new BillingService(wallets as never);
+    const prevSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const prevEnv = process.env.NODE_ENV;
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    process.env.NODE_ENV = "test";
+    try {
+      const payload = Buffer.from(
+        JSON.stringify({
+          type: "checkout.session.completed",
+          data: {
+            object: {
+              id: "cs_test_wallet_1",
+              payment_status: "paid",
+              amount_total: 5000,
+              currency: "eur",
+              metadata: {
+                kind: "wallet_topup",
+                organizationId: "org_demo",
+                amountCents: "5000",
+                actorUserId: "user_1",
+              },
+            },
+          },
+        }),
+      );
+      const result = await svc.handleStripeWebhook(payload, "");
+      expect(result).toMatchObject({ synced: true, kind: "wallet_topup", amountCents: 5000 });
+      expect(credited).toHaveLength(1);
+      expect(credited[0]).toMatchObject({
+        organizationId: "org_demo",
+        amountCents: 5000,
+        stripeSessionId: "cs_test_wallet_1",
+      });
+    } finally {
+      if (prevSecret !== undefined) process.env.STRIPE_WEBHOOK_SECRET = prevSecret;
+      process.env.NODE_ENV = prevEnv;
+    }
   });
 });
