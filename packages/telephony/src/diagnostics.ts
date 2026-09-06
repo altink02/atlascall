@@ -79,9 +79,9 @@ function humanizeTelephonyError(
   const sip = sipStatus ? ` (SIP ${sipStatus})` : "";
   switch (code) {
     case "authentication":
-      return `Provider rejected credentials${sip}. Check username/password or digest auth — not a UI bug.`;
+      return `CommPeak rejected SIP credentials${sip}. In CommPeak Portal → SIP Accounts: use Reset Password (key icon), set a new SIP password, clear any IP ACL on that account, confirm Status=Active, then Save again on SIP & test calls.`;
     case "authorization":
-      return `Provider forbidden this call${sip}. Likely IP ACL, account permission, or caller-ID restriction.`;
+      return `Provider forbidden this call${sip}. Likely IP ACL on the SIP account (Render IPs change), Allowed Caller IDs, or account permission.`;
     case "invalid_destination":
       return "Destination must be a valid E.164 number (e.g. +33123456789).";
     case "channel_limit":

@@ -723,7 +723,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
 
       let result: MakeCallResult;
       if (sip) {
-        result = await sip.makeCall(args.destination);
+        result = await sip.makeCall(args.destination, { callId });
       } else {
         const placed = await provider.placeCall({
           idempotencyKey: requestId,
@@ -826,19 +826,61 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getTestCallStatus(callId: string): Promise<SipCallPhase | string> {
-    const tracked = this.live.get(callId);
-    if (tracked?.sip) return tracked.sip.getSipCallStatus(callId);
-    if (tracked) return tracked.provider.getCallStatus(callId);
-    if (this.defaultSip) {
+    const row = await prisma.call.findFirst({
+      where: { OR: [{ id: callId }, { providerCallId: callId }] },
+    });
+    const providerCallId = row?.providerCallId?.trim() || null;
+    const tracked =
+      this.live.get(callId) ??
+      (providerCallId ? this.live.get(providerCallId) : undefined);
+
+    // SIP stack keys calls by provider UUID, not the DB cuid returned to the UI.
+    if (tracked?.sip && providerCallId) {
       try {
-        return await this.defaultSip.getSipCallStatus(callId);
+        const phase = await tracked.sip.getSipCallStatus(providerCallId);
+        const mapped =
+          phase === "initiating"
+            ? "initiated"
+            : phase === "ended"
+              ? "completed"
+              : phase;
+        if (row && row.status !== mapped && row.status !== "failed" && row.status !== "completed") {
+          await prisma.call
+            .update({
+              where: { id: row.id },
+              data: {
+                status: mapped,
+                ...(phase === "answered" ? { answeredAt: new Date() } : {}),
+                ...(phase === "ended" || phase === "failed"
+                  ? { endedAt: new Date() }
+                  : {}),
+              },
+            })
+            .catch(() => undefined);
+        }
+        return phase;
+      } catch {
+        /* fall through to DB */
+      }
+    }
+
+    if (tracked && !tracked.sip && providerCallId) {
+      try {
+        return await tracked.provider.getCallStatus(providerCallId);
       } catch {
         /* fall through */
       }
     }
-    const row = await prisma.call.findFirst({
-      where: { OR: [{ id: callId }, { providerCallId: callId }] },
-    });
+
+    if (this.defaultSip && providerCallId) {
+      try {
+        return await this.defaultSip.getSipCallStatus(providerCallId);
+      } catch {
+        /* fall through */
+      }
+    }
+
+    // INVITE still starting in background — honest initiating, not "unknown".
     if (!row?.status) return "unknown";
     return row.status === "initiated" ? "initiating" : row.status;
   }

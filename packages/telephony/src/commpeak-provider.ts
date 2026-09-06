@@ -153,7 +153,10 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
     ).length;
   }
 
-  async makeCall(destinationNumber: string): Promise<MakeCallResult> {
+  async makeCall(
+    destinationNumber: string,
+    options?: { callId?: string },
+  ): Promise<MakeCallResult> {
     const destination = validateE164(destinationNumber);
     if (!this.registered) {
       await this.register();
@@ -164,7 +167,8 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
       );
     }
 
-    const callId = randomUUID();
+    // Prefer DB call id so UI polls and SIP events share one key.
+    const callId = options?.callId?.trim() || randomUUID();
     this.calls.set(callId, {
       callId,
       destination,
@@ -208,7 +212,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
   }
 
   async placeCall(input: PlaceCallInput): Promise<PlaceCallResult> {
-    const result = await this.makeCall(input.toNumber);
+    const result = await this.makeCall(input.toNumber, { callId: input.callId });
     return {
       callId: input.callId,
       providerCallId: result.callId,

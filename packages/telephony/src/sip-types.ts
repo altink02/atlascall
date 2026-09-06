@@ -42,7 +42,10 @@ export type MakeCallResult = {
 export interface SipTrunkProvider {
   readonly name: string;
   register(): Promise<void>;
-  makeCall(destinationNumber: string): Promise<MakeCallResult>;
+  makeCall(
+    destinationNumber: string,
+    options?: { callId?: string },
+  ): Promise<MakeCallResult>;
   hangup(callId: string): Promise<void>;
   getSipCallStatus(callId: string): Promise<SipCallPhase>;
 }
