@@ -140,9 +140,9 @@ describe("CommPeakProvider", () => {
     const ua = new FakeSipUaClient();
     const provider = new CommPeakProvider(baseConfig, ua);
     await provider.connect();
-    await provider.makeCall("+33123456789", { callerId: "+33158990001" });
+    await provider.makeCall("+33123456789", { callerId: "+441234567890" });
     expect(ua.invites).toEqual(["+33123456789"]);
-    expect(ua.inviteCallerIds).toEqual(["+33158990001"]);
+    expect(ua.inviteCallerIds).toEqual(["+441234567890"]);
   });
 
   it("auto-registers before makeCall when not connected", async () => {

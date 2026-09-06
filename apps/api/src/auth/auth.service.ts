@@ -289,11 +289,15 @@ export class AuthService {
         }
 
         if (!callerIdId) {
-          const defCli = await prisma.callerId.findFirst({
+          const candidates = await prisma.callerId.findMany({
             where: { organizationId: user.organizationId, enabled: true },
             orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
             select: { id: true, e164: true, label: true },
+            take: 20,
           });
+          const defCli = candidates.find(
+            (c) => c.e164 !== '+33158990001' && c.e164 !== '+33000000000',
+          );
           if (defCli) {
             callerIdId = defCli.id;
             callerIdE164 = defCli.label ? `${defCli.label} (${defCli.e164})` : defCli.e164;

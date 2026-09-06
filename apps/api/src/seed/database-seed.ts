@@ -352,36 +352,36 @@ async function ensureDemoDialReadiness(orgId: string) {
       data: {
         organizationId: orgId,
         e164: demoE164,
-        label: 'Demo Paris CLI',
-        enabled: true,
-        isDefault: true,
+        label: 'Demo Paris CLI (not for live SIP)',
+        enabled: false,
+        isDefault: false,
       },
     });
-  } else if (!cli.enabled || !cli.isDefault) {
+  } else if (cli.enabled || cli.isDefault) {
     cli = await prisma.callerId.update({
       where: { id: cli.id },
-      data: { enabled: true, isDefault: true },
+      data: { enabled: false, isDefault: false, label: 'Demo Paris CLI (not for live SIP)' },
     });
   }
 
   const campaign = await prisma.campaign.findFirst({
     where: { organizationId: orgId, name: 'FR B2B Sales — Paris' },
   });
-  if (!campaign) return { didId: did.id, callerIdId: cli.id, campaignId: null as string | null };
+  if (!campaign) return { didId: did.id, callerIdId: null, campaignId: null as string | null };
 
   // Demo campaign stays dialable any day/hour so seed E2E and support can verify outbound.
   const updated = await prisma.campaign.update({
     where: { id: campaign.id },
     data: {
       phoneNumberId: did.id,
-      callerIdId: cli.id,
+      callerIdId: null, // demo CLI must not be used for live SIP
       callingHoursStart: '00:00',
       callingHoursEnd: '23:59',
       workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
       state: campaign.state === 'draft' ? 'ready' : campaign.state,
     },
   });
-  return { didId: did.id, callerIdId: cli.id, campaignId: updated.id };
+  return { didId: did.id, callerIdId: null, campaignId: updated.id };
 }
 
 async function ensureDemoData(orgId: string) {
@@ -438,12 +438,12 @@ async function ensureDemoData(orgId: string) {
         userId: agent.id,
         organizationId: orgId,
         integrationId: sip?.id ?? null,
-        callerIdId: dialReady.callerIdId,
+        callerIdId: null,
       },
       update: {
         organizationId: orgId,
         ...(sip ? { integrationId: sip.id } : {}),
-        callerIdId: dialReady.callerIdId,
+        callerIdId: null,
       },
     });
   } catch {

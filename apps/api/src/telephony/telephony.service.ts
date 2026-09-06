@@ -24,6 +24,21 @@ import { resolveCampaignScriptVersion } from "../scripts/script-version.js";
 
 const prisma = new PrismaClient();
 
+/** Seeded demo numbers — never use as live CommPeak From / Allowed Caller ID. */
+const DEMO_CLI_E164 = new Set(["+33158990001", "+33000000000"]);
+
+function isLiveCallerId(e164: string | null | undefined): boolean {
+  if (!e164) return false;
+  const compact = e164.trim().replace(/[\s()-]/g, "");
+  const normalized = compact.startsWith("+") ? compact : `+${compact.replace(/\D/g, "")}`;
+  if (DEMO_CLI_E164.has(normalized)) return false;
+  if (!/^\+[1-9]\d{6,14}$/.test(normalized)) return false;
+  // SIP usernames are not phone CLIs
+  if (normalized === process.env.SIP_USERNAME?.trim()) return false;
+  return true;
+}
+
+
 export type OutboundCallInput = {
   destination: string;
   /** Reuse an existing Call row (dialer provisional) — one id end-to-end. */
@@ -257,21 +272,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     let integrationId = input.integrationId ?? null;
     let callerId = input.callerId ?? null;
 
-    // Platform admins often have no org — still need a real E.164 CLI for CommPeak From.
+    // Platform admins often have no org — only use a real env CLI (never seeded demo +33).
     if (!callerId && !input.organizationId) {
-      try {
-        const envCli = (process.env.SIP_CALLER_ID ?? "").trim();
-        if (envCli && envCli !== (process.env.SIP_USERNAME ?? "").trim() && /^\+?[1-9]\d{6,14}$/.test(envCli.replace(/[\s()-]/g, ""))) {
-          callerId = envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
-        } else {
-          const anyCli = await prisma.callerId.findFirst({
-            where: { enabled: true },
-            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-          });
-          if (anyCli?.e164) callerId = anyCli.e164;
-        }
-      } catch {
-        /* ignore */
+      const envCli = (process.env.SIP_CALLER_ID ?? "").trim();
+      if (isLiveCallerId(envCli)) {
+        callerId = envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
       }
     }
 
@@ -294,7 +299,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
                 enabled: true,
               },
             });
-            if (cli) callerId = cli.e164;
+            if (cli && isLiveCallerId(cli.e164)) callerId = cli.e164;
           }
         }
       } catch {
@@ -317,10 +322,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     if (input.organizationId && (!integrationId || !callerId)) {
       try {
         if (!callerId) {
-          const defCli = await prisma.callerId.findFirst({
+          const candidates = await prisma.callerId.findMany({
             where: { organizationId: input.organizationId, enabled: true },
             orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
           });
+          const defCli = candidates.find((c) => isLiveCallerId(c.e164));
           if (defCli) callerId = defCli.e164;
         }
         if (!integrationId) {
@@ -514,6 +520,24 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           diagnostic,
         };
       }
+    }
+
+    // Never send seeded demo CLIs on a live CommPeak trunk.
+    if (callerId && !isLiveCallerId(callerId)) {
+      callerId = null;
+    }
+    if (!callerId) {
+      const envCli = (process.env.SIP_CALLER_ID ?? "").trim();
+      if (isLiveCallerId(envCli)) {
+        callerId = envCli.startsWith("+") ? envCli : `+${envCli.replace(/\D/g, "")}`;
+      }
+    }
+    if (!callerId) {
+      throw new BadRequestException({
+        code: "CALLER_ID_REQUIRED",
+        message:
+          "No verified Caller ID configured. Set SIP_CALLER_ID to a CommPeak Allowed Caller ID (E.164 DID), or select a real CLI — demo +33 numbers are not used for live calls.",
+      });
     }
 
     let estimatedCents = 0;
@@ -756,7 +780,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       agentId: input.agentId ?? "system",
       leadId: input.leadId ?? "manual",
       campaignId: input.campaignId ?? "manual",
-      callerId: callerId ?? process.env.SIP_CALLER_ID ?? "+10000000000",
+      callerId: callerId!,
     }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);

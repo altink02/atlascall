@@ -29,6 +29,7 @@ export const CreateCampaignSchema = z.object({
 
 export const UpdateCampaignSchema = CreateCampaignSchema.partial().extend({
   state: z.enum(['draft', 'testing', 'ready', 'running', 'paused', 'stopped', 'completed', 'archived']).optional(),
+  callerIdId: z.string().nullable().optional(),
 });
 
 export const CampaignStateActionSchema = z.object({

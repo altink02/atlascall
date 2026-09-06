@@ -357,10 +357,13 @@ export class DialerService {
         select: { integrationId: true, callerIdId: true, phoneNumberId: true },
       });
       const integrationId = campaignRow?.integrationId ?? undefined;
-      let callerId = fromNumber.startsWith("+33000000000") ? undefined : fromNumber;
+      const demoCli = new Set(["+33158990001", "+33000000000"]);
+      let callerId =
+        fromNumber.startsWith("+33000000000") || demoCli.has(fromNumber) ? undefined : fromNumber;
       if (campaignRow?.callerIdId) {
         const cli = await prisma.callerId.findUnique({ where: { id: campaignRow.callerIdId } });
-        if (cli?.enabled && cli.e164) {
+        // Skip seeded demo CLIs — live CommPeak requires a verified Allowed Caller ID.
+        if (cli?.enabled && cli.e164 && !demoCli.has(cli.e164)) {
           callerId = cli.e164;
           fromNumber = cli.e164;
           await prisma.call.update({ where: { id: callId }, data: { fromNumber: cli.e164 } });

@@ -40,15 +40,15 @@ async function repairDemoOutboundIfPresent(): Promise<void> {
       data: {
         organizationId: org.id,
         e164: demoE164,
-        label: 'Demo Paris CLI',
-        enabled: true,
-        isDefault: true,
+        label: 'Demo Paris CLI (not for live SIP)',
+        enabled: false,
+        isDefault: false,
       },
     });
-  } else if (!cli.enabled) {
+  } else if (cli.enabled || cli.isDefault) {
     cli = await prisma.callerId.update({
       where: { id: cli.id },
-      data: { enabled: true, isDefault: true },
+      data: { enabled: false, isDefault: false, label: 'Demo Paris CLI (not for live SIP)' },
     });
   }
 
@@ -76,7 +76,7 @@ async function repairDemoOutboundIfPresent(): Promise<void> {
     where: { id: campaign.id },
     data: {
       phoneNumberId: did.id,
-      callerIdId: cli.id,
+      callerIdId: null, // demo CLI must not be used for live SIP
       ...(script ? { scriptId: script.id } : {}),
       callingHoursStart: '00:00',
       callingHoursEnd: '23:59',
