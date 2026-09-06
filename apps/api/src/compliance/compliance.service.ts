@@ -172,6 +172,12 @@ export class ComplianceService {
       expired: 'missing',
     };
 
+    // consentDate = when consent was granted, NOT an expiry. Only pass expiresAt when we have a real end date.
+    const consentExpiresAt =
+      lead.consentStatus === 'expired'
+        ? (lead.consentDate?.toISOString() ?? new Date(0).toISOString())
+        : null;
+
     const result = evaluateOutboundEligibility({
       now: new Date(),
       country: lead.country,
@@ -185,7 +191,7 @@ export class ComplianceService {
       consentRequired: true,
       consent: {
         status: consentMap[lead.consentStatus] ?? 'unknown',
-        expiresAt: lead.consentDate?.toISOString() ?? null,
+        expiresAt: consentExpiresAt,
         evidencePresent: lead.consentStatus === 'granted' && Boolean(lead.consentSource),
       },
       agentAuthorized,
