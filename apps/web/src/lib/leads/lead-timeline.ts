@@ -30,33 +30,41 @@ export function mergeLeadTimeline(data: HistoryPayload | null | undefined): Lead
   for (const c of data.calls ?? []) {
     const durationSec = Number(c.durationSec ?? 0);
     const disposition = String(c.disposition ?? c.status ?? "call");
+    const detail = c.notes ? String(c.notes) : undefined;
+    const meta = durationSec > 0 ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s` : undefined;
     items.push({
       id: `call:${String(c.id)}`,
       kind: "call",
       at: asIso(c.startedAt ?? c.answeredAt ?? c.createdAt),
       title: disposition,
-      detail: c.notes ? String(c.notes) : undefined,
-      meta: durationSec > 0 ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s` : undefined,
+      ...(detail ? { detail } : {}),
+      ...(meta ? { meta } : {}),
     });
   }
 
   for (const cb of data.callbacks ?? []) {
+    const detail = cb.reason
+      ? String(cb.reason)
+      : cb.notes
+        ? String(cb.notes)
+        : undefined;
     items.push({
       id: `callback:${String(cb.id)}`,
       kind: "callback",
       at: asIso(cb.scheduledAt ?? cb.createdAt),
       title: `Callback · ${String(cb.status ?? "scheduled")}`,
-      detail: cb.reason ? String(cb.reason) : cb.notes ? String(cb.notes) : undefined,
+      ...(detail ? { detail } : {}),
     });
   }
 
   for (const n of data.notes ?? []) {
+    const detail = n.body ? String(n.body) : n.note ? String(n.note) : undefined;
     items.push({
       id: `note:${String(n.id)}`,
       kind: "note",
       at: asIso(n.createdAt),
       title: n.authorName ? `Note · ${String(n.authorName)}` : "Note",
-      detail: n.body ? String(n.body) : n.note ? String(n.note) : undefined,
+      ...(detail ? { detail } : {}),
     });
   }
 
@@ -67,12 +75,13 @@ export function mergeLeadTimeline(data: HistoryPayload | null | undefined): Lead
         : s.amount != null
           ? String(s.amount)
           : null;
+    const detail = s.stage ? String(s.stage) : s.status ? String(s.status) : undefined;
     items.push({
       id: `sale:${String(s.id)}`,
       kind: "sale",
       at: asIso(s.createdAt),
       title: amount ? `Sale · ${amount}` : "Sale",
-      detail: s.stage ? String(s.stage) : s.status ? String(s.status) : undefined,
+      ...(detail ? { detail } : {}),
     });
   }
 
