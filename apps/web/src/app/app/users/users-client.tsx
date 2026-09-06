@@ -19,7 +19,28 @@ type ApiUser = {
   email: string;
   role: DemoUser["role"];
   status: "active" | "invited" | "offline";
+  integrationId?: string | null;
+  callerIdId?: string | null;
 };
+
+type SipOption = { id: string; label: string };
+type CallerOption = { id: string; label: string; e164: string };
+
+function dedupeSipOptions(items: { id: string; definitionId?: string; name?: string; category?: string; enabled?: boolean }[]): SipOption[] {
+  const sip = items.filter((i) => i.category === "sip" || i.definitionId?.startsWith("sip."));
+  const byDef = new Map<string, SipOption>();
+  for (const item of sip) {
+    if (item.enabled === false) continue;
+    const def = item.definitionId ?? item.id.split("__").pop() ?? item.id;
+    const label = item.name ?? def;
+    const isOrg = item.id.includes("__");
+    const existing = byDef.get(def);
+    if (!existing || (isOrg && !existing.id.includes("__"))) {
+      byDef.set(def, { id: item.id, label: isOrg ? `${label} (assigned)` : label });
+    }
+  }
+  return [...byDef.values()];
+}
 
 const ROLE_COLORS: Record<DemoUser["role"], string> = {
   TENANT_ADMIN: "#8b5cf6",
@@ -46,6 +67,10 @@ export function UsersClient({ dict, authMode }: Props) {
   const [editing, setEditing] = useState<ApiUser | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<DemoUser["role"]>("AGENT");
+  const [editIntegrationId, setEditIntegrationId] = useState("");
+  const [editCallerIdId, setEditCallerIdId] = useState("");
+  const [sipOptions, setSipOptions] = useState<SipOption[]>([]);
+  const [callerOptions, setCallerOptions] = useState<CallerOption[]>([]);
 
   useEffect(() => {
     if (authMode === "demo") {
@@ -62,6 +87,42 @@ export function UsersClient({ dict, authMode }: Props) {
       .catch(() => setError(u.loadError))
       .finally(() => setLoading(false));
   }, [authMode, u.loadError]);
+
+  useEffect(() => {
+    if (authMode !== "real" || !editing) return;
+    let cancelled = false;
+    void (async () => {
+      const [integRes, cliRes] = await Promise.all([
+        fetch("/api/proxy/admin/integrations", { cache: "no-store" }),
+        fetch("/api/proxy/caller-ids", { cache: "no-store" }),
+      ]);
+      if (cancelled) return;
+      if (integRes.ok) {
+        const json = (await integRes.json()) as {
+          items?: { id: string; definitionId?: string; name?: string; category?: string; enabled?: boolean }[];
+          data?: { items?: { id: string; definitionId?: string; name?: string; category?: string; enabled?: boolean }[] };
+        };
+        const list = json.items ?? json.data?.items ?? [];
+        setSipOptions(dedupeSipOptions(list));
+      }
+      if (cliRes.ok) {
+        const json = (await cliRes.json()) as {
+          data?: { items?: { id: string; e164: string; label?: string | null; enabled?: boolean }[] };
+        };
+        const list = (json.data?.items ?? []).filter((c) => c.enabled !== false);
+        setCallerOptions(
+          list.map((c) => ({
+            id: c.id,
+            e164: c.e164,
+            label: c.label ? `${c.label} (${c.e164})` : c.e164,
+          })),
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode, editing]);
 
   const filteredUsers = filter === "all" ? users : users.filter((x) => x.role === filter);
 
@@ -133,10 +194,16 @@ export function UsersClient({ dict, authMode }: Props) {
     const res = await fetch(`/api/proxy/users/${editing.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: editName, role: editRole }),
+      body: JSON.stringify({
+        name: editName,
+        role: editRole,
+        integrationId: editIntegrationId || null,
+        callerIdId: editCallerIdId || null,
+      }),
     });
     if (!res.ok) {
-      setError(u.updateError);
+      const json = await res.json().catch(() => ({}));
+      setError(json?.error?.message ?? u.updateError);
       return;
     }
     const json = await res.json();
@@ -204,7 +271,9 @@ export function UsersClient({ dict, authMode }: Props) {
 
       <p className={shared.bannerLive}>
         Team assignments are managed on the{" "}
-        <Link href={appHref(authMode === "demo" ? "/demo/app" : "/app", "/teams")}>Teams page</Link>.
+        <Link href={appHref(authMode === "demo" ? "/demo/app" : "/app", "/teams")}>Teams page</Link>
+        . Edit a user to assign their default SIP trunk and Caller ID (used for free dial when no
+        campaign pin is set).
       </p>
 
       {error ? <p className={styles.errorMsg}>{error}</p> : null}
@@ -307,13 +376,14 @@ export function UsersClient({ dict, authMode }: Props) {
               <tr>
                 <th>{u.colMember}</th>
                 <th>{u.colRole}</th>
+                <th>Telephony</th>
                 <th>{u.colStatus}</th>
                 <th>{u.colActions}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={4}>{c.loading}</td></tr>
+                <tr><td colSpan={5}>{c.loading}</td></tr>
               ) : (
                 filteredUsers.map((user) => (
                   <tr key={user.id}>
@@ -330,6 +400,15 @@ export function UsersClient({ dict, authMode }: Props) {
                     </td>
                     <td><span className={`${styles.roleBadge} ${roleBadgeClass(user.role)}`}>{roles[user.role]}</span></td>
                     <td>
+                      <span className={styles.userEmail}>
+                        {user.integrationId || user.callerIdId
+                          ? [user.integrationId ? "SIP" : null, user.callerIdId ? "CLI" : null]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : "—"}
+                      </span>
+                    </td>
+                    <td>
                       <span className={`${styles.statusPill} ${user.status === "active" ? styles.active : user.status === "invited" ? styles.invited : styles.offline}`}>
                         {user.status === "active" ? u.active : user.status === "invited" ? u.invited : u.offline}
                       </span>
@@ -344,6 +423,8 @@ export function UsersClient({ dict, authMode }: Props) {
                             setEditing(user);
                             setEditName(user.name);
                             setEditRole(user.role);
+                            setEditIntegrationId(user.integrationId ?? "");
+                            setEditCallerIdId(user.callerIdId ?? "");
                           }}
                         >
                           ✏️
@@ -393,6 +474,43 @@ export function UsersClient({ dict, authMode }: Props) {
                 <option value="VIEWER">{roles.VIEWER}</option>
               </select>
             </div>
+            {authMode === "real" ? (
+              <>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Default SIP trunk</label>
+                  <select
+                    className={styles.formSelect}
+                    value={editIntegrationId}
+                    onChange={(e) => setEditIntegrationId(e.target.value)}
+                  >
+                    <option value="">Org / env default</option>
+                    {sipOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Default Caller ID</label>
+                  <select
+                    className={styles.formSelect}
+                    value={editCallerIdId}
+                    onChange={(e) => setEditCallerIdId(e.target.value)}
+                  >
+                    <option value="">None</option>
+                    {callerOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className={styles.userEmail}>
+                    Used for free dial and test calls. Campaign pins still override when set.
+                  </p>
+                </div>
+              </>
+            ) : null}
             <div className={styles.formActions}>
               <button type="button" className={styles.primaryBtn} onClick={() => void saveEdit()}>{c.save}</button>
               <button type="button" className={shared.btnSecondary} onClick={() => setEditing(null)}>{c.cancel}</button>

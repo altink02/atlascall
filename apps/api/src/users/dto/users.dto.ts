@@ -30,6 +30,10 @@ export const UpdateUserSchema = z.object({
   active: z.boolean().optional(),
   role: z.enum(['TENANT_ADMIN', 'SUPERVISOR', 'AGENT', 'VIEWER']).optional(),
   name: z.string().min(2).optional(),
+  /** Org SIP IntegrationConfig id; null clears. Omit to leave unchanged. */
+  integrationId: z.string().min(1).nullable().optional(),
+  /** Org CallerId id; null clears. Omit to leave unchanged. */
+  callerIdId: z.string().min(1).nullable().optional(),
 });
 
 export type CreateUserDto = z.infer<typeof CreateUserSchema>;

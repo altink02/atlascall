@@ -167,6 +167,33 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     let sip = this.defaultSip;
     let providerName = this.provider.name;
     let integrationId = input.integrationId ?? null;
+    let callerId = input.callerId ?? null;
+
+    // Per-user defaults when the request did not pin trunk/CLI (campaign pins applied below still win).
+    if (input.agentId && input.organizationId && (!integrationId || !callerId)) {
+      try {
+        const assignment = await prisma.userTelephonyAssignment.findUnique({
+          where: { userId: input.agentId },
+        });
+        if (assignment && assignment.organizationId === input.organizationId) {
+          if (!integrationId && assignment.integrationId) {
+            integrationId = assignment.integrationId;
+          }
+          if (!callerId && assignment.callerIdId) {
+            const cli = await prisma.callerId.findFirst({
+              where: {
+                id: assignment.callerIdId,
+                organizationId: input.organizationId,
+                enabled: true,
+              },
+            });
+            if (cli) callerId = cli.e164;
+          }
+        }
+      } catch {
+        /* assignment table may not exist until migrate — ignore */
+      }
+    }
 
     if (input.idempotencyKey) {
       const existing = await prisma.call.findFirst({
@@ -289,17 +316,17 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (input.organizationId && input.callerId) {
+    if (input.organizationId && callerId) {
       const authorizedCallerId = await prisma.callerId.findFirst({
         where: {
           organizationId: input.organizationId,
-          e164: input.callerId,
+          e164: callerId,
           enabled: true,
         },
       });
       if (!authorizedCallerId) {
         const diagnostic = classifyTelephonyFailure(
-          `Caller ID ${input.callerId} is not enabled for this organization`,
+          `Caller ID ${callerId} is not enabled for this organization`,
         );
         diagnostic.requestId = requestId;
         if (integrationId) diagnostic.integrationId = integrationId;
@@ -308,7 +335,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           data: {
             organizationId: input.organizationId,
             toNumber: input.destination,
-            fromNumber: input.callerId,
+            fromNumber: callerId,
             status: "failed",
             provider: providerName,
             requestId,
@@ -407,9 +434,9 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (input.integrationId && this.integrations) {
+    if (integrationId && this.integrations) {
       const store = this.integrations.getStore();
-      const trunkOrg = store.getOrganizationId(input.integrationId);
+      const trunkOrg = store.getOrganizationId(integrationId);
       if (
         input.organizationId &&
         trunkOrg &&
@@ -421,13 +448,13 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           message: "Selected trunk does not belong to this organization.",
         });
       }
-      const pub = store.getPublic(input.integrationId);
-      const password = store.revealSecret(input.integrationId, "password")
-        ?? store.revealSecret(input.integrationId, "apiKey")
-        ?? store.revealSecret(input.integrationId, "authToken")
+      const pub = store.getPublic(integrationId);
+      const password = store.revealSecret(integrationId, "password")
+        ?? store.revealSecret(integrationId, "apiKey")
+        ?? store.revealSecret(integrationId, "authToken")
         ?? "";
       const resolved = this.resolveFromIntegration({
-        id: input.integrationId,
+        id: integrationId,
         definitionId: pub.definitionId,
         settings: pub.settings,
         secrets: { password },
@@ -449,7 +476,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         ...(input.agentId ? { agentId: input.agentId } : {}),
         ...(input.leadId ? { leadId: input.leadId } : {}),
         ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-        ...(input.callerId ? { fromNumber: input.callerId } : {}),
+        ...(callerId ? { fromNumber: callerId } : {}),
         ...(integrationId ? { integrationId } : {}),
       },
     });
@@ -525,7 +552,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       agentId: input.agentId ?? "system",
       leadId: input.leadId ?? "manual",
       campaignId: input.campaignId ?? "manual",
-      callerId: input.callerId ?? process.env.SIP_CALLER_ID ?? "+10000000000",
+      callerId: callerId ?? process.env.SIP_CALLER_ID ?? "+10000000000",
     }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[telephony] background outbound failed callId=${callRow.id} ${msg}`);
@@ -538,7 +565,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         payload: {
           callId: callRow.id,
           destination: input.destination,
-          fromNumber: input.callerId ?? null,
+          fromNumber: callerId ?? null,
           provider: providerName,
         },
         idempotencyKey: `call.started:${callRow.id}`,

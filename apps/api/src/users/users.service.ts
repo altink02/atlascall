@@ -60,10 +60,25 @@ export class UsersService {
         lastLoginAt: true,
         createdAt: true,
         organizationId: true,
+        telephonyAssignment: {
+          select: {
+            integrationId: true,
+            callerIdId: true,
+          },
+        },
       },
     });
     return users.map((u) => ({
-      ...u,
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      active: u.active,
+      lastLoginAt: u.lastLoginAt,
+      createdAt: u.createdAt,
+      organizationId: u.organizationId,
+      integrationId: u.telephonyAssignment?.integrationId ?? null,
+      callerIdId: u.telephonyAssignment?.callerIdId ?? null,
       status: u.active ? (u.lastLoginAt ? 'active' : 'invited') : 'offline',
     }));
   }
@@ -313,8 +328,93 @@ export class UsersService {
       },
     });
 
+    const touchTelephony =
+      dto.integrationId !== undefined || dto.callerIdId !== undefined;
+    if (touchTelephony) {
+      const orgId = updated.organizationId;
+      if (!orgId) {
+        throw new BadRequestException({
+          code: 'NO_ORG',
+          message: 'User has no organization for telephony assignment',
+        });
+      }
+
+      let integrationId =
+        dto.integrationId === undefined
+          ? undefined
+          : dto.integrationId;
+      let callerIdId =
+        dto.callerIdId === undefined ? undefined : dto.callerIdId;
+
+      if (integrationId) {
+        const row = await prisma.integrationConfig.findUnique({
+          where: { id: integrationId },
+        });
+        if (
+          !row ||
+          !row.enabled ||
+          (row.organizationId !== orgId && row.organizationId !== '')
+        ) {
+          throw new BadRequestException({
+            code: 'INVALID_INTEGRATION',
+            message: 'SIP trunk not found or not available for this organization',
+          });
+        }
+      }
+
+      if (callerIdId) {
+        const cli = await prisma.callerId.findFirst({
+          where: { id: callerIdId, organizationId: orgId, enabled: true },
+        });
+        if (!cli) {
+          throw new BadRequestException({
+            code: 'INVALID_CALLER_ID',
+            message: 'Caller ID not found or not enabled for this organization',
+          });
+        }
+      }
+
+      const existing = await prisma.userTelephonyAssignment.findUnique({
+        where: { userId: id },
+      });
+      const nextIntegration =
+        integrationId !== undefined
+          ? integrationId
+          : (existing?.integrationId ?? null);
+      const nextCaller =
+        callerIdId !== undefined ? callerIdId : (existing?.callerIdId ?? null);
+
+      if (!nextIntegration && !nextCaller) {
+        if (existing) {
+          await prisma.userTelephonyAssignment.delete({ where: { userId: id } });
+        }
+      } else {
+        await prisma.userTelephonyAssignment.upsert({
+          where: { userId: id },
+          create: {
+            userId: id,
+            organizationId: orgId,
+            integrationId: nextIntegration,
+            callerIdId: nextCaller,
+          },
+          update: {
+            organizationId: orgId,
+            integrationId: nextIntegration,
+            callerIdId: nextCaller,
+          },
+        });
+      }
+    }
+
+    const assignment = await prisma.userTelephonyAssignment.findUnique({
+      where: { userId: id },
+      select: { integrationId: true, callerIdId: true },
+    });
+
     return {
       ...updated,
+      integrationId: assignment?.integrationId ?? null,
+      callerIdId: assignment?.callerIdId ?? null,
       status: updated.active ? (updated.lastLoginAt ? 'active' : 'invited') : 'offline',
     };
   }

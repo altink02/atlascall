@@ -437,7 +437,25 @@ model User {
   failedLogins     Int       @default(0)
   lockedUntil      DateTime?
 
+  telephonyAssignment UserTelephonyAssignment?
+
   @@index([organizationId, role])
+}
+
+/** Per-user default SIP trunk + Caller ID within an org (campaign pins still win when set). */
+model UserTelephonyAssignment {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  /** IntegrationConfig.id (often `{orgId}__sip.commpeak`) */
+  integrationId  String?
+  /** CallerId.id in the same organization */
+  callerIdId     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId])
 }
 
 model CallRecording {

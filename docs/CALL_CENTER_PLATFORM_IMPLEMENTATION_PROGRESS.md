@@ -45,6 +45,7 @@
 | Teams UX polish | [x] | Member picker, edit/delete; supervisors can list users for picker |
 | Trunk → tenant assign | [x] | Platform Providers assign + dial ownership check; tenant can PUT integrations |
 | Caller ID manage UI | [x] | `/app/numbers` Caller IDs panel; campaign dial passes CLI |
+| Per-user SIP + Caller ID | [x] | `UserTelephonyAssignment`; Users edit; free dial resolves assignment |
 | Wallet txn CSV | [x] | `GET /wallet/:orgId/transactions.csv` + Billing export |
 | Daily/monthly spend limits | [x] | Org fields + reserve/pre-auth enforce; Platform Clients form |
 | Sales honesty (no fake live data) | [x] | Live mode empty until Sales API exists |
