@@ -21,7 +21,7 @@ export class UsersController {
   constructor(@Inject(UsersService) private readonly users: UsersService) {}
 
   @Get()
-  @RequirePermissions('tenant.users.manage', 'platform.tenants.manage', 'tenant.teams.manage')
+  @RequirePermissions('tenant.users.manage', 'platform.tenants.manage')
   async list(@CurrentUser() user: any) {
     return {
       success: true,

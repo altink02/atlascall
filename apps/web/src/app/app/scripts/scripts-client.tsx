@@ -58,11 +58,14 @@ export function ScriptsClient({ dict, authMode }: Props) {
         const json = await res.json();
         const list = (json.data ?? []) as ScriptaDoc[];
         setScripts(list);
-        writeScriptaStore(list);
+        // LIVE: API is SoT — never mirror into localStorage (avoids demo bleed).
         setLoading(false);
         return;
       } catch {
-        setError(sp.loadError ?? "Failed to load");
+        setScripts([]);
+        setError(sp.loadError ?? "Failed to load scripts from API. Demo/local scripts are disabled in LIVE.");
+        setLoading(false);
+        return;
       }
     }
     const stored = readScriptaStore();
@@ -209,7 +212,9 @@ export function ScriptsClient({ dict, authMode }: Props) {
       s.id === id ? { ...s, published: !s.published } : s,
     );
     setScripts(next);
-    writeScriptaStore(next);
+    if (authMode !== "real") {
+      writeScriptaStore(next);
+    }
     if (authMode === "real") {
       const doc = next.find((s) => s.id === id);
       if (doc) {

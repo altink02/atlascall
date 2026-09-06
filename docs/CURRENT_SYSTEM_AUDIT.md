@@ -53,6 +53,10 @@
 | Empty telephony errors | Classifier + EMPTY_UPSTREAM BFF | Better than before | Still generic “empty error” paths; 503 empty reason | **P0** | Full structured error contract | — | P0 | Expand codes + operatorAction + retryable |
 | Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
 | Emergency stop | Org flag + stop running campaigns + PreDialGate | Durable | — | **P1** | Banner + audit | — | P1 | Shipped |
+| Wallet reserve/settle | Reserve on place; settle hangup/fail/poll/wrap-up | Better | — | **P1** | Provider webhooks if added | — | P1 | Terminal settle unified |
+| Agent Desktop | Rich UI; mixed demo seeds | Partial | Demo lead/KPI flash; notes localStorage | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Empty until API; wire notes |
+| Autodialer | Hopper + durable leases + worker reclaim | Better | — | **P1** | Redis optional later | VICIdial / GOautodial | P1 | Durable hopper + reclaim job |
+| Campaigns | CRUD + assignment + hours + preflight | Better | — | **P1** | Holiday calendar | OmniLeads | P1 | Structured BLOCKED codes shipped |
 | Live wall | API + UI | Partial | Listen/Coach/Transfer no-ops; polling | **P2** | Push (WS/SSE); hide unsupported | OmniLeads | P2 | Real presence feed |
 | Call history | Prisma Call + events | Partial | Event completeness gaps | **P1** | Filters, idempotent ingest | — | P1 | Event SoT UI |
 | Recordings | Model + stream | **Dishonest** | Silent WAV + always hasAudio | **P0** | Real provider ingest | Asterisk | P0 | Fail closed if no file |
@@ -73,8 +77,7 @@
 | Design system | CSS modules / mixed | Weak | Clutter, inconsistent states | **P2** | Shared primitives | Twenty / Chatwoot | P2 | Design tokens |
 | Mobile | Partial audits | Incomplete | Agent controls | **P2** | Breakpoints matrix | — | P2 | Dedicated layouts |
 | Performance | Known slow/blank history | Unknown measured | Waterfalls / cold start | **P1** | Metrics doc | — | P1 | Measure + fix |
-| Worker / jobs | DB poll jobs | Partial | Dialer not job-driven | **P1** | Retry/DLQ UI | — | P1 | Job admin |
-| Open-source reuse | `OPEN_SOURCE_REFERENCE_AUDIT.md` | Documented | — | **P1** | Keep updated on imports | Listed repos | P1 | Study + document only |
+| Worker / jobs | DB poll + recording purge + hopper reclaim | Better | Dialer not fully job-driven | **P1** | Retry/DLQ UI | — | P1 | Hopper reclaim shipped |
 
 ---
 

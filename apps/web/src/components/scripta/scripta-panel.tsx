@@ -75,7 +75,11 @@ export function ScriptaPanel({
         if (!activeRes.ok) throw new Error("no active");
         const activeJson = await activeRes.json();
         const master = activeJson.data as ScriptaDoc | null;
-        if (!master) return;
+        if (!master) {
+          setScript(null);
+          setDraftText("");
+          return;
+        }
 
         if (usePersonalCopy && canEdit) {
           const copyQuery = campaignId ? `?campaignId=${encodeURIComponent(campaignId)}` : "";
@@ -107,7 +111,11 @@ export function ScriptaPanel({
         setCopyId(null);
         return;
       } catch {
-        /* fall through */
+        // LIVE fail-closed: never fall back to demo/localStorage Scripta.
+        setScript(null);
+        setDraftText("");
+        setCopyId(null);
+        return;
       }
     }
     const stored = readScriptaStore();
@@ -148,6 +156,12 @@ export function ScriptaPanel({
           body: JSON.stringify({ bodyText: draftText, sections: updated.sections }),
         });
         if (!res.ok) throw new Error("Save failed");
+        setScript(updated);
+        setEditing(false);
+        setSaving(false);
+        notify(labels.saved, "success");
+        window.dispatchEvent(new Event("scripta-updated"));
+        return;
       } catch {
         notify(labels.save, "error");
         setSaving(false);
