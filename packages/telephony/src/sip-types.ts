@@ -25,6 +25,8 @@ export type SipProviderConfig = {
   callerId?: string | undefined;
   /** Outbound call setup timeout (ms). */
   inviteTimeoutMs?: number | undefined;
+  /** REGISTER timeout (ms). Keep short so cloud proxies don't 502. */
+  registerTimeoutMs?: number | undefined;
 };
 
 export type MakeCallResult = {
@@ -86,6 +88,7 @@ export function loadSipProviderConfig(
   const wsUrl = (env.SIP_WS_URL ?? "").trim() || undefined;
   const callerId = (env.SIP_CALLER_ID ?? "").trim() || undefined;
   const inviteTimeoutMs = Number(env.SIP_INVITE_TIMEOUT_MS ?? "30000") || 30000;
+  const registerTimeoutMs = Number(env.SIP_REGISTER_TIMEOUT_MS ?? "10000") || 10000;
 
   if (!username || !password) {
     throw new Error("SIP_CREDENTIALS_MISSING: SIP_USERNAME and SIP_PASSWORD are required");
@@ -105,6 +108,7 @@ export function loadSipProviderConfig(
     wsUrl,
     callerId,
     inviteTimeoutMs,
+    registerTimeoutMs,
   };
 }
 

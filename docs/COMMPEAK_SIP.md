@@ -37,6 +37,15 @@ ALLOW_DEMO_NUMBERS=false
 
 Never commit real passwords. Never log `SIP_PASSWORD`, JWTs, or Authorization headers (the provider redacts these).
 
+On **Render** (and many PaaS hosts), outbound **UDP/5060** is often blocked or unreliable. Prefer:
+
+```env
+SIP_TRANSPORT=tcp
+SIP_REGISTER_TIMEOUT_MS=10000
+```
+
+The API will also auto-retry REGISTER over TCP if UDP times out.
+
 ## First test call
 
 1. Copy `.env.example` → `.env` and fill `SIP_USERNAME` / `SIP_PASSWORD`.

@@ -143,8 +143,8 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
       {error ? <p className={shared.bannerLive}>{error}</p> : null}
       {sipHealth ? (
         <p className={shared.bannerLive} role="status">
-          SIP health: {sipHealth}. Update SIP_USERNAME / SIP_PASSWORD on the API (Render) — a 401 from
-          CommPeak means wrong credentials, not a UI bug.
+          SIP health: {sipHealth}. CommPeak must REGISTER from the API host. On Render, try
+          SIP_TRANSPORT=tcp (UDP is often blocked). Wrong SIP_USERNAME/PASSWORD returns 401.
         </p>
       ) : null}
 

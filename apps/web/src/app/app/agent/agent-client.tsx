@@ -480,6 +480,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     trunk: string | null;
     callerId: string | null;
   } | null>(null);
+  const [sipTrunkHint, setSipTrunkHint] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const wrapUpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const callAnsweredRef = useRef(false);
@@ -488,6 +489,27 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   activeCampaignIdRef.current = activeCampaignId;
   const currentCallIdRef = useRef(currentCallId);
   currentCallIdRef.current = currentCallId;
+
+  useEffect(() => {
+    if (authMode !== "real") return;
+    let cancelled = false;
+    void fetch("/api/proxy/telephony/health", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { data?: { ok?: boolean; detail?: string } };
+      })
+      .then((json) => {
+        if (cancelled || !json?.data || json.data.ok !== false) return;
+        setSipTrunkHint(
+          json.data.detail ||
+            "SIP trunk is not registered — outbound calls will fail until CommPeak REGISTER succeeds.",
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode]);
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -1073,6 +1095,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               Dial defaults — trunk: {dialDefaults.trunk ?? "env/default"}
               {dialDefaults.callerId ? ` · CLI: ${dialDefaults.callerId}` : ""}
               . Admins set these under Users → Edit.
+            </p>
+          ) : null}
+          {sipTrunkHint ? (
+            <p className={shared.bannerLive} role="alert">
+              SIP: {sipTrunkHint}
             </p>
           ) : null}
         </div>

@@ -48,6 +48,7 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
   const [queuePreview, setQueuePreview] = useState<LeadRow[]>([]);
   const [loading, setLoading] = useState(isLive);
   const [telephonyHint, setTelephonyHint] = useState<string | null>(null);
+  const [sipHealthHint, setSipHealthHint] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const callAnsweredRef = useRef(false);
   const autoWrappingRef = useRef(false);
@@ -81,6 +82,15 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
     const status = await proxyJson<{ telephonyConfigured?: boolean; telephonyProvider?: string }>("billing/status");
     if (status.ok && status.data && !status.data.telephonyConfigured) {
       setTelephonyHint("Add TELEPHONY_PROVIDER + API keys for live calls. Mock/simulated until then.");
+    }
+    const health = await proxyJson<{ ok?: boolean; detail?: string; health?: string }>("telephony/health");
+    if (health.ok && health.data && health.data.ok === false) {
+      setSipHealthHint(
+        health.data.detail ||
+          "SIP trunk is not registered. Outbound calls will fail until CommPeak registers (try SIP_TRANSPORT=tcp on the API).",
+      );
+    } else {
+      setSipHealthHint(null);
     }
     setLoading(false);
   }, [isLive]);
@@ -386,6 +396,11 @@ export function AutodialerClient({ authMode = "demo" }: Props) {
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
       {telephonyHint ? <p className={shared.heroLead}>{telephonyHint}</p> : null}
+      {sipHealthHint ? (
+        <p className={shared.bannerLive} role="status">
+          SIP: {sipHealthHint}
+        </p>
+      ) : null}
       {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       <div className={shared.statsRow}>

@@ -43,7 +43,7 @@ export type PlaceCallResult = {
 
 export interface TelephonyProvider {
   readonly name: string;
-  connect(): Promise<void>;
+  connect(options?: { strict?: boolean }): Promise<void>;
   disconnect(): Promise<void>;
   healthCheck(): Promise<TelephonyHealth>;
   placeCall(input: PlaceCallInput): Promise<PlaceCallResult>;

@@ -140,15 +140,32 @@ export class UdpSipUaClient implements SipUaClient {
     console.info(`[sip:commpeak] ${safeSipLogMessage(msg)}`);
   }
 
+  private usesTcp(): boolean {
+    return this.config.transport === "tcp" || this.config.transport === "tls";
+  }
+
+  private transportLabel(): string {
+    return this.usesTcp() ? "tcp" : "udp";
+  }
+
+  private registerTimeoutMs(): number {
+    return this.config.registerTimeoutMs ?? 10_000;
+  }
+
+  private inviteTimeoutMs(): number {
+    return this.config.inviteTimeoutMs ?? 30_000;
+  }
+
   async start(): Promise<void> {
     if (this.started) return;
     await new Promise<void>((resolve, reject) => {
       try {
+        const tcp = this.usesTcp();
         sip.start(
           {
             port: 0,
-            udp: true,
-            tcp: false,
+            udp: !tcp,
+            tcp,
           },
           (request: SipRequest) => {
             // Inbound requests (OPTIONS/BYE) — reply 200 to keep trunk happy.
@@ -159,6 +176,7 @@ export class UdpSipUaClient implements SipUaClient {
         );
         this.started = true;
         this.localContact = sipUri(this.config.username, this.config.domain);
+        this.log(`UA started transport=${this.transportLabel()}`);
         resolve();
       } catch (e) {
         reject(e instanceof Error ? e : new Error(String(e)));
@@ -176,11 +194,11 @@ export class UdpSipUaClient implements SipUaClient {
     this.started = false;
   }
 
-  private sendAsync(request: SipRequest): Promise<SipRequest> {
+  private sendAsync(request: SipRequest, timeoutMs?: number): Promise<SipRequest> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(new Error("SIP_TIMEOUT: no response from registrar/proxy"));
-      }, this.config.inviteTimeoutMs ?? 30000);
+      }, timeoutMs ?? this.inviteTimeoutMs());
 
       sip.send(request, (response: SipRequest) => {
         clearTimeout(timer);
@@ -192,8 +210,9 @@ export class UdpSipUaClient implements SipUaClient {
   private async withDigest(
     method: string,
     buildRequest: (authHeader?: string) => SipRequest,
+    timeoutMs?: number,
   ): Promise<SipRequest> {
-    let response = await this.sendAsync(buildRequest());
+    let response = await this.sendAsync(buildRequest(), timeoutMs);
     const status = Number((response as { status?: number }).status ?? 0);
     if (status !== 401 && status !== 407) return response;
 
@@ -230,7 +249,7 @@ export class UdpSipUaClient implements SipUaClient {
       this.nc++,
     );
     const authHeaderName = status === 407 ? "proxy-authorization" : "authorization";
-    response = await this.sendAsync(buildRequest(auth));
+    response = await this.sendAsync(buildRequest(auth), timeoutMs);
     // Never log auth header values.
     void authHeaderName;
     void auth;
@@ -239,12 +258,15 @@ export class UdpSipUaClient implements SipUaClient {
 
   async register(): Promise<void> {
     if (!this.started) await this.start();
-    const registrar = `sip:${this.config.domain}:${this.config.port}`;
+    const transport = this.transportLabel();
+    const registrar = this.usesTcp()
+      ? `sip:${this.config.domain}:${this.config.port};transport=tcp`
+      : `sip:${this.config.domain}:${this.config.port}`;
     const fromTag = crypto.randomBytes(6).toString("hex");
     const callId = crypto.randomBytes(8).toString("hex");
     const branch = `z9hG4bK${crypto.randomBytes(6).toString("hex")}`;
 
-    this.log(`REGISTER → ${this.config.domain}:${this.config.port} (udp)`);
+    this.log(`REGISTER → ${this.config.domain}:${this.config.port} (${transport})`);
 
     const build = (authorization?: string): SipRequest => ({
       method: "REGISTER",
@@ -261,7 +283,7 @@ export class UdpSipUaClient implements SipUaClient {
         via: [
           {
             version: "2.0",
-            protocol: "UDP",
+            protocol: this.usesTcp() ? "TCP" : "UDP",
             host: "127.0.0.1",
             params: { branch, rport: undefined },
           },
@@ -276,7 +298,7 @@ export class UdpSipUaClient implements SipUaClient {
     });
 
     try {
-      const response = await this.withDigest("REGISTER", build);
+      const response = await this.withDigest("REGISTER", build, this.registerTimeoutMs());
       const status = Number((response as { status?: number }).status ?? 0);
       this.log(`REGISTER response ${status}`);
       if (status >= 200 && status < 300) {
@@ -296,12 +318,14 @@ export class UdpSipUaClient implements SipUaClient {
   async invite(destination: string, callId: string): Promise<void> {
     if (!this.started) await this.start();
     const user = destination.replace(/^\+/, "");
-    const requestUri = `sip:${user}@${this.config.domain}:${this.config.port}`;
+    const requestUri = this.usesTcp()
+      ? `sip:${user}@${this.config.domain}:${this.config.port};transport=tcp`
+      : `sip:${user}@${this.config.domain}:${this.config.port}`;
     const fromTag = crypto.randomBytes(6).toString("hex");
     const branch = `z9hG4bK${crypto.randomBytes(6).toString("hex")}`;
     this.dialogs.set(callId, { fromTag, destination, branch });
 
-    this.log(`INVITE → ${destination}`);
+    this.log(`INVITE → ${destination} (${this.transportLabel()})`);
     this.emit({ type: "invite_sent", callId, destination });
     this.emit({ type: "call_state", callId, phase: "initiating" });
 
@@ -334,7 +358,7 @@ export class UdpSipUaClient implements SipUaClient {
         via: [
           {
             version: "2.0",
-            protocol: "UDP",
+            protocol: this.usesTcp() ? "TCP" : "UDP",
             host: "127.0.0.1",
             params: { branch, rport: undefined },
           },
@@ -421,7 +445,7 @@ export class UdpSipUaClient implements SipUaClient {
           via: [
             {
               version: "2.0",
-              protocol: "UDP",
+              protocol: this.usesTcp() ? "TCP" : "UDP",
               host: "127.0.0.1",
               params: { branch: `z9hG4bK${crypto.randomBytes(6).toString("hex")}` },
             },

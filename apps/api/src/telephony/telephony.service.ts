@@ -572,7 +572,51 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     const tracked = { provider, ...(sip ? { sip } : {}) };
     this.live.set(callRow.id, tracked);
 
-    // SIP REGISTER/INVITE can take tens of seconds. Do not hold the HTTP
+    // Fail fast when the trunk cannot register — never pretend the phone is ringing.
+    try {
+      await Promise.race([
+        (async () => {
+          await provider.connect({ strict: true });
+          if (sip) {
+            const health = await provider.healthCheck();
+            if (health.status === "unhealthy") {
+              await sip.register();
+            }
+          } else {
+            const health = await provider.healthCheck();
+            if (health.status === "unhealthy") {
+              throw new Error(health.details ?? "TELEPHONY_UNHEALTHY");
+            }
+          }
+        })(),
+        new Promise<never>((_, reject) => {
+          setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "SIP_TIMEOUT: registration timed out — Render/cloud hosts often block UDP SIP. Set SIP_TRANSPORT=tcp on the API or use a host with SIP UDP egress.",
+                ),
+              ),
+            14_000,
+          );
+        }),
+      ]);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      await this.failOutbound(callRow.id, requestId, integrationId, providerName, msg);
+      return {
+        callId: callRow.id,
+        providerCallId: callRow.id,
+        status: "failed",
+        detail: msg,
+        provider: providerName,
+        integrationId,
+        requestId,
+        diagnostic: classifyTelephonyFailure(msg),
+      };
+    }
+
+    // SIP INVITE can still take tens of seconds. Do not hold the HTTP
     // response — proxies (Render/Vercel) drop it and the client sees an empty 5xx.
     void this.completeOutbound({
       callId: callRow.id,
@@ -977,7 +1021,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           settings: pub.settings,
           secrets: { password },
         });
-        await resolved.provider.connect();
+        await resolved.provider.connect({ strict: true });
         const health = await resolved.provider.healthCheck();
         return {
           ok: health.status === "healthy" || health.status === "degraded",

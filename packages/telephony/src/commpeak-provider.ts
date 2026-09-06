@@ -10,6 +10,7 @@ import type {
   MakeCallResult,
   SipCallPhase,
   SipProviderConfig,
+  SipTransport,
   SipTrunkProvider,
   SipUaClient,
 } from "./sip-types.js";
@@ -86,14 +87,33 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
     console.info(`[telephony:commpeak] ${safeSipLogMessage(message)}`);
   }
 
-  async connect(): Promise<void> {
+  async connect(options?: { strict?: boolean }): Promise<void> {
     await this.ua.start();
     try {
       await this.register();
     } catch (e) {
-      // Keep UA running; register again on first makeCall. Never take down the API process.
       const msg = e instanceof Error ? e.message : String(e);
+      // Cloud hosts (e.g. Render) often block UDP SIP — retry once over TCP.
+      if (
+        this.config.transport === "udp" &&
+        /SIP_TIMEOUT|no response/i.test(msg)
+      ) {
+        this.log("UDP REGISTER timed out — retrying over TCP");
+        try {
+          await this.ua.stop();
+          (this.config as { transport: SipTransport }).transport = "tcp";
+          await this.ua.start();
+          await this.register();
+          return;
+        } catch (e2) {
+          const msg2 = e2 instanceof Error ? e2.message : String(e2);
+          this.log(`connect: TCP fallback failed (${msg2})`);
+          if (options?.strict) throw e2 instanceof Error ? e2 : new Error(msg2);
+          return;
+        }
+      }
       this.log(`connect: register deferred (${msg})`);
+      if (options?.strict) throw e instanceof Error ? e : new Error(msg);
     }
   }
 
