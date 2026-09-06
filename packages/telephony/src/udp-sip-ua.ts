@@ -232,9 +232,11 @@ export class UdpSipUaClient implements SipUaClient {
     try {
       const reqHeaders = (originalInvite.headers ?? {}) as Record<string, unknown>;
       const resHeaders = (challengeResponse.headers ?? {}) as Record<string, unknown>;
+      const uri = originalInvite.uri;
+      if (!uri) return;
       sip.send({
         method: "ACK",
-        uri: originalInvite.uri,
+        uri,
         headers: {
           to: resHeaders.to ?? reqHeaders.to,
           from: reqHeaders.from,
