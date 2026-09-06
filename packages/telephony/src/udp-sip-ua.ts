@@ -173,6 +173,9 @@ export class UdpSipUaClient implements SipUaClient {
       throw new Error(`SIP_AUTH_FAILED: could not parse digest challenge (${preview})`);
     }
 
+    this.log(
+      `digest challenge realm=${challenge.realm} qop=${challenge.qop ?? "none"} alg=${challenge.algorithm ?? "MD5"}`,
+    );
     const provisional = buildRequest(undefined, cseq);
     // Digest uri MUST match Request-URI (including transport param when present).
     const digestUri =
@@ -202,7 +205,7 @@ export class UdpSipUaClient implements SipUaClient {
   async register(): Promise<void> {
     if (!this.started) await this.start();
     const transport = this.transportLabel();
-    // Request-URI for REGISTER — include transport so sip.js opens TCP to :5060.
+    // Include transport=tcp so sip.js opens TCP; digest uri matches Request-URI.
     const registrar = this.usesTcp()
       ? `sip:${this.config.domain};transport=tcp`
       : `sip:${this.config.domain}`;
@@ -210,7 +213,7 @@ export class UdpSipUaClient implements SipUaClient {
     const callId = crypto.randomBytes(8).toString("hex");
     const branch = `z9hG4bK${crypto.randomBytes(6).toString("hex")}`;
 
-    this.log(`REGISTER → ${this.config.domain}:${this.config.port} (${transport})`);
+    this.log(`REGISTER → ${this.config.domain}:${this.config.port} (${transport}) user=${this.config.username}`);
 
     const build = (
       auth?: { header: "authorization" | "proxy-authorization"; value: unknown },
