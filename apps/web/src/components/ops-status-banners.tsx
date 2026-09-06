@@ -12,7 +12,7 @@ type Props = {
 };
 
 /**
- * LIVE-only ops banners: emergency stop + SIP trunk down.
+ * LIVE-only ops banners: emergency stop, SIP trunk down, low wallet balance.
  * Never fakes green — missing/unauthorized checks stay silent or warn honestly.
  */
 export function OpsStatusBanners({ mode, role }: Props) {
@@ -20,6 +20,10 @@ export function OpsStatusBanners({ mode, role }: Props) {
     null,
   );
   const [sip, setSip] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [lowBalance, setLowBalance] = useState<{
+    availableCents: number;
+    currency: string;
+  } | null>(null);
 
   const refresh = useCallback(async () => {
     if (mode !== "real") return;
@@ -36,9 +40,10 @@ export function OpsStatusBanners({ mode, role }: Props) {
       }
     }
 
-    const [emRes, sipRes] = await Promise.all([
+    const [emRes, sipRes, billRes] = await Promise.all([
       fetch(`/api/proxy/campaigns/emergency-status${orgQuery}`, { cache: "no-store" }),
       fetch("/api/proxy/telephony/health", { cache: "no-store" }),
+      fetch("/api/proxy/billing/status", { cache: "no-store" }),
     ]);
 
     if (emRes.ok) {
@@ -63,6 +68,21 @@ export function OpsStatusBanners({ mode, role }: Props) {
     } else {
       setSip({ ok: false, detail: `Telephony health HTTP ${sipRes.status}` });
     }
+
+    if (billRes.ok) {
+      const bj = await billRes.json().catch(() => null);
+      const wallet = bj?.data?.wallet ?? bj?.wallet ?? null;
+      if (wallet?.lowBalance === true) {
+        setLowBalance({
+          availableCents: Number(wallet.availableCents ?? wallet.balanceCents ?? 0),
+          currency: String(wallet.currency ?? "EUR"),
+        });
+      } else {
+        setLowBalance(null);
+      }
+    } else {
+      setLowBalance(null);
+    }
   }, [mode, role]);
 
   useEffect(() => {
@@ -73,6 +93,14 @@ export function OpsStatusBanners({ mode, role }: Props) {
   }, [mode, refresh]);
 
   if (mode !== "real") return null;
+
+  const euros =
+    lowBalance != null
+      ? (lowBalance.availableCents / 100).toLocaleString(undefined, {
+          style: "currency",
+          currency: lowBalance.currency || "EUR",
+        })
+      : null;
 
   return (
     <div className={styles.stack} aria-live="polite">
@@ -95,6 +123,17 @@ export function OpsStatusBanners({ mode, role }: Props) {
           <span>{sip.detail}</span>
           <Link href="/app/doctor" className={styles.link}>
             Doctor
+          </Link>
+        </div>
+      ) : null}
+      {lowBalance ? (
+        <div className={styles.bannerWarn} role="status" data-testid="ops-banner-low-balance">
+          <strong>Low wallet balance</strong>
+          <span>
+            Available {euros}. Top up to avoid blocked outbound calls.
+          </span>
+          <Link href="/app/billing" className={styles.link}>
+            Billing
           </Link>
         </div>
       ) : null}

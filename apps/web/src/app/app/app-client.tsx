@@ -32,6 +32,9 @@ export function AppClient({ authMode, role, basePath }: Props) {
   const [summary, setSummary] = useState<ReportsSummary | null>(null);
   const [loading, setLoading] = useState(isLive);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [agentPresence, setAgentPresence] = useState<string | null>(null);
+  const [startingShift, setStartingShift] = useState(false);
+  const [dueCallbacks, setDueCallbacks] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isLive) return;
@@ -51,7 +54,44 @@ export function AppClient({ authMode, role, basePath }: Props) {
     })();
   }, [isLive]);
 
+  useEffect(() => {
+    if (!isLive || role !== "AGENT") return;
+    void (async () => {
+      const [presRes, cbRes] = await Promise.all([
+        fetch("/api/proxy/dialer/presence", { cache: "no-store" }),
+        fetch("/api/proxy/callbacks?status=due", { cache: "no-store" }),
+      ]);
+      if (presRes.ok) {
+        const pj = await presRes.json().catch(() => null);
+        setAgentPresence(String(pj?.data?.status ?? "offline"));
+      }
+      if (cbRes.ok) {
+        const cj = await cbRes.json().catch(() => null);
+        const list = Array.isArray(cj?.data) ? cj.data : Array.isArray(cj?.data?.callbacks) ? cj.data.callbacks : [];
+        setDueCallbacks(list.length);
+      }
+    })();
+  }, [isLive, role]);
+
   const href = (path: string) => appHref(basePath, path);
+
+  async function startShift() {
+    setStartingShift(true);
+    try {
+      const res = await fetch("/api/proxy/dialer/presence", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "ready" }),
+      });
+      if (res.ok) {
+        setAgentPresence("ready");
+        window.location.href = href("/agent");
+      }
+    } finally {
+      setStartingShift(false);
+    }
+  }
+
   const quickLinksByRole: Record<RoleCode, { href: string; label: string; desc: string }[]> = {
     PLATFORM_SUPER_ADMIN: [
       { href: "/platform", label: nav.platform, desc: "Tenant health, provisioning, and platform operations" },
@@ -186,6 +226,45 @@ export function AppClient({ authMode, role, basePath }: Props) {
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
       {!isLive ? <p className={shared.bannerDemo}>{dict.common.demoBanner}</p> : null}
+
+      {role === "AGENT" ? (
+        <section className={shared.panel} data-testid="agent-shift-card">
+          <div className={shared.panelHead}>
+            <span className={shared.panelHeadTitle}>Start your shift</span>
+          </div>
+          <div className={shared.panelBody}>
+            <p className={shared.heroLead}>
+              Presence:{" "}
+              <strong>
+                {!isLive
+                  ? "demo ready"
+                  : agentPresence ?? "checking…"}
+              </strong>
+              {dueCallbacks != null ? ` · ${dueCallbacks} callback(s) due` : ""}
+            </p>
+            <div className={shared.heroActions}>
+              {isLive && agentPresence !== "ready" ? (
+                <button
+                  type="button"
+                  className={shared.btnPrimary}
+                  disabled={startingShift}
+                  onClick={() => void startShift()}
+                >
+                  {startingShift ? "Starting…" : "Start shift → Agent desk"}
+                </button>
+              ) : (
+                <Link href={href("/agent")} className={shared.btnPrimary}>
+                  Open agent desk
+                </Link>
+              )}
+              <Link href={href("/callbacks")} className={shared.btnSecondary}>
+                Callbacks
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {isLive && summaryError && !loading ? (
         <p className={shared.bannerDemo}>
           Could not load live summary: {summaryError}

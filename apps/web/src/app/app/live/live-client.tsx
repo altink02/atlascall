@@ -141,11 +141,40 @@ export function LiveClient({ authMode = "demo" }: Props) {
   const [agents, setAgents] = useState<Agent[]>(isLive ? [] : DEMO_WALLBOARD);
   const [campaignCards, setCampaignCards] = useState<{ name: string; state: string; active: number; queued: number; connected: number; conv: number }[]>([]);
   const [lastUpdate, setLastUpdate] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadedOnce, setLoadedOnce] = useState(!isLive);
+  const [sipOk, setSipOk] = useState<boolean | null>(null);
+  const [sipDetail, setSipDetail] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!isLive) return;
-    const res = await proxyJson<WallboardData>("live/wallboard");
-    if (!res.ok || !res.data) return;
+    const [res, healthRes] = await Promise.all([
+      proxyJson<WallboardData>("live/wallboard"),
+      fetch("/api/proxy/telephony/health", { cache: "no-store" }),
+    ]);
+
+    if (healthRes.ok) {
+      const hj = await healthRes.json().catch(() => null);
+      const data = hj?.data ?? hj;
+      const ok = data?.ok === true || data?.health === "healthy";
+      setSipOk(ok);
+      setSipDetail(String(data?.detail ?? data?.health ?? ""));
+    } else if (healthRes.status === 401 || healthRes.status === 403) {
+      setSipOk(null);
+      setSipDetail(null);
+    } else {
+      setSipOk(false);
+      setSipDetail(`Telephony health HTTP ${healthRes.status}`);
+    }
+
+    if (!res.ok || !res.data) {
+      setLoadError(res.error ?? "Could not load live wallboard.");
+      setLoadedOnce(true);
+      return;
+    }
+
+    setLoadError(null);
+    setLoadedOnce(true);
 
     const callByAgent = new Map(
       res.data.activeCalls.filter((c) => c.agentId).map((c) => [c.agentId!, c]),
@@ -215,12 +244,15 @@ export function LiveClient({ authMode = "demo" }: Props) {
   const onCall = agents.filter((a) => a.status === "on_call" || a.status === "dialing");
   const available = agents.filter((a) => a.status === "available");
   const acwAlerts = agents.filter((a) => a.status === "wrap_up" && a.duration > 120).length;
-  const queueDepth = campaignCards.reduce((sum, c) => sum + c.queued, 0) || 47;
+  const queueDepth = campaignCards.reduce((sum, c) => sum + c.queued, 0);
 
-  const cards = isLive && campaignCards.length > 0 ? campaignCards : [
-    { name: "FR B2B Sales — Paris", state: "running", active: 3, queued: 47, connected: 38, conv: 25 },
-    { name: "FR SMB Outreach", state: "paused", active: 1, queued: 12, connected: 21, conv: 24 },
-  ];
+  const cards = isLive
+    ? campaignCards
+    : [
+        { name: "FR B2B Sales — Paris", state: "running", active: 3, queued: 47, connected: 38, conv: 25 },
+        { name: "FR SMB Outreach", state: "paused", active: 1, queued: 12, connected: 21, conv: 24 },
+      ];
+  const demoQueueDepth = isLive ? queueDepth : 47;
 
   return (
     <div className={shared.page}>
@@ -244,11 +276,21 @@ export function LiveClient({ authMode = "demo" }: Props) {
       </header>
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {isLive && loadError ? (
+        <p className={shared.bannerDemo} role="alert">
+          {loadError}
+        </p>
+      ) : null}
+      {isLive && sipOk === false ? (
+        <p className={shared.bannerDemo} role="status">
+          SIP trunk not healthy{sipDetail ? `: ${sipDetail}` : ""}. Wallboard may look empty while agents cannot dial.
+        </p>
+      ) : null}
 
-      {(acwAlerts > 0 || queueDepth > 30) ? (
+      {(acwAlerts > 0 || demoQueueDepth > 30) ? (
         <div className={styles.opsAlertStrip} role="status">
           {acwAlerts > 0 ? <span className={styles.opsAlert}>{t(dict, "livePage.opsAlertAcw", { count: String(acwAlerts) })}</span> : null}
-          {queueDepth > 30 ? <span className={`${styles.opsAlert} ${styles.opsAlertWarn}`}>{t(dict, "livePage.opsAlertQueue", { count: String(queueDepth) })}</span> : null}
+          {demoQueueDepth > 30 ? <span className={`${styles.opsAlert} ${styles.opsAlertWarn}`}>{t(dict, "livePage.opsAlertQueue", { count: String(demoQueueDepth) })}</span> : null}
         </div>
       ) : null}
 
@@ -273,6 +315,9 @@ export function LiveClient({ authMode = "demo" }: Props) {
             <span className={styles.muted}>{t(dict, "livePage.onlineCount", { count: String(online.length) })}</span>
           </div>
           <div className={styles.wallGrid}>
+            {agents.length === 0 && isLive && loadedOnce && !loadError ? (
+              <p className={styles.muted}>No agents reporting presence yet.</p>
+            ) : null}
             {agents.map((agent) => (
               <WallTile key={agent.id} agent={agent} allowUnsupportedActions={false} />
             ))}
@@ -290,7 +335,15 @@ export function LiveClient({ authMode = "demo" }: Props) {
                 </thead>
                 <tbody>
                   {agents.length === 0 ? (
-                    <tr><td colSpan={8}>{dict.common.loading}</td></tr>
+                    <tr>
+                      <td colSpan={8}>
+                        {!loadedOnce && isLive
+                          ? dict.common.loading
+                          : loadError
+                            ? "Wallboard unavailable."
+                            : "No agents online."}
+                      </td>
+                    </tr>
                   ) : (
                     agents.map((agent) => (
                       <LiveAgentRow key={agent.id} agent={agent} allowUnsupportedActions={false} />
@@ -307,7 +360,10 @@ export function LiveClient({ authMode = "demo" }: Props) {
             <div className={shared.panelHead}>
               <span className={shared.panelHeadTitle}>{lp.campaignHealth}</span>
             </div>
-            {cards.map(({ name, state, active, queued, connected, conv }) => (
+            {cards.length === 0 ? (
+              <p className={styles.muted}>No active campaigns on the wallboard.</p>
+            ) : (
+              cards.map(({ name, state, active, queued, connected, conv }) => (
               <div key={name} className={styles.campaignCard}>
                 <div className={styles.campaignHead}>
                   <span className={styles.campaignName}>{name}</span>
@@ -327,7 +383,8 @@ export function LiveClient({ authMode = "demo" }: Props) {
                   ))}
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

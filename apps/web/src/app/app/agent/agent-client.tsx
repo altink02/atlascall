@@ -489,6 +489,8 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null);
   const [agentPaused, setAgentPaused] = useState(false);
+  const [presenceKnown, setPresenceKnown] = useState(authMode !== "real");
+  const [shiftHint, setShiftHint] = useState<string | null>(null);
   const [pauseReason, setPauseReason] = useState<string>("");
   const [sipResult, setSipResult] = useState<SipLoadResult>({ status: "loading", config: null });
   const [wrapUpSeconds, setWrapUpSeconds] = useState(0);
@@ -642,18 +644,43 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
       const res = await fetch(`/api/proxy/leads/${lead.id}/history`);
       if (!res.ok) return;
       const json = await res.json();
-      const calls = (json.data?.calls ?? []) as Array<Record<string, unknown>>;
+      const { mergeLeadTimeline } = await import("@/lib/leads/lead-timeline");
       setCallHistory(
-        calls.map((c) => ({
-          id: String(c.id),
-          date: String(c.startedAt ?? c.answeredAt ?? new Date().toISOString()),
-          durationSec: Number(c.durationSec ?? 0),
-          disposition: String(c.disposition ?? c.status ?? "no_answer"),
-          notes: String(c.notes ?? ""),
+        mergeLeadTimeline(json.data).map((item) => ({
+          id: item.id,
+          date: item.at,
+          durationSec: 0,
+          disposition: `${item.kind}: ${item.title}`,
+          notes: item.detail ?? item.meta ?? "",
         })),
       );
     })();
   }, [authMode, lead.id]);
+
+  useEffect(() => {
+    if (authMode !== "real") return;
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch("/api/proxy/dialer/presence", { cache: "no-store" });
+      if (!res.ok || cancelled) return;
+      const json = await res.json().catch(() => null);
+      const status = String(json?.data?.status ?? "offline");
+      if (cancelled) return;
+      setAgentPaused(status === "paused" || status === "offline");
+      setPauseReason(String(json?.data?.pauseReason ?? ""));
+      setPresenceKnown(true);
+      if (status === "offline") {
+        setShiftHint("You are offline. Start shift (Go ready) before dialing.");
+      } else if (status === "paused") {
+        setShiftHint("You are on break. Resume before dialing.");
+      } else {
+        setShiftHint(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode]);
 
   useEffect(() => {
     if (authMode !== "real") return;
@@ -831,9 +858,11 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
     if (authMode !== "real") {
       setAgentPaused(status === "paused");
       setPauseReason(reason ?? "");
+      setPresenceKnown(true);
+      setShiftHint(null);
       return;
     }
-    await fetch("/api/proxy/dialer/presence", {
+    const res = await fetch("/api/proxy/dialer/presence", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -842,8 +871,16 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
         campaignId: activeCampaignId ?? undefined,
       }),
     });
-    setAgentPaused(status === "paused");
+    if (!res.ok) {
+      notify("Could not update presence", "error");
+      return;
+    }
+    setAgentPaused(status === "paused" || status === "offline");
     setPauseReason(reason ?? "");
+    setPresenceKnown(true);
+    if (status === "ready") setShiftHint(null);
+    else if (status === "offline") setShiftHint("You are offline. Start shift (Go ready) before dialing.");
+    else setShiftHint("You are on break. Resume before dialing.");
   };
 
   const handlePause = async (reason: string) => {
@@ -1197,6 +1234,17 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
               {reconnectHint}
             </p>
           ) : null}
+          {authMode === "real" && shiftHint ? (
+            <p className={shared.bannerDemo} role="status" data-testid="agent-shift-hint">
+              {shiftHint}{" "}
+              <button type="button" className={shared.btnSecondary} onClick={() => void handleResume()}>
+                Start shift
+              </button>
+            </p>
+          ) : null}
+          {authMode === "real" && presenceKnown === false ? (
+            <p className={shared.bannerLive}>Checking presence…</p>
+          ) : null}
         </div>
         <div className={shared.heroActions}>
           {isAgentRole ? (
@@ -1254,7 +1302,7 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                 {agentPhase === "ready" ? (
                   agentPaused ? (
                     <button type="button" className={styles.pauseBtn} onClick={() => void handleResume()}>
-                      {ui.resume ?? "Resume"}
+                      {shiftHint?.includes("offline") ? "Start shift" : (ui.resume ?? "Resume")}
                     </button>
                   ) : (
                     <select

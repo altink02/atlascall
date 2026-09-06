@@ -127,7 +127,14 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
   const [importProgress, setImportProgress] = useState(0);
   const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
 
-  type LeadHistoryCall = { id: string; date: string; durationSec: number; disposition: string; notes: string };
+  type LeadHistoryCall = {
+    id: string;
+    kind: "call" | "callback" | "note" | "sale";
+    date: string;
+    title: string;
+    detail?: string;
+    meta?: string;
+  };
   const [drawerLead, setDrawerLead] = useState<Lead | null>(null);
   const [drawerHistory, setDrawerHistory] = useState<LeadHistoryCall[]>([]);
   const [drawerLoading, setDrawerLoading] = useState(false);
@@ -137,7 +144,21 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
     setDrawerHistory([]);
     if (authMode !== "real") {
       setDrawerHistory([
-        { id: "demo-1", date: new Date().toISOString(), durationSec: 142, disposition: "interested", notes: "Requested callback next week." },
+        {
+          id: "demo-1",
+          kind: "call",
+          date: new Date().toISOString(),
+          title: "interested",
+          detail: "Requested callback next week.",
+          meta: "2m 22s",
+        },
+        {
+          id: "demo-2",
+          kind: "note",
+          date: new Date(Date.now() - 3600000).toISOString(),
+          title: "Note · Demo",
+          detail: "Prefers afternoon calls.",
+        },
       ]);
       return;
     }
@@ -146,14 +167,15 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
       const res = await fetch(`/api/proxy/leads/${lead.id}/history`);
       if (!res.ok) throw new Error("history failed");
       const json = await res.json();
-      const calls = (json.data?.calls ?? []) as Array<Record<string, unknown>>;
+      const { mergeLeadTimeline } = await import("@/lib/leads/lead-timeline");
       setDrawerHistory(
-        calls.map((c) => ({
-          id: String(c.id),
-          date: String(c.startedAt ?? c.answeredAt ?? new Date().toISOString()),
-          durationSec: Number(c.durationSec ?? 0),
-          disposition: String(c.disposition ?? c.status ?? "no_answer"),
-          notes: String(c.notes ?? ""),
+        mergeLeadTimeline(json.data).map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          date: item.at,
+          title: item.title,
+          ...(item.detail ? { detail: item.detail } : {}),
+          ...(item.meta ? { meta: item.meta } : {}),
         })),
       );
     } catch {
@@ -900,21 +922,24 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
                 <span className={`${styles.statusPill} ${styles[drawerLead.status] || ""}`}>{statusLabel(drawerLead.status)}</span>
                 <span className={styles.drawerAttempts}>{lp.colAttempts}: {drawerLead.attempts}</span>
               </div>
-              <h3 className={styles.drawerSectionTitle}>{dict.agentUi.callHistory}</h3>
+              <h3 className={styles.drawerSectionTitle}>Timeline</h3>
               {drawerLoading ? (
                 <p className={styles.drawerEmpty}>{dict.common.loading}</p>
               ) : drawerHistory.length === 0 ? (
-                <p className={styles.drawerEmpty}>{lp.comingSoon}</p>
+                <p className={styles.drawerEmpty}>No calls, notes, callbacks, or sales yet.</p>
               ) : (
                 <ul className={styles.drawerHistory}>
-                  {drawerHistory.map((call) => (
-                    <li key={call.id} className={styles.drawerHistoryItem}>
+                  {drawerHistory.map((item) => (
+                    <li key={item.id} className={styles.drawerHistoryItem}>
                       <div className={styles.drawerHistoryTop}>
-                        <span>{new Date(call.date).toLocaleString()}</span>
-                        <span>{Math.floor(call.durationSec / 60)}m {call.durationSec % 60}s</span>
+                        <span>{new Date(item.date).toLocaleString()}</span>
+                        <span className={styles.drawerHistoryKind}>{item.kind}</span>
                       </div>
-                      <div className={styles.drawerHistoryDispo}>{call.disposition}</div>
-                      {call.notes ? <p className={styles.drawerHistoryNotes}>{call.notes}</p> : null}
+                      <div className={styles.drawerHistoryDispo}>
+                        {item.title}
+                        {item.meta ? ` · ${item.meta}` : ""}
+                      </div>
+                      {item.detail ? <p className={styles.drawerHistoryNotes}>{item.detail}</p> : null}
                     </li>
                   ))}
                 </ul>

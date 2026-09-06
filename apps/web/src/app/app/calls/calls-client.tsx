@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import type { AuthMode } from "@/auth/session-config";
@@ -20,6 +20,8 @@ type CallRow = {
   toNumber: string | null;
   destination?: string | null;
   provider: string | null;
+  disposition?: string | null;
+  agentId?: string | null;
   durationSec: number;
   requestId: string | null;
   diagnosticJson?: unknown;
@@ -28,6 +30,18 @@ type CallRow = {
 };
 
 type Props = { authMode: AuthMode };
+
+const STATUS_OPTIONS = [
+  "",
+  "initiating",
+  "ringing",
+  "answered",
+  "completed",
+  "failed",
+  "busy",
+  "no_answer",
+  "cancelled",
+];
 
 function formatDuration(sec: number) {
   const m = Math.floor(sec / 60);
@@ -58,6 +72,14 @@ function diagnosticSummary(raw: unknown): string | null {
   return parts.length ? parts.join(" — ") : null;
 }
 
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function daysAgoIsoDate(days: number) {
+  return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+}
+
 export function CallsClient({ authMode }: Props) {
   const isLive = authMode === "real";
   const [calls, setCalls] = useState<CallRow[]>([]);
@@ -65,8 +87,13 @@ export function CallsClient({ authMode }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [detail, setDetail] = useState<CallRow | null>(null);
+  const [status, setStatus] = useState("");
+  const [from, setFrom] = useState(daysAgoIsoDate(7));
+  const [to, setTo] = useState(todayIsoDate());
+  const [q, setQ] = useState("");
+  const [provider, setProvider] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!isLive) {
       setCalls([
         {
@@ -74,6 +101,7 @@ export function CallsClient({ authMode }: Props) {
           status: "completed",
           toNumber: "+33123456789",
           provider: "mock",
+          disposition: "interested",
           durationSec: 142,
           requestId: "req_demo",
           startedAt: new Date().toISOString(),
@@ -102,7 +130,13 @@ export function CallsClient({ authMode }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/proxy/calls?limit=50", { cache: "no-store" });
+      const params = new URLSearchParams({ limit: "50" });
+      if (status) params.set("status", status);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to.includes("T") ? to : `${to}T23:59:59.999Z`);
+      if (q.trim()) params.set("q", q.trim());
+      if (provider.trim()) params.set("provider", provider.trim());
+      const res = await fetch(`/api/proxy/calls?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load calls");
       const json = await res.json();
       setCalls(json.data?.calls ?? []);
@@ -111,12 +145,11 @@ export function CallsClient({ authMode }: Props) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [isLive, status, from, to, q, provider]);
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLive]);
+  }, [load]);
 
   async function toggleExpand(id: string) {
     if (expanded === id) {
@@ -159,11 +192,61 @@ export function CallsClient({ authMode }: Props) {
       {!isLive ? <p className={shared.bannerDemo}>Demo data — sign in for live call history.</p> : null}
       {error ? <p className={shared.bannerLive}>{error}</p> : null}
 
+      {isLive ? (
+        <form
+          className={styles.filters}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void load();
+          }}
+        >
+          <label className={styles.filterField}>
+            <span>Status</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s || "all"} value={s}>
+                  {s || "All"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.filterField}>
+            <span>From</span>
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className={styles.filterField}>
+            <span>To</span>
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </label>
+          <label className={styles.filterField}>
+            <span>Provider</span>
+            <input
+              type="text"
+              value={provider}
+              placeholder="commpeak"
+              onChange={(e) => setProvider(e.target.value)}
+            />
+          </label>
+          <label className={styles.filterFieldWide}>
+            <span>Search</span>
+            <input
+              type="search"
+              value={q}
+              placeholder="Number, request id…"
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <button type="submit" className={shared.btnSecondary}>
+            Apply
+          </button>
+        </form>
+      ) : null}
+
       <section className={shared.panel}>
         <div className={shared.panelBody}>
           {loading ? <p className={shared.heroLead}>Loading…</p> : null}
           {!loading && calls.length === 0 ? (
-            <p className={shared.heroLead}>No calls yet.</p>
+            <p className={shared.heroLead}>No calls match these filters.</p>
           ) : null}
           {!loading && calls.length > 0 ? (
             <div className={shared.tableScroll}>
@@ -172,6 +255,7 @@ export function CallsClient({ authMode }: Props) {
                   <tr>
                     <th>Status</th>
                     <th>Destination</th>
+                    <th>Disposition</th>
                     <th>Provider</th>
                     <th>Duration</th>
                     <th>Request ID</th>
@@ -189,6 +273,7 @@ export function CallsClient({ authMode }: Props) {
                         <tr onClick={() => void toggleExpand(c.id)} style={{ cursor: "pointer" }}>
                           <td>{c.status}</td>
                           <td>{c.destination ?? c.toNumber ?? "—"}</td>
+                          <td>{c.disposition ?? "—"}</td>
                           <td>{c.provider ?? "—"}</td>
                           <td>{formatDuration(c.durationSec ?? 0)}</td>
                           <td style={{ fontFamily: "ui-monospace, monospace", fontSize: "0.8rem" }}>
@@ -197,7 +282,7 @@ export function CallsClient({ authMode }: Props) {
                         </tr>
                         {expanded === c.id ? (
                           <tr>
-                            <td colSpan={5}>
+                            <td colSpan={6}>
                               <div className={styles.detail}>
                                 {diagText ? (
                                   <p className={styles.diagSummary}>

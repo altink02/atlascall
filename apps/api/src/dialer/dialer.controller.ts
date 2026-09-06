@@ -10,6 +10,16 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 export class DialerController {
   constructor(@Inject(DialerService) private readonly dialer: DialerService) {}
 
+  @Get('presence')
+  @RequirePermissions('agent.autodial', 'agent.desktop')
+  async getPresence(@CurrentUser() user: any) {
+    return {
+      success: true,
+      data: await this.dialer.getPresence(user.sub),
+      error: null,
+    };
+  }
+
   @Patch('presence')
   @RequirePermissions('agent.autodial', 'agent.desktop')
   async presence(@CurrentUser() user: any, @Body() body: unknown) {

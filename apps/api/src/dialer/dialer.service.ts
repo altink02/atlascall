@@ -80,6 +80,16 @@ export class DialerService {
     });
   }
 
+  async getPresence(userId: string) {
+    const row = await prisma.agentPresence.findUnique({ where: { userId } });
+    return {
+      status: row?.status ?? 'offline',
+      pauseReason: row?.pauseReason ?? null,
+      campaignId: row?.campaignId ?? null,
+      updatedAt: row?.updatedAt?.toISOString() ?? null,
+    };
+  }
+
   /** Agents must be ready (or on_call/wrap_up mid-flow) to start outbound. */
   private async assertReadyToDial(userId: string) {
     const presence = await prisma.agentPresence.findUnique({ where: { userId } });
