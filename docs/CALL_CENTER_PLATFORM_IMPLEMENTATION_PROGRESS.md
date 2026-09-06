@@ -64,6 +64,7 @@
 | Agent break codes | [x] | Spec pause reasons enforced on `PATCH dialer/presence`; dial blocked when offline/paused |
 | Billing margin report | [x] | `reports/summary.margin` from CDR sell/buy; Reports → Margin & usage charges |
 | VIEWER role | [x] | Reports-only RBAC + create in Users/Platform; seats quota applies |
+| Team delegated quotas | [x] | `Team.maxAgents`; sum capped by org agent quota; add-member enforced |
 
 ## Seed accounts (created by `runSeed`)
 
@@ -98,10 +99,11 @@ Also `*.local` aliases. Demo org: €100 wallet + 1000 FR package minutes + grow
 
 1. Keep existing role codes; GLOBAL = `PLATFORM_SUPER_ADMIN`
 2. Money: cents wallet; milli-cents/min rates
-3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`, `…reseller_hierarchy`, `…viewer_role`
+3. Migrations: `…wallet_quotas`, `…api_keys_webhooks`, `…org_spend_limits`, `…feature_flags`, `…vouchers_invoices`, `…reseller_hierarchy`, `…viewer_role`, `…team_max_agents`
 4. Webhook `secretHash` column stores the live HMAC signing secret (shown once)
 5. Sales CRM stays empty in live mode until a real sales API ships (no fake deals)
 6. Impersonation: short TTL, audited, never silent; `assertNotImpersonating` on dangerous mutations
 7. Invoices are statements only — wallet ledger remains money source of truth (no fake Stripe settlement)
 8. Reseller parents must be `orgKind=reseller`; resellers cannot have parents
 9. VIEWER is read-only (reports/live/calls/recordings/billing view); no dial or mutate perms
+10. Team `maxAgents` sum cannot exceed org agent quota; org create-user quota still authoritative

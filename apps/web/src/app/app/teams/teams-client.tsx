@@ -10,6 +10,8 @@ type Team = {
   name: string;
   description: string;
   memberCount: number;
+  maxAgents?: number | null;
+  agentMemberCount?: number;
   members?: TeamMember[];
 };
 
@@ -36,8 +38,10 @@ export function TeamsClient({ authMode, canManage }: Props) {
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [maxAgents, setMaxAgents] = useState("");
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+  const [editMaxAgents, setEditMaxAgents] = useState("");
   const [memberUserId, setMemberUserId] = useState("");
   const [memberRole, setMemberRole] = useState<TeamMember["role"]>("agent");
   const [loading, setLoading] = useState(isLive);
@@ -124,6 +128,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
     setSelectedTeam(team);
     setEditName(team.name);
     setEditDescription(team.description ?? "");
+    setEditMaxAgents(team.maxAgents != null ? String(team.maxAgents) : "");
     setError(null);
     if (!isLive) return;
 
@@ -135,6 +140,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
       setSelectedTeam(json.data);
       setEditName(json.data.name);
       setEditDescription(json.data.description ?? "");
+      setEditMaxAgents(json.data.maxAgents != null ? String(json.data.maxAgents) : "");
       setTeams((prev) => prev.map((item) => (item.id === team.id ? json.data : item)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load team members.");
@@ -153,6 +159,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
         ...selectedTeam,
         name: editName.trim(),
         description: editDescription.trim(),
+        maxAgents: editMaxAgents.trim() === "" ? null : Number(editMaxAgents),
       };
       setSelectedTeam(updated);
       setTeams((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
@@ -166,6 +173,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
         body: JSON.stringify({
           name: editName.trim(),
           description: editDescription.trim() || undefined,
+          maxAgents: editMaxAgents.trim() === "" ? null : Number(editMaxAgents),
         }),
       });
       const json = await res.json();
@@ -293,18 +301,29 @@ export function TeamsClient({ authMode, canManage }: Props) {
     setError(null);
     if (!isLive) {
       setTeams((prev) => [
-        { id: `t_${Date.now()}`, name: name.trim(), description: description.trim(), memberCount: 0 },
+        {
+          id: `t_${Date.now()}`,
+          name: name.trim(),
+          description: description.trim(),
+          memberCount: 0,
+          maxAgents: maxAgents.trim() === "" ? null : Number(maxAgents),
+        },
         ...prev,
       ]);
       setName("");
       setDescription("");
+      setMaxAgents("");
       setSaving(false);
       return;
     }
     const res = await fetch("/api/proxy/teams", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), description: description.trim() || undefined }),
+      body: JSON.stringify({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        maxAgents: maxAgents.trim() === "" ? null : Number(maxAgents),
+      }),
     });
     const json = await res.json();
     setSaving(false);
@@ -315,6 +334,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
     setTeams((prev) => [json.data, ...prev]);
     setName("");
     setDescription("");
+    setMaxAgents("");
   }
 
   const availableUsers = users.filter(
@@ -358,6 +378,17 @@ export function TeamsClient({ authMode, canManage }: Props) {
                   placeholder="Optional"
                 />
               </label>
+              <label>
+                <span className={shared.heroLead}>Max agents (blank = no team cap)</span>
+                <input
+                  className={shared.input}
+                  type="number"
+                  min={0}
+                  value={maxAgents}
+                  onChange={(e) => setMaxAgents(e.target.value)}
+                  placeholder="e.g. 10"
+                />
+              </label>
               <button type="submit" className={shared.btnPrimary} disabled={saving || !name.trim()}>
                 {saving ? "Saving…" : "Create team"}
               </button>
@@ -385,6 +416,7 @@ export function TeamsClient({ authMode, canManage }: Props) {
                   <tr>
                     <th>Name</th>
                     <th>Description</th>
+                    <th>Agents</th>
                     <th>Members</th>
                   </tr>
                 </thead>
@@ -402,6 +434,10 @@ export function TeamsClient({ authMode, canManage }: Props) {
                     >
                       <td>{t.name}</td>
                       <td>{t.description || "—"}</td>
+                      <td>
+                        {t.agentMemberCount ?? 0}
+                        {t.maxAgents != null ? ` / ${t.maxAgents}` : " / ∞"}
+                      </td>
                       <td>{t.memberCount}</td>
                     </tr>
                   ))}
@@ -441,6 +477,16 @@ export function TeamsClient({ authMode, canManage }: Props) {
                     className={shared.input}
                     value={editDescription}
                     onChange={(e) => setEditDescription(e.target.value)}
+                  />
+                </label>
+                <label>
+                  <span className={shared.heroLead}>Max agents (blank = no team cap)</span>
+                  <input
+                    className={shared.input}
+                    type="number"
+                    min={0}
+                    value={editMaxAgents}
+                    onChange={(e) => setEditMaxAgents(e.target.value)}
                   />
                 </label>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>

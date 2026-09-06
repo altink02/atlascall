@@ -328,6 +328,8 @@ model Team {
   organizationId String
   name           String
   description    String?
+  /// Delegated agent seat cap for this team; null = no team-level cap (org quota still applies).
+  maxAgents      Int?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   members        TeamMember[]
