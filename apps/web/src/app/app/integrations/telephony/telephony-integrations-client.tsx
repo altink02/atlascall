@@ -5,6 +5,7 @@ import Link from "next/link";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
 import { Dialer } from "@/components/dialer/dialer";
+import { MediaDiagnosticsPanel } from "@/components/telephony/media-diagnostics-panel";
 import type { AuthMode } from "@/auth/session-config";
 import styles from "./telephony.module.css";
 
@@ -474,6 +475,15 @@ export function TelephonyIntegrationsClient({ authMode, basePath }: Props) {
             <code>+38344425648</code>.
           </p>
           <Dialer authMode={authMode} {...(integrationId ? { integrationId } : {})} />
+        </div>
+      </section>
+
+      <section className={shared.panel} aria-label="Media diagnostics">
+        <div className={shared.panelHead}>
+          <span className={shared.panelHeadTitle}>4. Media diagnostics</span>
+        </div>
+        <div className={shared.panelBody}>
+          <MediaDiagnosticsPanel />
         </div>
       </section>
     </div>
