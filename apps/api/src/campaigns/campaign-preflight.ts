@@ -12,7 +12,8 @@ export type CampaignPreflightBlockCode =
   | "OUTSIDE_WORKING_DAYS"
   | "INVALID_STATE"
   | "INTEGRATION_MISSING"
-  | "DIAL_MODE_UNSUPPORTED";
+  | "DIAL_MODE_UNSUPPORTED"
+  | "EMERGENCY_STOP";
 
 export type CampaignPreflightCheck = {
   id: string;

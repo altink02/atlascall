@@ -507,6 +507,8 @@ export class DialerService {
       await this.billing.recordMinutesUsed(userOrgId, durationSec);
     }
 
+    await this.telephony.finalizeCallBilling(data.callId).catch(() => undefined);
+
     return { success: true, callId: data.callId };
   }
 

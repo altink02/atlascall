@@ -858,6 +858,9 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           detail: result.detail ?? null,
         },
       });
+      if (failed) {
+        await this.settleCallCharge(callId).catch(() => undefined);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await this.failOutbound(callId, requestId, integrationId, providerName, msg);
@@ -884,16 +887,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       data: { callId, phase: "failed", detail: diagnostic.message },
     });
     if (call?.organizationId && this.wallets) {
-      await this.wallets
-        .releaseReservation({
-          organizationId: call.organizationId,
-          callId,
-          reservationTxnId: call.reservationTxnId,
-        })
-        .catch(() => undefined);
-      await prisma.call
-        .update({ where: { id: callId }, data: { chargeStatus: "released" } })
-        .catch(() => undefined);
+      await this.settleCallCharge(callId).catch(() => undefined);
     }
   }
 
@@ -951,6 +945,9 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
               },
             })
             .catch(() => undefined);
+          if (phase === "ended" || phase === "failed") {
+            await this.settleCallCharge(row.id).catch(() => undefined);
+          }
         }
         return phase;
       } catch {
@@ -1014,11 +1011,16 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     this.live.delete(callId);
   }
 
+  /** Public terminal: settle or release wallet reservation (idempotent). */
+  async finalizeCallBilling(callId: string): Promise<void> {
+    await this.settleCallCharge(callId);
+  }
+
   private async settleCallCharge(callId: string): Promise<void> {
     if (!this.wallets || !this.entitlements) return;
     const call = await prisma.call.findUnique({ where: { id: callId } });
     if (!call?.organizationId) return;
-    if (call.chargeStatus === "charged") return;
+    if (call.chargeStatus === "charged" || call.chargeStatus === "released") return;
 
     const answered =
       call.status === "completed" ||

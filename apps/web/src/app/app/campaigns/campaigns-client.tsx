@@ -198,6 +198,7 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [showEmergencyStop, setShowEmergencyStop] = useState(false);
+  const [emergencyActive, setEmergencyActive] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
 
@@ -233,11 +234,17 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
   const loadCampaigns = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
-    const res = await proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=100");
+    const [res, emergency] = await Promise.all([
+      proxyJson<{ campaigns: ApiCampaign[] }>("campaigns?limit=100"),
+      proxyJson<{ active: boolean }>("campaigns/emergency-status"),
+    ]);
     if (res.ok && res.data) {
       setCampaigns(res.data.campaigns.map(mapApiCampaign));
     } else if (isLive) {
       notify(res.error ?? "Failed to load campaigns", "error");
+    }
+    if (emergency.ok && emergency.data) {
+      setEmergencyActive(Boolean(emergency.data.active));
     }
     setLoading(false);
   }, [isLive, notify]);
@@ -427,13 +434,25 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
 
   async function handleEmergencyStop() {
     if (isLive) {
-      const running = campaigns.filter((c) => c.state === "running");
-      for (const c of running) {
-        await proxyJson(`campaigns/${c.id}/action`, {
-          method: "PATCH",
-          body: JSON.stringify({ action: "stop" }),
-        });
+      const res = await proxyJson<{
+        active: boolean;
+        stoppedCampaignIds: string[];
+        reason: string | null;
+      }>("campaigns/emergency-stop", {
+        method: "POST",
+        body: JSON.stringify({
+          reason: "Emergency stop from campaigns UI — new outbound frozen; active calls preserved.",
+        }),
+      });
+      if (!res.ok) {
+        notify(res.error ?? "Emergency stop failed", "error");
+        return;
       }
+      notify(
+        `Emergency stop on. Stopped ${res.data?.stoppedCampaignIds?.length ?? 0} campaign(s). Active calls continue.`,
+        "success",
+      );
+      setEmergencyActive(true);
       await loadCampaigns();
     } else {
       setCampaigns((prev) =>
@@ -624,14 +643,38 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
           <p className={shared.heroLead}>{demo.pageCampaignsLead}</p>
         </div>
         <div className={shared.heroActions}>
-          <button
-            type="button"
-            className={shared.btnDanger}
-            onClick={() => setShowEmergencyStop(true)}
-            title="Stop all running campaigns"
-          >
-            {cp.emergencyStop?.replace("🛑 ", "") ?? "Stop all"}
-          </button>
+          {emergencyActive ? (
+            <button
+              type="button"
+              className={shared.btnSecondary}
+              onClick={() => {
+                void (async () => {
+                  const res = await proxyJson("campaigns/emergency-resume", {
+                    method: "POST",
+                    body: "{}",
+                  });
+                  if (!res.ok) {
+                    notify(res.error ?? "Resume failed", "error");
+                    return;
+                  }
+                  setEmergencyActive(false);
+                  notify("Emergency stop cleared. Start campaigns manually after preflight.", "success");
+                  await loadCampaigns();
+                })();
+              }}
+            >
+              Resume dialing
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={shared.btnDanger}
+              onClick={() => setShowEmergencyStop(true)}
+              title="Stop all running campaigns"
+            >
+              {cp.emergencyStop?.replace("🛑 ", "") ?? "Stop all"}
+            </button>
+          )}
           <button
             type="button"
             className={shared.btnPrimary}
@@ -651,6 +694,11 @@ export function CampaignsClient({ authMode = "demo" }: { authMode?: AuthMode }) 
       </header>
 
       {isLive ? <p className={shared.bannerLive}>{dict.callbacksPage.liveBanner}</p> : null}
+      {emergencyActive ? (
+        <p className={shared.bannerLive} role="alert">
+          Emergency stop is active — new outbound dialing is frozen. Active calls continue. Use Resume dialing when safe.
+        </p>
+      ) : null}
       {loading ? <p className={shared.heroLead}>{dict.common.loading}</p> : null}
 
       <div className={styles.toolbar}>

@@ -28,6 +28,7 @@ const CODE_MESSAGES: Record<CampaignPreflightBlockCode, string> = {
   INVALID_STATE: "Campaign must be ready or paused to start",
   INTEGRATION_MISSING: "Telephony integration (SIP trunk) not assigned",
   DIAL_MODE_UNSUPPORTED: "Dial mode is not supported",
+  EMERGENCY_STOP: "Emergency stop is active — resume before starting campaigns",
 };
 
 @Injectable()
@@ -66,7 +67,7 @@ export class CampaignPreflightService {
 
     const org = await prisma.organization.findUnique({
       where: { id: campaign.organizationId },
-      select: { timezone: true },
+      select: { timezone: true, outboundEmergencyStop: true, outboundEmergencyStopReason: true },
     });
     const tz = org?.timezone ?? "Europe/Paris";
 
@@ -87,6 +88,14 @@ export class CampaignPreflightService {
         reasons.push(reasonOverride ?? CODE_MESSAGES[code]);
       }
     };
+
+    push(
+      "emergency_stop",
+      "EMERGENCY_STOP",
+      "Emergency stop cleared",
+      !org?.outboundEmergencyStop,
+      org?.outboundEmergencyStopReason ?? CODE_MESSAGES.EMERGENCY_STOP,
+    );
 
     push("script", "SCRIPT_MISSING", "Script assigned", Boolean(campaign.scriptId));
     push(

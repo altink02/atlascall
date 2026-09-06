@@ -66,6 +66,14 @@ export class PreDialGateService {
           "Organization is suspended; outbound dialing is blocked.",
         );
       }
+      if (org.outboundEmergencyStop) {
+        return preDialBlocked(
+          path,
+          "EMERGENCY_STOP",
+          org.outboundEmergencyStopReason ||
+            "Emergency stop is active — new outbound dialing is frozen.",
+        );
+      }
 
       const phoneNormalized = normalizePhone(input.destination);
       const suppressed = await this.compliance.isSuppressed(

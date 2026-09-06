@@ -52,7 +52,8 @@
 | Softphone / mic | Diagnostics + `MEDIA_BRIDGE_ARCHITECTURE.md`; LIVE `dialMode: server` | Design only | No talk path | **P0** | Secure WebRTC session / gateway | SIP.js / RTPEngine | P0 | Architecture doc + NOT_SUPPORTED media-session |
 | Empty telephony errors | Classifier + EMPTY_UPSTREAM BFF | Better than before | Still generic “empty error” paths; 503 empty reason | **P0** | Full structured error contract | — | P0 | Expand codes + operatorAction + retryable |
 | Compliance pre-dial | `PreDialGateService` on dialer / lead dial / test-call | Shared gate | Free test without lead still skips consent (honest note) | **P1** | One gate for all outbound | VICIdial | P1 | Shared PreDialGate |
-| Wallet reserve/settle | Reserve on place; settle on hangup | Present | Webhook path doesn’t settle | **P1** | Idempotent settle on all terminals | — | P1 | Unify settlement |
+| Emergency stop | Org flag + stop running campaigns + PreDialGate | Durable | — | **P1** | Banner + audit | — | P1 | Shipped |
+| Wallet reserve/settle | Reserve on place; settle hangup/fail/poll/wrap-up | Better | — | **P1** | Provider webhooks if added | — | P1 | Terminal settle unified |
 | Agent Desktop | Rich UI; mixed demo seeds | Partial | Demo lead/KPI flash; notes localStorage; fake reconnect | **P1** | Real presence + media controls | OmniLeads / Chatwoot | P1 | Empty until API; wire notes |
 | Autodialer | Hopper + durable leases (`leaseExpiresAt` / CAS claim) | Better | Race fixed; Redis optional later | **P1** | Worker reclaim job | VICIdial / GOautodial | P1 | Durable hopper leases shipped |
 | Campaigns | CRUD + assignment + hours | Partial | Preflight was inline | **P1** | `CampaignPreflightService` | OmniLeads | P1 | Structured BLOCKED codes shipped |
@@ -196,5 +197,5 @@ It is done when E2E behavior is tested (mock scenarios explicit; LIVE never pret
 6. ~~Single Call id (dialer → placeOutbound); no superseded orphans~~
 7. ~~Live wall Listen/Coach/Transfer hidden as unsupported~~
 8. ~~Agent LIVE empty first paint~~
-9. ~~CampaignPreflightService + PreDialGate unify~~ · ~~durable hopper leases~~ · ~~media bridge design~~ — next: emergency stop, wallet settle on all terminals, or Asterisk/LiveKit MVP
+9. ~~CampaignPreflight + PreDialGate~~ · ~~hopper leases~~ · ~~media bridge design~~ · ~~emergency stop~~ · ~~wallet terminal settle~~ — next: Asterisk/LiveKit media MVP or RBAC matrix tests
 10. Do not claim CommPeak 503 “fixed” until portal evidence shows route success

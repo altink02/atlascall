@@ -29,7 +29,8 @@ export type PreDialBlockCode =
   | "ORG_SUSPENDED"
   | "AGENT_NOT_READY"
   | "COMPLIANCE_STORE_UNAVAILABLE"
-  | "LEAD_REQUIRED";
+  | "LEAD_REQUIRED"
+  | "EMERGENCY_STOP";
 
 export type PreDialPath = "campaign" | "lead_manual" | "free_test";
 
