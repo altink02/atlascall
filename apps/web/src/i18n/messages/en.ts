@@ -735,6 +735,8 @@ const en = {
     sipSimulated: "Simulated line",
     transferSoon: "Transfer is NOT_SUPPORTED until the agent media bridge exists.",
     dtmfSoon: "DTMF is NOT_SUPPORTED until the agent media bridge exists.",
+    muteSoon: "Mute is NOT_SUPPORTED until the agent media bridge exists.",
+    holdSoon: "Hold is NOT_SUPPORTED until the agent media bridge exists.",
     notificationsTitle: "Notifications",
     viewCallbacks: "View callbacks",
     dispInterested: "Interested",

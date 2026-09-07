@@ -126,6 +126,14 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const [importProgress, setImportProgress] = useState(0);
   const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
+  const [importValidation, setImportValidation] = useState<{
+    total: number;
+    valid: number;
+    duplicates: number;
+    invalid: number;
+    sampleErrors: string[];
+  } | null>(null);
+  const [importValidating, setImportValidating] = useState(false);
 
   type LeadHistoryCall = {
     id: string;
@@ -378,6 +386,77 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
     return imported;
   }, [columnMapping, csvHeaders, csvRows]);
 
+  const computeLocalValidation = useCallback(() => {
+    const phones = new Set<string>();
+    let valid = 0;
+    let duplicates = 0;
+    let invalid = 0;
+    const sampleErrors: string[] = [];
+    let total = 0;
+    for (let i = 0; i < csvRows.length; i++) {
+      const row = csvRows[i];
+      if (!row?.some((c) => c?.trim())) continue;
+      total++;
+      const data: Record<string, string> = {};
+      csvHeaders.forEach((header, idx) => {
+        const field = columnMapping[header];
+        if (field && field !== "skip") data[field] = row[idx] ?? "";
+      });
+      const first = data.firstName?.trim();
+      const last = data.lastName?.trim();
+      const phone = data.phone?.trim();
+      if (!first || !last || !phone) {
+        invalid++;
+        if (sampleErrors.length < 20) {
+          sampleErrors.push(`Row ${i + 2}: missing required field (phone, firstName, or lastName)`);
+        }
+        continue;
+      }
+      const key = phone.replace(/\D/g, "");
+      if (phones.has(key)) {
+        duplicates++;
+        continue;
+      }
+      phones.add(key);
+      valid++;
+    }
+    return { total, valid, duplicates, invalid, sampleErrors };
+  }, [columnMapping, csvHeaders, csvRows]);
+
+  const goToValidateStep = useCallback(() => {
+    setImportStep(3);
+    setImportValidation(null);
+    if (authMode !== "real" || !csvContent) {
+      setImportValidation(computeLocalValidation());
+      return;
+    }
+    setImportValidating(true);
+    void (async () => {
+      try {
+        const res = await fetch("/api/proxy/leads/import/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ csvContent, columnMapping }),
+        });
+        if (!res.ok) throw new Error("validate failed");
+        const json = await res.json();
+        const data = json.data as {
+          total: number;
+          valid: number;
+          duplicates: number;
+          invalid: number;
+          sampleErrors: string[];
+        };
+        setImportValidation(data);
+      } catch {
+        notify(lp.importFailed, "error");
+        setImportValidation(computeLocalValidation());
+      } finally {
+        setImportValidating(false);
+      }
+    })();
+  }, [authMode, columnMapping, computeLocalValidation, csvContent, lp.importFailed, notify]);
+
   const runImport = () => {
     if (authMode === "real" && csvContent) {
       setImportProgress(5);
@@ -442,18 +521,25 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
         progress = 100;
         clearInterval(interval);
         setTimeout(() => {
+          const validation = computeLocalValidation();
           const imported = buildImportedLeads();
-          const dupCount = Math.floor(imported.length * 0.05);
-          const errCount = Math.floor(imported.length * 0.05);
-          const accepted = imported.slice(dupCount + errCount);
+          // Deduplicate within file by phone digits (matches validation)
+          const seen = new Set<string>();
+          const accepted: Lead[] = [];
+          for (const lead of imported) {
+            const key = lead.phone.replace(/\D/g, "");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            accepted.push(lead);
+          }
           if (accepted.length) {
             setLeads((prev) => [...accepted, ...prev]);
             notify(t(dict, "leadsPage.importStarted", { count: String(accepted.length) }), "success");
           }
           setImportResult({
             imported: accepted.length,
-            duplicates: dupCount,
-            errors: errCount,
+            duplicates: validation.duplicates,
+            errors: validation.invalid,
           });
           setImportStep(4);
         }, 300);
@@ -472,6 +558,8 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
     setColumnMapping({});
     setImportProgress(0);
     setImportResult(null);
+    setImportValidation(null);
+    setImportValidating(false);
   };
 
   const handleAddLead = async () => {
@@ -775,9 +863,13 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
                     <button className={styles.btnSecondary} onClick={() => setImportStep(1)} type="button">← {lp.importBack}</button>
                     <button
                       className={styles.btnPrimary}
-                      onClick={() => setImportStep(3)}
+                      onClick={goToValidateStep}
                       type="button"
-                      disabled={!csvHeaders.some((h) => columnMapping[h] === "phone") || !csvHeaders.some((h) => columnMapping[h] === "firstName")}
+                      disabled={
+                        !csvHeaders.some((h) => columnMapping[h] === "phone") ||
+                        !csvHeaders.some((h) => columnMapping[h] === "firstName") ||
+                        !csvHeaders.some((h) => columnMapping[h] === "lastName")
+                      }
                     >
                       {lp.importContinue} →
                     </button>
@@ -788,34 +880,60 @@ export function LeadsClient({ authMode, canManage = true }: Props) {
               {importStep === 3 && (
                 <>
                   <div style={{ marginBottom: "1rem" }}>
-                    <div className={styles.importStats}>
-                      <div className={`${styles.importStat} ${styles.ok}`}>
-                        <span className={styles.importStatValue}>{csvRows.length}</span>
-                        <span className={styles.importStatLabel}>{lp.importTotalRows}</span>
-                      </div>
-                      <div className={`${styles.importStat} ${styles.ok}`}>
-                        <span className={styles.importStatValue}>{Math.floor(csvRows.length * 0.85)}</span>
-                        <span className={styles.importStatLabel}>{lp.importValid}</span>
-                      </div>
-                      <div className={`${styles.importStat} ${styles.warn}`}>
-                        <span className={styles.importStatValue}>{Math.floor(csvRows.length * 0.05)}</span>
-                        <span className={styles.importStatLabel}>{lp.importDuplicates}</span>
-                      </div>
-                      <div className={`${styles.importStat} ${styles.error}`}>
-                        <span className={styles.importStatValue}>{Math.floor(csvRows.length * 0.05)}</span>
-                        <span className={styles.importStatLabel}>{lp.importErrors}</span>
-                      </div>
-                    </div>
-                    <div className={styles.progressBar}>
-                      <div className={styles.progressFill} style={{ width: `${importProgress}%` }} />
-                    </div>
-                    <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--muted)" }}>
-                      {t(dict, "leadsPage.importProgress", { percent: String(Math.round(importProgress)) })}
-                    </p>
+                    {importValidating || !importValidation ? (
+                      <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--muted)" }}>
+                        {dict.common.loading}
+                      </p>
+                    ) : (
+                      <>
+                        <div className={styles.importStats}>
+                          <div className={`${styles.importStat} ${styles.ok}`}>
+                            <span className={styles.importStatValue}>{importValidation.total}</span>
+                            <span className={styles.importStatLabel}>{lp.importTotalRows}</span>
+                          </div>
+                          <div className={`${styles.importStat} ${styles.ok}`}>
+                            <span className={styles.importStatValue}>{importValidation.valid}</span>
+                            <span className={styles.importStatLabel}>{lp.importValid}</span>
+                          </div>
+                          <div className={`${styles.importStat} ${styles.warn}`}>
+                            <span className={styles.importStatValue}>{importValidation.duplicates}</span>
+                            <span className={styles.importStatLabel}>{lp.importDuplicates}</span>
+                          </div>
+                          <div className={`${styles.importStat} ${styles.error}`}>
+                            <span className={styles.importStatValue}>{importValidation.invalid}</span>
+                            <span className={styles.importStatLabel}>{lp.importErrors}</span>
+                          </div>
+                        </div>
+                        {importValidation.sampleErrors.length > 0 ? (
+                          <ul style={{ margin: "0.75rem 0 0", paddingLeft: "1.1rem", fontSize: "0.82rem", color: "var(--muted)" }}>
+                            {importValidation.sampleErrors.slice(0, 8).map((err) => (
+                              <li key={err}>{err}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </>
+                    )}
+                    {importProgress > 0 ? (
+                      <>
+                        <div className={styles.progressBar}>
+                          <div className={styles.progressFill} style={{ width: `${importProgress}%` }} />
+                        </div>
+                        <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--muted)" }}>
+                          {t(dict, "leadsPage.importProgress", { percent: String(Math.round(importProgress)) })}
+                        </p>
+                      </>
+                    ) : null}
                   </div>
                   <div className={styles.modalFooter}>
-                    <button className={styles.btnSecondary} onClick={() => setImportStep(2)} type="button" disabled={importProgress > 0}>← {lp.importBack}</button>
-                    <button className={styles.btnPrimary} onClick={runImport} type="button" disabled={importProgress > 0}>{lp.importStartButton}</button>
+                    <button className={styles.btnSecondary} onClick={() => setImportStep(2)} type="button" disabled={importProgress > 0 || importValidating}>← {lp.importBack}</button>
+                    <button
+                      className={styles.btnPrimary}
+                      onClick={runImport}
+                      type="button"
+                      disabled={importProgress > 0 || importValidating || !importValidation || importValidation.valid === 0}
+                    >
+                      {lp.importStartButton}
+                    </button>
                   </div>
                 </>
               )}

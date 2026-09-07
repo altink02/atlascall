@@ -735,6 +735,8 @@ const sq = {
     sipSimulated: "Linjë e simuluar",
     transferSoon: "Transferimi është NOT_SUPPORTED derisa të ekzistojë ura e medias së agjentit.",
     dtmfSoon: "DTMF është NOT_SUPPORTED derisa të ekzistojë ura e medias së agjentit.",
+    muteSoon: "Heshtja është NOT_SUPPORTED derisa të ekzistojë ura e medias së agjentit.",
+    holdSoon: "Mbajtja është NOT_SUPPORTED derisa të ekzistojë ura e medias së agjentit.",
     notificationsTitle: "Njoftimet",
     viewCallbacks: "Shiko callback-et",
     dispInterested: "I interesuar",

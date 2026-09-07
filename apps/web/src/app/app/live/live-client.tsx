@@ -319,7 +319,7 @@ export function LiveClient({ authMode = "demo" }: Props) {
               <p className={styles.muted}>No agents reporting presence yet.</p>
             ) : null}
             {agents.map((agent) => (
-              <WallTile key={agent.id} agent={agent} allowUnsupportedActions={false} />
+              <WallTile key={agent.id} agent={agent} allowUnsupportedActions={isLive} />
             ))}
           </div>
 
@@ -346,7 +346,7 @@ export function LiveClient({ authMode = "demo" }: Props) {
                     </tr>
                   ) : (
                     agents.map((agent) => (
-                      <LiveAgentRow key={agent.id} agent={agent} allowUnsupportedActions={false} />
+                      <LiveAgentRow key={agent.id} agent={agent} allowUnsupportedActions={isLive} />
                     ))
                   )}
                 </tbody>

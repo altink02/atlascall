@@ -735,6 +735,8 @@ const fr = {
     sipSimulated: "Ligne simulée",
     transferSoon: "Transfert NOT_SUPPORTED tant que le pont média agent n’existe pas.",
     dtmfSoon: "DTMF NOT_SUPPORTED tant que le pont média agent n’existe pas.",
+    muteSoon: "Muet NOT_SUPPORTED tant que le pont média agent n’existe pas.",
+    holdSoon: "Mise en attente NOT_SUPPORTED tant que le pont média agent n’existe pas.",
     notificationsTitle: "Notifications",
     viewCallbacks: "Voir les rappels",
     dispInterested: "Intéressé",

@@ -275,6 +275,16 @@ export class LeadsService {
     return this.csvImport.processImport(userOrgId, userId, fileContent, columnMapping);
   }
 
+  async validateImport(userOrgId: string | null, userRole: string, fileContent: string, columnMapping: Record<string, string>) {
+    if (!userOrgId && userRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new ForbiddenException({ code: 'NO_ORG', message: 'Organization required' });
+    }
+    if (!userOrgId) {
+      throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required for import validate' });
+    }
+    return this.csvImport.validateImport(userOrgId, fileContent, columnMapping);
+  }
+
   async getImportStatus(jobId: string, userId: string, userOrgId: string | null, userRole: string) {
     const job = await this.csvImport.getJobStatus(jobId, userOrgId, userRole);
     if (!job) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Import job not found' });

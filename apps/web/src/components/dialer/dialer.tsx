@@ -273,6 +273,11 @@ export function Dialer({
         <strong>{formatDuration(duration)}</strong>
         {authMode !== "real" ? <small>Demo simulation — no SIP call is placed.</small> : null}
       </div>
+      {authMode === "real" ? (
+        <p className={styles.mediaBanner}>
+          Signaling-only: this dialer places a server SIP INVITE. Agent mic/RTP is MEDIA_UNAVAILABLE until the media bridge ships.
+        </p>
+      ) : null}
       {detail ? <p className={styles.detail}>{detail}</p> : null}
 
       <div className={styles.actions}>

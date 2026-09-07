@@ -740,6 +740,8 @@ export type Dictionary = {
     sipSimulated: string;
     transferSoon: string;
     dtmfSoon: string;
+    muteSoon: string;
+    holdSoon: string;
     notificationsTitle: string;
     viewCallbacks: string;
     dispInterested: string;

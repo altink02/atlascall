@@ -372,6 +372,8 @@ export function SoftphonePanel({
               className={`${styles.iconBtn}${callState === "muted" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "muted" ? "active" : "muted"))}
               aria-label={labels.mute}
+              disabled={authMode === "real"}
+              title={authMode === "real" ? "Mute is NOT_SUPPORTED until the agent media bridge exists." : undefined}
             >
               {callState === "muted" ? (
                 <IconMicOff className={styles.actionIcon} />
@@ -385,6 +387,8 @@ export function SoftphonePanel({
               className={`${styles.iconBtn}${callState === "on_hold" ? ` ${styles.iconBtnActive}` : ""}`}
               onClick={() => setCallState((s) => (s === "on_hold" ? "active" : "on_hold"))}
               aria-label={labels.hold}
+              disabled={authMode === "real"}
+              title={authMode === "real" ? "Hold is NOT_SUPPORTED until the agent media bridge exists." : undefined}
             >
               {callState === "on_hold" ? (
                 <IconPlay className={styles.actionIcon} />

@@ -44,6 +44,26 @@ export class LeadsController {
     return { success: true, data: await this.leads.listImportJobs(user.orgId, user.role), error: null };
   }
 
+  @Post('import/validate')
+  @RequirePermissions(...MANAGE_PERMS)
+  async validateImport(
+    @CurrentUser() user: any,
+    @Body() body: { csvContent: string; columnMapping: Record<string, string> },
+  ) {
+    await this.flags.assertEnabled('bulk_lead_import', user.orgId);
+    if (!body?.csvContent || !body?.columnMapping) {
+      throw new BadRequestException({
+        code: 'INVALID_BODY',
+        message: 'csvContent and columnMapping are required',
+      });
+    }
+    return {
+      success: true,
+      data: await this.leads.validateImport(user.orgId, user.role, body.csvContent, body.columnMapping),
+      error: null,
+    };
+  }
+
   @Get('import/:jobId')
   @RequirePermissions(...MANAGE_PERMS)
   async importStatus(@Param('jobId') jobId: string, @CurrentUser() user: any) {

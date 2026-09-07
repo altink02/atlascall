@@ -34,6 +34,104 @@ export class CsvImportService {
     return { jobId: job.id, status: 'processing' as const };
   }
 
+  /**
+   * Dry-run validation — never writes leads or jobs.
+   * Duplicate policy is skip-only (matches processImport).
+   */
+  async validateImport(
+    organizationId: string,
+    csvContent: string,
+    columnMapping: Record<string, string>,
+  ): Promise<{
+    total: number;
+    valid: number;
+    duplicates: number;
+    invalid: number;
+    sampleErrors: string[];
+  }> {
+    const lines = csvContent.trim().split('\n');
+    if (lines.length < 2) {
+      return {
+        total: 0,
+        valid: 0,
+        duplicates: 0,
+        invalid: 1,
+        sampleErrors: ['CSV must have at least a header and one data row'],
+      };
+    }
+
+    const headerLine = lines[0];
+    if (!headerLine) {
+      return {
+        total: 0,
+        valid: 0,
+        duplicates: 0,
+        invalid: 1,
+        sampleErrors: ['CSV header row is missing'],
+      };
+    }
+
+    const headers = headerLine.split(',').map((h) => h.trim().replace(/"/g, ''));
+    const rows = lines.slice(1);
+    const phoneField = Object.entries(columnMapping).find(([, v]) => v === 'phone')?.[0] ?? 'phone';
+    const firstNameField = Object.entries(columnMapping).find(([, v]) => v === 'firstName')?.[0] ?? 'firstName';
+    const lastNameField = Object.entries(columnMapping).find(([, v]) => v === 'lastName')?.[0] ?? 'lastName';
+
+    let valid = 0;
+    let duplicates = 0;
+    let invalid = 0;
+    const sampleErrors: string[] = [];
+    const seenPhones = new Set<string>();
+
+    for (let i = 0; i < rows.length; i++) {
+      const line = rows[i];
+      if (!line?.trim()) continue;
+      const values = this.parseCsvRow(line);
+      const row: Record<string, string> = {};
+      headers.forEach((h, idx) => {
+        row[h] = values[idx] || '';
+      });
+
+      const phone = row[phoneField] || '';
+      const firstName = row[firstNameField] || '';
+      const lastName = row[lastNameField] || '';
+
+      if (!phone || !firstName || !lastName) {
+        invalid++;
+        if (sampleErrors.length < 20) {
+          sampleErrors.push(`Row ${i + 2}: missing required field (phone, firstName, or lastName)`);
+        }
+        continue;
+      }
+
+      const phoneNormalized = this.normalizePhone(phone);
+      if (seenPhones.has(phoneNormalized)) {
+        duplicates++;
+        continue;
+      }
+      seenPhones.add(phoneNormalized);
+
+      const existing = await prisma.lead.findFirst({
+        where: { organizationId, phoneNormalized, deletedAt: null },
+        select: { id: true },
+      });
+      if (existing) {
+        duplicates++;
+        continue;
+      }
+
+      valid++;
+    }
+
+    return {
+      total: rows.filter((r) => r?.trim()).length,
+      valid,
+      duplicates,
+      invalid,
+      sampleErrors,
+    };
+  }
+
   private async runImport(
     jobId: string,
     organizationId: string,

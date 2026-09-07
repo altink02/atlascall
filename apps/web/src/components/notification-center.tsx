@@ -77,13 +77,30 @@ export function NotificationCenter({ mode }: Props) {
   }, [open]);
 
   async function markRead(id: string) {
-    await fetch(`/api/proxy/notifications/${id}/read`, { method: "PATCH" });
-    load();
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setUnreadCount((c) => Math.max(0, c - 1));
+    try {
+      await fetch(`/api/proxy/notifications/${id}/read`, { method: "PATCH" });
+    } catch {
+      void load();
+    }
   }
 
   async function markAllRead() {
-    await fetch("/api/proxy/notifications/read-all", { method: "PATCH" });
-    load();
+    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    setUnreadCount(0);
+    try {
+      await fetch("/api/proxy/notifications/read-all", { method: "PATCH" });
+    } catch {
+      void load();
+    }
+  }
+
+  function openNotification(n: NotificationItem) {
+    const safeHref = safeAppHref(n.href);
+    if (!n.read) void markRead(n.id);
+    setOpen(false);
+    if (safeHref) router.push(safeHref);
   }
 
   return (
@@ -92,6 +109,7 @@ export function NotificationCenter({ mode }: Props) {
         type="button"
         className={styles.bell}
         aria-label={nc.title}
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
         🔔
@@ -99,11 +117,11 @@ export function NotificationCenter({ mode }: Props) {
       </button>
 
       {open ? (
-        <div className={styles.panel}>
+        <div className={styles.panel} role="dialog" aria-label={nc.title}>
           <div className={styles.panelHead}>
             <strong>{nc.title}</strong>
             {unreadCount > 0 ? (
-              <button type="button" className={styles.markAll} onClick={markAllRead}>
+              <button type="button" className={styles.markAll} onClick={() => void markAllRead()}>
                 {nc.markAllRead}
               </button>
             ) : null}
@@ -115,26 +133,29 @@ export function NotificationCenter({ mode }: Props) {
               items.map((n) => {
                 const safeHref = safeAppHref(n.href);
                 return (
-                <div
-                  key={n.id}
-                  className={n.read ? styles.item : `${styles.item} ${styles.unread}`}
-                  onClick={() => {
-                    if (!n.read) markRead(n.id);
-                    if (safeHref) router.push(safeHref);
-                  }}
-                  onKeyDown={() => {}}
-                  role="button"
-                  tabIndex={0}
-                >
-                  <div className={styles.itemTitle}>{n.title}</div>
-                  {n.body ? <div className={styles.itemBody}>{n.body}</div> : null}
-                  {safeHref ? (
-                    <span className={styles.itemLink} aria-hidden>
-                      →
-                    </span>
-                  ) : null}
-                </div>
-              );})
+                  <div
+                    key={n.id}
+                    className={n.read ? styles.item : `${styles.item} ${styles.unread}`}
+                    onClick={() => openNotification(n)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openNotification(n);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                  >
+                    <div className={styles.itemTitle}>{n.title}</div>
+                    {n.body ? <div className={styles.itemBody}>{n.body}</div> : null}
+                    {safeHref ? (
+                      <span className={styles.itemLink} aria-hidden>
+                        →
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

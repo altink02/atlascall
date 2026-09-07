@@ -156,7 +156,7 @@ function CallControls({
   onHold: () => void;
   onTransfer: () => void;
   onDtmf: () => void;
-  /** LIVE signaling-only: transfer/DTMF have no media path. */
+  /** LIVE signaling-only: mute/hold/transfer/DTMF have no media path. */
   mediaUnsupported?: boolean;
   dict: Dictionary;
 }) {
@@ -210,7 +210,8 @@ function CallControls({
               className={`${styles.callButtonSecondary}${muted ? " " + styles.active : ""}`}
               onClick={onMute}
               type="button"
-              disabled={!isOnCall}
+              disabled={mediaUnsupported || !isOnCall}
+              title={mediaUnsupported ? ui.muteSoon : undefined}
             >
               {muted ? <IconMicOff className={styles.btnIcon} /> : <IconMic className={styles.btnIcon} />}
               <span>{muted ? ui.unmute : ui.mute}</span>
@@ -219,7 +220,8 @@ function CallControls({
               className={`${styles.callButtonSecondary}${callState === "on_hold" ? " " + styles.active : ""}`}
               onClick={onHold}
               type="button"
-              disabled={callState !== "connected" && callState !== "on_hold"}
+              disabled={mediaUnsupported || (callState !== "connected" && callState !== "on_hold")}
+              title={mediaUnsupported ? ui.holdSoon : undefined}
             >
               {callState === "on_hold" ? <IconPlay className={styles.btnIcon} /> : <IconHold className={styles.btnIcon} />}
               <span>{callState === "on_hold" ? ui.resume : ui.hold}</span>
@@ -1386,11 +1388,23 @@ export function AgentClient({ locale, dict, role, authMode }: Props) {
                     <span className={styles.stickyCallMeta}>{leadDisplayName} · {lead.company ?? ""} · {lead.phone}</span>
                     <span className={styles.callTimer}>{formatDuration(callSeconds)}</span>
                     <div className={styles.callButtonRow}>
-                      <button type="button" className={styles.callButtonSecondary} onClick={() => setMuted(!muted)} disabled={callState !== "connected" && callState !== "on_hold"}>
+                      <button
+                        type="button"
+                        className={styles.callButtonSecondary}
+                        onClick={() => setMuted(!muted)}
+                        disabled={authMode === "real" || (callState !== "connected" && callState !== "on_hold")}
+                        title={authMode === "real" ? ui.muteSoon : undefined}
+                      >
                         {muted ? <IconMicOff className={styles.btnIcon} /> : <IconMic className={styles.btnIcon} />}
                         <span>{muted ? ui.unmute : ui.mute}</span>
                       </button>
-                      <button type="button" className={styles.callButtonSecondary} onClick={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")} disabled={callState !== "connected" && callState !== "on_hold"}>
+                      <button
+                        type="button"
+                        className={styles.callButtonSecondary}
+                        onClick={() => setCallState(callState === "on_hold" ? "connected" : "on_hold")}
+                        disabled={authMode === "real" || (callState !== "connected" && callState !== "on_hold")}
+                        title={authMode === "real" ? ui.holdSoon : undefined}
+                      >
                         {callState === "on_hold" ? <IconPlay className={styles.btnIcon} /> : <IconHold className={styles.btnIcon} />}
                         <span>{callState === "on_hold" ? ui.resume : ui.hold}</span>
                       </button>

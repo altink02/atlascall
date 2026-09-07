@@ -54,6 +54,17 @@
   font-size: var(--text-sm);
 }
 
+.mediaBanner {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--warning, #b45309) 35%, var(--line));
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--warning, #b45309) 12%, transparent);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
 .actions button {
   min-height: 3rem;
   border: 0;
