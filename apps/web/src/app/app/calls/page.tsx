@@ -11,7 +11,7 @@ export default async function CallsPage() {
   }
   return (
     <AppShell active="/app/calls">
-      <CallsClient authMode={authMode} />
+      <CallsClient authMode={authMode} role={role} />
     </AppShell>
   );
 }

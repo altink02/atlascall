@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import shared from "@/components/module-page.module.css";
 import { ModulePageHeader } from "@/components/module-page-header";
+import type { RoleCode } from "@atlascall/rbac";
 import type { AuthMode } from "@/auth/session-config";
 import styles from "./calls.module.css";
 
@@ -29,7 +30,19 @@ type CallRow = {
   startedAt: string;
 };
 
-type Props = { authMode: AuthMode };
+type Props = { authMode: AuthMode; role: RoleCode };
+
+const DISPOSITION_OPTIONS = [
+  "interested",
+  "not_interested",
+  "callback",
+  "voicemail",
+  "wrong_number",
+  "no_answer",
+  "busy",
+  "do_not_call",
+  "sale",
+] as const;
 
 const STATUS_OPTIONS = [
   "",
@@ -80,8 +93,10 @@ function daysAgoIsoDate(days: number) {
   return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 }
 
-export function CallsClient({ authMode }: Props) {
+export function CallsClient({ authMode, role }: Props) {
   const isLive = authMode === "real";
+  const canQa =
+    role === "SUPERVISOR" || role === "TENANT_ADMIN" || role === "PLATFORM_SUPER_ADMIN";
   const [calls, setCalls] = useState<CallRow[]>([]);
   const [loading, setLoading] = useState(isLive);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +107,11 @@ export function CallsClient({ authMode }: Props) {
   const [to, setTo] = useState(todayIsoDate());
   const [q, setQ] = useState("");
   const [provider, setProvider] = useState("");
+  const [qaCallId, setQaCallId] = useState<string | null>(null);
+  const [qaDisposition, setQaDisposition] = useState<string>("interested");
+  const [qaNotes, setQaNotes] = useState("");
+  const [qaSaving, setQaSaving] = useState(false);
+  const [qaMessage, setQaMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!isLive) {
@@ -176,6 +196,51 @@ export function CallsClient({ authMode }: Props) {
     }
   }
 
+  async function submitQaCorrection() {
+    if (!qaCallId || !qaDisposition) return;
+    setQaSaving(true);
+    setQaMessage(null);
+    try {
+      if (!isLive) {
+        setCalls((prev) =>
+          prev.map((c) => (c.id === qaCallId ? { ...c, disposition: qaDisposition } : c)),
+        );
+        setDetail((d) => (d?.id === qaCallId ? { ...d, disposition: qaDisposition } : d));
+        setQaMessage("Demo disposition updated.");
+        setQaCallId(null);
+        return;
+      }
+      const notes = qaNotes.trim()
+        ? `[QA correction] ${qaNotes.trim()}`
+        : `[QA correction] disposition set to ${qaDisposition}`;
+      const res = await fetch("/api/proxy/dialer/wrap-up", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          callId: qaCallId,
+          disposition: qaDisposition,
+          notes,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setQaMessage(json?.error?.message ?? `QA update failed (HTTP ${res.status})`);
+        return;
+      }
+      setCalls((prev) =>
+        prev.map((c) => (c.id === qaCallId ? { ...c, disposition: qaDisposition } : c)),
+      );
+      setDetail((d) => (d?.id === qaCallId ? { ...d, disposition: qaDisposition } : d));
+      setQaMessage("Disposition updated.");
+      setQaCallId(null);
+      setQaNotes("");
+    } catch {
+      setQaMessage("QA update failed.");
+    } finally {
+      setQaSaving(false);
+    }
+  }
+
   return (
     <div className={shared.page}>
       <ModulePageHeader
@@ -191,6 +256,7 @@ export function CallsClient({ authMode }: Props) {
 
       {!isLive ? <p className={shared.bannerDemo}>Demo data — sign in for live call history.</p> : null}
       {error ? <p className={shared.bannerLive}>{error}</p> : null}
+      {qaMessage ? <p className={shared.bannerLive}>{qaMessage}</p> : null}
 
       {isLive ? (
         <form
@@ -313,6 +379,74 @@ export function CallsClient({ authMode }: Props) {
                                     ))}
                                   </ol>
                                 )}
+
+                                {canQa ? (
+                                  <div className={styles.qaBox}>
+                                    <h3 className={styles.timelineTitle}>QA disposition</h3>
+                                    {qaCallId === c.id ? (
+                                      <div className={styles.qaForm}>
+                                        <label>
+                                          <span>Disposition</span>
+                                          <select
+                                            value={qaDisposition}
+                                            onChange={(e) => setQaDisposition(e.target.value)}
+                                          >
+                                            {DISPOSITION_OPTIONS.map((d) => (
+                                              <option key={d} value={d}>
+                                                {d}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </label>
+                                        <label>
+                                          <span>QA note</span>
+                                          <input
+                                            type="text"
+                                            value={qaNotes}
+                                            onChange={(e) => setQaNotes(e.target.value)}
+                                            placeholder="Optional correction note"
+                                          />
+                                        </label>
+                                        <div className={styles.qaActions}>
+                                          <button
+                                            type="button"
+                                            className={shared.btnSecondary}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setQaCallId(null);
+                                            }}
+                                          >
+                                            Cancel
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={shared.btnPrimary}
+                                            disabled={qaSaving}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              void submitQaCorrection();
+                                            }}
+                                          >
+                                            {qaSaving ? "Saving…" : "Save disposition"}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className={shared.btnSecondary}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setQaCallId(c.id);
+                                          setQaDisposition(row.disposition || "interested");
+                                          setQaNotes("");
+                                        }}
+                                      >
+                                        Correct disposition
+                                      </button>
+                                    )}
+                                  </div>
+                                ) : null}
 
                                 {row.diagnosticJson != null ? (
                                   <details className={styles.raw}>

@@ -25,6 +25,42 @@
   color: var(--muted);
 }
 
+.commandGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.commandCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm, 0.45rem);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2, #fafafa) 80%, transparent);
+}
+
+.commandCard[data-tone="bad"] {
+  border-color: color-mix(in srgb, #b91c1c 45%, var(--line));
+  background: color-mix(in srgb, #b91c1c 8%, transparent);
+}
+
+.commandCard[data-tone="warn"] {
+  border-color: color-mix(in srgb, #d97706 45%, var(--line));
+  background: color-mix(in srgb, #d97706 8%, transparent);
+}
+
+.commandCard[data-tone="ok"] {
+  border-color: color-mix(in srgb, #16a34a 35%, var(--line));
+}
+
+.commandValue {
+  font-size: 1.35rem;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
 .detailGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

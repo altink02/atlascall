@@ -133,6 +133,47 @@
   border: 1px solid var(--line, #e4e4e7);
 }
 
+.qaBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.25rem;
+}
+
+.qaForm {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.qaForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.qaForm label span {
+  font-weight: 650;
+  color: var(--fg-muted, #71717a);
+}
+
+.qaForm select,
+.qaForm input {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line, #d4d4d8);
+  border-radius: 0.35rem;
+  background: var(--bg, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.qaActions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 720px) {
   .timelineItem {
     grid-template-columns: 1fr;

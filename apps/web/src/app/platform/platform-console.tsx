@@ -492,7 +492,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     if (!res.ok) throw new Error("load overview");
     const json = await res.json();
     setOverview(json.data ?? null);
-  }, [isReal]);
+    await loadHealth();
+  }, [isReal, loadHealth]);
 
   const loadRates = useCallback(async () => {
     if (!isReal) {
@@ -893,6 +894,68 @@ export function PlatformConsole({ dict, authMode }: Props) {
 
       {tab === "overview" && (
         <>
+          <section className={shared.panel} data-testid="platform-command-center">
+            <div className={shared.panelHead}>
+              <span className={shared.panelHeadTitle}>Command center</span>
+              <button type="button" className={shared.btnSecondary} onClick={() => void loadOverview()}>
+                Refresh
+              </button>
+            </div>
+            <div className={shared.panelBody}>
+              <div className={styles.commandGrid}>
+                {(() => {
+                  const comps = health?.components ?? [];
+                  const broken = comps.filter((c) => c.status !== "ok" && c.status !== "healthy");
+                  const healthOk = health?.status === "ok" || health?.status === "healthy";
+                  const lowBal = overview?.wallet.lowBalance?.length ?? 0;
+                  const suspended = overview?.customers.suspended ?? 0;
+                  const failedToday = overview?.callsToday.failed ?? 0;
+                  const answeredToday = overview?.callsToday.answered ?? 0;
+                  const canCall =
+                    healthOk && broken.length === 0 && suspended === 0
+                      ? answeredToday > 0 || (overview?.callsToday.total ?? 0) === 0
+                        ? "Maybe — SIP/provider must still be healthy"
+                        : "Degraded — check failed calls"
+                      : "Blocked or degraded";
+                  return (
+                    <>
+                      <article className={styles.commandCard} data-tone={broken.length ? "bad" : "ok"}>
+                        <strong>Broken</strong>
+                        <span className={styles.commandValue}>{broken.length}</span>
+                        <span className={styles.muted}>
+                          {broken.length
+                            ? broken.map((c) => c.name).join(", ")
+                            : health
+                              ? "No failing health components"
+                              : "Health not loaded"}
+                        </span>
+                      </article>
+                      <article className={styles.commandCard} data-tone={lowBal || suspended || failedToday ? "warn" : "ok"}>
+                        <strong>Affected</strong>
+                        <span className={styles.commandValue}>{lowBal + suspended}</span>
+                        <span className={styles.muted}>
+                          {lowBal} low-balance · {suspended} suspended · {failedToday} failed calls today
+                        </span>
+                      </article>
+                      <article className={styles.commandCard} data-tone={healthOk ? "ok" : "warn"}>
+                        <strong>Can call?</strong>
+                        <span className={styles.commandValue}>{healthOk ? "Check trunk" : "No"}</span>
+                        <span className={styles.muted}>{canCall}. Use Doctor / Integrations for SIP.</span>
+                      </article>
+                      <article className={styles.commandCard} data-tone="ok">
+                        <strong>Today</strong>
+                        <span className={styles.commandValue}>{overview?.callsToday.total ?? "—"}</span>
+                        <span className={styles.muted}>
+                          {answeredToday} answered · maintenance {platformSettings?.maintenanceMode ? "ON" : "off"}
+                        </span>
+                      </article>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          </section>
+
           <div className={shared.compactStats}>
             <article className={shared.compactStat}>
               <span className={shared.compactStatValue}>{overview?.customers.active ?? "—"}</span>
