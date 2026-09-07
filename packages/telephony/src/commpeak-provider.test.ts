@@ -42,7 +42,7 @@ describe("loadSipProviderConfig", () => {
     ).toThrow(/SIP_CREDENTIALS_MISSING/);
   });
 
-  it("returns null when provider is not commpeak", () => {
+  it("returns null when provider is not a SIP trunk", () => {
     expect(loadSipProviderConfig({ SIP_PROVIDER: "twilio" })).toBeNull();
   });
 
@@ -59,6 +59,19 @@ describe("loadSipProviderConfig", () => {
     expect(cfg?.username).toBe("u");
     expect(cfg?.domain).toBe("sip.commpeak.com");
     expect(cfg?.transport).toBe("udp");
+  });
+
+  it("loads DidHub defaults from env", () => {
+    const cfg = loadSipProviderConfig({
+      SIP_PROVIDER: "didhub",
+      SIP_USERNAME: "trunk_abc",
+      SIP_PASSWORD: "p",
+      SIP_CALLER_ID: "+38344425648",
+    });
+    expect(cfg?.provider).toBe("didhub");
+    expect(cfg?.domain).toBe("sip.didhub.io");
+    expect(cfg?.transport).toBe("tcp");
+    expect(cfg?.callerId).toBe("+38344425648");
   });
 });
 

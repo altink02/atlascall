@@ -196,20 +196,30 @@ function userActionFor(code: TelephonyErrorCode, retryable: boolean): string {
 }
 
 function operatorActionFor(code: TelephonyErrorCode, sipStatus?: number): string {
+  const provider = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "sip")
+    .trim()
+    .toLowerCase();
+  const isDidHub = provider === "didhub" || provider === "sip.didhub";
   if (sipStatus === 503) {
-    return "CommPeak Portal → Failed SIP Calls + Allowed Caller IDs + balance/rate cap + tech prefix/call plan for destination.";
+    return isDidHub
+      ? "DidHub Dashboard → Numbers (CLI ownership) + SIP Trunks + balance/routing for destination."
+      : "SIP portal → Failed SIP Calls + Allowed Caller IDs + balance/rate cap + tech prefix/call plan for destination.";
   }
   switch (code) {
     case "authentication":
-      return "Reset SIP password; clear IP ACL; confirm account Active; re-save integration.";
+      return isDidHub
+        ? "DidHub Dashboard → SIP Trunks: confirm digest username/password, registration mode=register, transport TCP/TLS."
+        : "Reset SIP password; clear IP ACL; confirm account Active; re-save integration.";
     case "configuration_error":
-      return "Set SIP_PROVIDER=commpeak with SIP_USERNAME/PASSWORD/DOMAIN; SIP_TRANSPORT=tcp on Render.";
+      return isDidHub
+        ? "Set SIP_PROVIDER=didhub with SIP_USERNAME/PASSWORD; SIP_DOMAIN=sip.didhub.io; SIP_TRANSPORT=tcp; SIP_CALLER_ID=+E164 DID."
+        : "Set SIP_PROVIDER=didhub|commpeak with SIP_USERNAME/PASSWORD/DOMAIN; SIP_TRANSPORT=tcp on Render.";
     case "registration_failed":
       return "Check SIP_TRANSPORT (prefer tcp), domain/port, credentials, and Render egress.";
     case "transport_unavailable":
       return "Switch SIP_TRANSPORT=tcp; confirm cloud host allows SIP egress.";
     default:
-      return "Inspect API logs for [sip:commpeak] INVITE final line; correlate requestId/callId.";
+      return `Inspect API logs for [sip:${isDidHub ? "didhub" : "sip"}] INVITE final line; correlate requestId/callId.`;
   }
 }
 
@@ -219,11 +229,20 @@ function humanizeTelephonyError(
   sipStatus?: number,
 ): string {
   const sip = sipStatus ? ` (SIP ${sipStatus})` : "";
+  const provider = (process.env.SIP_PROVIDER ?? process.env.TELEPHONY_PROVIDER ?? "")
+    .trim()
+    .toLowerCase();
+  const label =
+    provider === "didhub" || provider === "sip.didhub"
+      ? "DidHub"
+      : provider === "commpeak" || provider === "sip.commpeak"
+        ? "CommPeak"
+        : "SIP provider";
   switch (code) {
     case "authentication":
-      return `CommPeak rejected SIP credentials${sip}. In CommPeak Portal → SIP Accounts: use Reset Password (key icon), set a new SIP password, clear any IP ACL on that account, confirm Status=Active, then Save again on SIP & test calls.`;
+      return `${label} rejected SIP credentials${sip}. Reset trunk password / clear IP ACL / confirm Active, then re-save.`;
     case "authorization":
-      return `Provider forbidden this call${sip}. Likely IP ACL on the SIP account (Render IPs change), Allowed Caller IDs, or account permission.`;
+      return `Provider forbidden this call${sip}. Likely IP ACL on the SIP account (Render IPs change), Caller ID ownership, or account permission.`;
     case "invalid_destination":
       return "Destination must be a valid E.164 number (e.g. +33123456789).";
     case "channel_limit":
@@ -233,11 +252,11 @@ function humanizeTelephonyError(
     case "timeout":
       return `No timely response from provider${sip}. Check network/UDP reachability.`;
     case "caller_id_rejected":
-      return "Caller ID not authorized for this provider account. Use a verified CommPeak Allowed Caller ID / DID.";
+      return `Caller ID not authorized for this ${label} account. Use a DID you own on the provider (e.g. +38344425648).`;
     case "configuration_error":
       return "Telephony is NOT CONFIGURED. Set a real SIP/Twilio provider — mock is not used in production.";
     case "provider_unavailable":
-      return `CommPeak rejected the call${sip}. Check Allowed Caller IDs (verified DID in From header), balance/rate cap (Q.850 cause 41 / x-rate), destination on your SIP plan, and SIP_TECH_PREFIX if required. Portal → Failed SIP Calls shows codes 100–141. Detail: ${raw.slice(0, 160)}`;
+      return `${label} rejected the call${sip}. Check Caller ID ownership, balance, destination routing, and trunk status. Detail: ${raw.slice(0, 160)}`;
     case "transport_unavailable":
       return `SIP transport unavailable${sip}. Prefer SIP_TRANSPORT=tcp on cloud hosts.`;
     case "media_failure":

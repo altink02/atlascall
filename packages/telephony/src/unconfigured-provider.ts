@@ -25,7 +25,7 @@ export class UnconfiguredTelephonyProvider implements TelephonyProvider {
       status: "unhealthy",
       checkedAt: new Date().toISOString(),
       details:
-        "TELEPHONY_NOT_CONFIGURED: set SIP_PROVIDER=commpeak (or twilio) with credentials. Mock is disabled in production unless ALLOW_MOCK_TELEPHONY=true.",
+        "TELEPHONY_NOT_CONFIGURED: set SIP_PROVIDER=didhub|commpeak (or twilio) with credentials. Mock is disabled in production unless ALLOW_MOCK_TELEPHONY=true.",
     };
   }
 

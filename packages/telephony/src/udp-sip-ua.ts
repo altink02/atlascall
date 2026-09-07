@@ -61,7 +61,8 @@ export class UdpSipUaClient implements SipUaClient {
   }
 
   private log(msg: string): void {
-    console.info(`[sip:commpeak] ${safeSipLogMessage(msg)}`);
+    const tag = (this.config.provider || "sip").trim().toLowerCase() || "sip";
+    console.info(`[sip:${tag}] ${safeSipLogMessage(msg)}`);
   }
 
   private usesTcp(): boolean {

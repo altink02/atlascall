@@ -99,16 +99,32 @@ export function validateE164(destination: string): string {
   return trimmed;
 }
 
+const SIP_TRUNK_PROVIDERS = new Set(["commpeak", "didhub", "generic_sip", "sip.commpeak", "sip.didhub", "sip.carrier"]);
+
+function defaultSipDomain(provider: string): string {
+  if (provider === "didhub" || provider === "sip.didhub") return "sip.didhub.io";
+  if (provider === "commpeak" || provider === "sip.commpeak") return "sip.commpeak.com";
+  return "sip.example.invalid";
+}
+
+function normalizeSipProviderName(raw: string): string {
+  if (raw === "sip.didhub") return "didhub";
+  if (raw === "sip.commpeak") return "commpeak";
+  if (raw === "sip.carrier") return "generic_sip";
+  return raw;
+}
+
 export function loadSipProviderConfig(
   env: Record<string, string | undefined> = process.env,
 ): SipProviderConfig | null {
-  const provider = (env.SIP_PROVIDER ?? env.TELEPHONY_PROVIDER ?? "").trim().toLowerCase();
-  if (provider !== "commpeak") return null;
+  const rawProvider = (env.SIP_PROVIDER ?? env.TELEPHONY_PROVIDER ?? "").trim().toLowerCase();
+  if (!SIP_TRUNK_PROVIDERS.has(rawProvider)) return null;
+  const provider = normalizeSipProviderName(rawProvider);
 
   const username = (env.SIP_USERNAME ?? "").trim();
   const password = env.SIP_PASSWORD ?? "";
-  const domain = (env.SIP_DOMAIN ?? "sip.commpeak.com").trim();
-  const port = Number(env.SIP_PORT ?? "5060");
+  const domain = (env.SIP_DOMAIN ?? defaultSipDomain(provider)).trim();
+  const port = Number(env.SIP_PORT ?? (provider === "didhub" ? "5060" : "5060"));
   const transport = ((env.SIP_TRANSPORT ?? "tcp").trim().toLowerCase() ||
     "tcp") as SipTransport;
   const channelLimit = Math.max(1, Number(env.SIP_CHANNEL_LIMIT ?? "1") || 1);
@@ -126,7 +142,7 @@ export function loadSipProviderConfig(
   }
 
   return {
-    provider: "commpeak",
+    provider,
     username,
     password,
     domain,

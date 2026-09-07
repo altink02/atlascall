@@ -27,6 +27,8 @@ export { MockTelephonyProvider } from "./mock-provider.js";
 export { UnconfiguredTelephonyProvider } from "./unconfigured-provider.js";
 export { TwilioTelephonyProvider } from "./twilio-provider.js";
 export { CommPeakProvider } from "./commpeak-provider.js";
+export { DidHubApiClient } from "./didhub-api.js";
+export type { DidHubApiHealth, DidHubEnvelope } from "./didhub-api.js";
 export { FakeSipUaClient } from "./fake-sip-ua.js";
 export { UdpSipUaClient } from "./udp-sip-ua.js";
 export {

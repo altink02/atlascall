@@ -6,7 +6,13 @@ import { MockTelephonyProvider } from "./mock-provider.js";
 import { TwilioTelephonyProvider } from "./twilio-provider.js";
 import { UnconfiguredTelephonyProvider } from "./unconfigured-provider.js";
 
-export type ProviderType = "mock" | "commpeak" | "twilio" | "generic_sip" | "unconfigured";
+export type ProviderType =
+  | "mock"
+  | "commpeak"
+  | "didhub"
+  | "twilio"
+  | "generic_sip"
+  | "unconfigured";
 
 export type ProviderFactoryInput = {
   type: ProviderType | string;
@@ -29,7 +35,14 @@ export function createTelephonyProvider(input: ProviderFactoryInput): TelephonyP
   if (!type || type === "unconfigured") {
     return new UnconfiguredTelephonyProvider();
   }
-  if (type === "commpeak" || type === "generic_sip" || type === "sip.commpeak" || type === "sip.carrier") {
+  if (
+    type === "commpeak" ||
+    type === "didhub" ||
+    type === "generic_sip" ||
+    type === "sip.commpeak" ||
+    type === "sip.didhub" ||
+    type === "sip.carrier"
+  ) {
     if (!input.sip) {
       throw new Error("SIP_CONFIG_REQUIRED: SIP credentials missing for provider");
     }
@@ -76,6 +89,7 @@ export const DISCOVERABLE_PROVIDERS: Array<{
   label: string;
   catalogIds: string[];
 }> = [
+  { type: "didhub", label: "DidHub SIP", catalogIds: ["sip.didhub"] },
   { type: "commpeak", label: "CommPeak SIP", catalogIds: ["sip.commpeak"] },
   { type: "twilio", label: "Twilio", catalogIds: ["numbers.twilio"] },
   { type: "generic_sip", label: "Generic SIP carrier", catalogIds: ["sip.carrier"] },

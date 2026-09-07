@@ -24,6 +24,7 @@ secrets/
 data/
 apps/api/data/
 .deploy/render-secrets.generated.json
+.deploy/render.local.env
 
 apps/web/tsconfig.tsbuildinfo
 

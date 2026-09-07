@@ -37,11 +37,11 @@ const phaseToOutcome: Record<SipCallPhase, CallOutcome> = {
 };
 
 /**
- * CommPeak SIP trunk provider.
+ * Digest SIP trunk provider (CommPeak / DidHub / generic carrier).
  * Implements TelephonyProvider for the dialer + SipTrunkProvider for test-call APIs.
  */
 export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
-  readonly name = "commpeak";
+  readonly name: string;
   private registered = false;
   private readonly calls = new Map<string, TrackedCall>();
   private readonly ua: SipUaClient;
@@ -50,6 +50,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
     private readonly config: SipProviderConfig,
     ua?: SipUaClient,
   ) {
+    this.name = (config.provider || "commpeak").trim().toLowerCase() || "commpeak";
     this.ua = ua ?? new UdpSipUaClient(config);
     this.ua.onEvent((event) => {
       if (event.type === "registered") {
@@ -85,7 +86,7 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
   }
 
   private log(message: string): void {
-    console.info(`[telephony:commpeak] ${safeSipLogMessage(message)}`);
+    console.info(`[telephony:${this.name}] ${safeSipLogMessage(message)}`);
   }
 
   async connect(options?: { strict?: boolean }): Promise<void> {
@@ -138,13 +139,13 @@ export class CommPeakProvider implements TelephonyProvider, SipTrunkProvider {
       return {
         status: "unhealthy",
         checkedAt: new Date().toISOString(),
-        details: "CommPeak SIP not registered",
+        details: `${this.name} SIP not registered`,
       };
     }
     return {
       status: "healthy",
       checkedAt: new Date().toISOString(),
-      details: `CommPeak SIP registered @ ${this.config.domain}:${this.config.port}/${this.config.transport}`,
+      details: `${this.name} SIP registered @ ${this.config.domain}:${this.config.port}/${this.config.transport}`,
     };
   }
 

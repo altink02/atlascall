@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import {
   CommPeakProvider,
+  DidHubApiClient,
   MockTelephonyProvider,
   UnconfiguredTelephonyProvider,
   classifyTelephonyFailure,
@@ -121,13 +122,14 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
       (process.env.NODE_ENV !== "production" && kind === "mock");
 
     try {
-      if (kind === "commpeak" || kind === "generic_sip") {
+      if (kind === "commpeak" || kind === "didhub" || kind === "generic_sip" || kind === "sip.didhub") {
         const cfg = loadSipProviderConfig(process.env);
         if (!cfg) throw new Error("SIP config incomplete");
         const trunk = new CommPeakProvider(cfg);
         this.provider = trunk;
         this.defaultSip = trunk;
-        this.mode = kind === "generic_sip" ? "generic_sip" : "commpeak";
+        this.mode =
+          kind === "generic_sip" ? "generic_sip" : kind === "didhub" || kind === "sip.didhub" ? "didhub" : "commpeak";
         console.log(`Telephony: default SIP provider=${this.mode} (${cfg.domain})`);
       } else if (kind === "twilio") {
         const twimlUrl = process.env.TWILIO_TWIML_URL?.trim();
@@ -159,7 +161,7 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         this.defaultSip = null;
         this.mode = "unconfigured";
         console.warn(
-          "Telephony: NOT CONFIGURED — set SIP_PROVIDER=commpeak (or twilio). Mock disabled unless ALLOW_MOCK_TELEPHONY=true.",
+          "Telephony: NOT CONFIGURED — set SIP_PROVIDER=didhub|commpeak (or twilio). Mock disabled unless ALLOW_MOCK_TELEPHONY=true.",
         );
       }
     } catch (e) {
@@ -1314,7 +1316,11 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     health: string;
     detail: string;
     provider: string;
+    didhubApi?: { status: string; details: string; code?: string };
   }> {
+    const didhubClient = DidHubApiClient.fromEnv(process.env);
+    const didhubApi = didhubClient ? await didhubClient.healthCheck() : undefined;
+
     try {
       const stored = this.resolveStoredSip(integrationId);
       if (stored) {
@@ -1325,6 +1331,15 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           health: health.status,
           detail: health.details ?? "Connection check completed",
           provider: stored.name,
+          ...(didhubApi
+            ? {
+                didhubApi: {
+                  status: didhubApi.status,
+                  details: didhubApi.details,
+                  ...(didhubApi.code ? { code: didhubApi.code } : {}),
+                },
+              }
+            : {}),
         };
       }
       if (integrationId) {
@@ -1334,14 +1349,34 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
           detail:
             "No SIP username/password saved for this trunk. Open SIP & test calls, enter credentials, and Save — they persist in the database.",
           provider: this.provider.name,
+          ...(didhubApi
+            ? {
+                didhubApi: {
+                  status: didhubApi.status,
+                  details: didhubApi.details,
+                  ...(didhubApi.code ? { code: didhubApi.code } : {}),
+                },
+              }
+            : {}),
         };
       }
       const health = await this.provider.healthCheck();
+      const detailParts = [health.details ?? "Default provider health (env SIP_*)"];
+      if (didhubApi) detailParts.push(`DidHub API: ${didhubApi.details}`);
       return {
         ok: health.status !== "unhealthy",
         health: health.status,
-        detail: health.details ?? "Default provider health (env SIP_*)",
+        detail: detailParts.join(" | "),
         provider: this.provider.name,
+        ...(didhubApi
+          ? {
+              didhubApi: {
+                status: didhubApi.status,
+                details: didhubApi.details,
+                ...(didhubApi.code ? { code: didhubApi.code } : {}),
+              },
+            }
+          : {}),
       };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -1351,6 +1386,15 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
         health: "unhealthy",
         detail: diagnostic.message,
         provider: this.provider.name,
+        ...(didhubApi
+          ? {
+              didhubApi: {
+                status: didhubApi.status,
+                details: didhubApi.details,
+                ...(didhubApi.code ? { code: didhubApi.code } : {}),
+              },
+            }
+          : {}),
       };
     }
   }
