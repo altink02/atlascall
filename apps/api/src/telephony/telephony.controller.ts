@@ -43,8 +43,9 @@ export class TelephonyController {
       success: true,
       data: {
         items: [
+          { type: "didhub", label: "DidHub SIP", catalogId: "sip.didhub" },
           { type: "commpeak", label: "CommPeak SIP", catalogId: "sip.commpeak" },
-          { type: "twilio", label: "Twilio", catalogId: "numbers.twilio" },
+          { type: "twilio", label: "Twilio (trial OK)", catalogId: "numbers.twilio" },
           { type: "generic_sip", label: "Generic SIP", catalogId: "sip.carrier" },
           { type: "mock", label: "Mock", catalogId: "numbers.mock" },
         ],

@@ -53,11 +53,6 @@ export function createTelephonyProvider(input: ProviderFactoryInput): TelephonyP
     if (!t?.accountSid || !t.authToken) {
       throw new Error("TWILIO_CONFIG_REQUIRED");
     }
-    if (!t.twimlUrl?.trim() && !process.env.TWILIO_TWIML_URL?.trim()) {
-      throw new Error(
-        "TWILIO_TWIML_URL_REQUIRED: refusing Twilio demo TwiML default in live dial path",
-      );
-    }
     return new TwilioTelephonyProvider(
       t.accountSid,
       t.authToken,
