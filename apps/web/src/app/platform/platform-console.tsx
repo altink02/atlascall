@@ -492,8 +492,8 @@ export function PlatformConsole({ dict, authMode }: Props) {
     if (!res.ok) throw new Error("load overview");
     const json = await res.json();
     setOverview(json.data ?? null);
-    await loadHealth();
-  }, [isReal, loadHealth]);
+    await Promise.all([loadHealth(), loadPlatformSettings()]);
+  }, [isReal, loadHealth, loadPlatformSettings]);
 
   const loadRates = useCallback(async () => {
     if (!isReal) {
