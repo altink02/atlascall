@@ -4,14 +4,11 @@ import {
   Get,
   Header,
   Headers,
-  Inject,
   Param,
   Post,
   Query,
-  Req,
   UnauthorizedException,
 } from "@nestjs/common";
-import type { FastifyReply } from "fastify";
 import { PrismaClient } from "@prisma/client";
 import { timingSafeEqual } from "node:crypto";
 import { Public } from "../auth/public.decorator.js";
@@ -68,9 +65,8 @@ export class TelephonyWebhookController {
   @Get("twiml/outbound")
   @Post("twiml/outbound")
   @RateLimit({ limit: 240, windowMs: 60_000 })
-  @Header("content-type", "text/xml; charset=utf-8")
-  outboundTwiml(@Res({ passthrough: true }) reply: FastifyReply) {
-    reply.header("content-type", "text/xml; charset=utf-8");
+  @Header("Content-Type", "text/xml; charset=utf-8")
+  outboundTwiml() {
     return outboundTwimlXml();
   }
 
