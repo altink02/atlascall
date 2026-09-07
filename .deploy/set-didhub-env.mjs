@@ -121,6 +121,13 @@ async function main() {
 
   if (didhubKey) pairs.DIDHUB_API_KEY = didhubKey;
   if (sipUser && sipPass) {
+    // Only set when caller explicitly provided DidHub trunk digest (not leftover CommPeak env).
+    if (sipUser === "9z6eosso" || (process.env.SIP_DOMAIN || "").includes("commpeak")) {
+      console.error(
+        "Refusing to copy CommPeak SIP_USERNAME into DidHub. Set DidHub trunk digest credentials explicitly.",
+      );
+      process.exit(1);
+    }
     pairs.SIP_USERNAME = sipUser;
     pairs.SIP_PASSWORD = sipPass;
   }
