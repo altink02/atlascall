@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/breadcrumbs.tsx","./src/components/icons.tsx","./src/components/ui.tsx","./src/config/navigation.ts","./src/data/mock.ts","./src/i18n/index.ts","./src/layouts/appshell.tsx","./src/pages/authpages.tsx","./src/pages/dashboardpages.tsx","./src/pages/modulepages.tsx"],"version":"5.9.3"}
