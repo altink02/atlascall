@@ -34,7 +34,9 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: TELEPHONY_PROVIDER
-        value: mock
+        value: unconfigured
+      - key: ALLOW_MOCK_TELEPHONY
+        value: false
       - key: FEATURE_WEBRTC
         value: false
       - key: FEATURE_PREDICTIVE
@@ -42,6 +44,6 @@ services:
       - key: FEATURE_AI
         value: false
       - key: SEED_ON_START
-        value: true
+        value: false
       - key: COMPLIANCE_FAIL_CLOSED
         value: true
