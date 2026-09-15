@@ -34,3 +34,9 @@ package-lock.json
 
 .vercel
 .env*
+
+# Claude Code machine-local overrides — may contain local paths or credentials
+.claude/settings.local.json
+
+# Local agent workspace data (notes, logs) — never publish
+.workbuddy-ai/
