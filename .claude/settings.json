@@ -1,22 +1,22 @@
 {
   "permissions": {
     "allow": [
-      "Bash(curl -s https://api.render.com/v1/services -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json')",
-      "Bash(curl -s -X POST https://api.render.com/v1/blueprints -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json' -d '{ *)",
-      "Bash(curl -s -X POST https://api.render.com/v1/postgres -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json' -d '{ *)",
+      "Bash(curl -s https://api.render.com/v1/services)",
+      "Bash(curl -s -X POST https://api.render.com/v1/blueprints -d '{ *)",
+      "Bash(curl -s -X POST https://api.render.com/v1/postgres -d '{ *)",
       "WebFetch(domain:api-docs.render.com)",
-      "Bash(curl -s -X POST https://api.render.com/v1/databases -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json' -d '{ *)",
-      "Bash(curl -s https://api.render.com/v1/databases -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw')",
-      "Bash(curl -s https://api.render.com/v1/owners/tea-da48dnjncjis73b9a56g/databases -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw')",
-      "Bash(curl -s https://api.render.com/v1/services?ownerId=tea-da48dnjncjis73b9a56g -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw')",
-      "Bash(curl -s https://api.vercel.com/v9/projects -H 'Authorization: Bearer vck_8IdjU03w3bBqijBpO0ili3onvKzzqmvaxBLgpAw0obWkoGkUuf0b7Ajj')",
+      "Bash(curl -s -X POST https://api.render.com/v1/databases -d '{ *)",
+      "Bash(curl -s https://api.render.com/v1/databases)",
+      "Bash(curl -s https://api.render.com/v1/owners/tea-da48dnjncjis73b9a56g/databases)",
+      "Bash(curl -s https://api.render.com/v1/services?ownerId=tea-da48dnjncjis73b9a56g)",
+      "Bash(curl -s https://api.vercel.com/v9/projects)",
       "Bash(gh repo *)",
-      "Bash(curl -s -X POST https://api.render.com/v1/services -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json' -d '{ *)",
-      "Bash(curl -s https://api.vercel.com/v9/deployments -H 'Authorization: Bearer vck_8IdjU03w3bBqijBpO0ili3onvKzzqmvaxBLgpAw0obWkoGkUuf0b7Ajj')",
-      "Bash(curl -s https://vercel.com/api/v9/projects -H 'Authorization: Bearer vck_8IdjU03w3bBqijBpO0ili3onvKzzqmvaxBLgpAw0obWkoGkUuf0b7Ajj')",
-      "Bash(curl -s -X POST https://vercel.com/api/v9/projects -H 'Authorization: Bearer vck_8IdjU03w3bBqijBpO0ili3onvKzzqmvaxBLgpAw0obWkoGkUuf0b7Ajj' -H 'Content-Type: application/json' -d '{\"name\": \"atlascall-web\", \"framework\": \"nextjs\", \"gitSource\": {\"type\": \"github\", \"repo\": \"tinikneyy/atlascall\", \"ref\": \"main\"}}')",
-      "Bash(curl -s -X POST https://api.render.com/v1/services?ownerId=tea-da48dnjncjis73b9a56g -H 'Authorization: Bearer rnd_IIv1ffMZ3XicMtb14OTkLrfBv5Jw' -H 'Content-Type: application/json' -d '{ *)",
-      "Bash(curl -s -X POST https://vercel.com/api/v9/projects -H 'Authorization: Bearer vck_8IdjU03w3bBqijBpO0ili3onvKzzqmvaxBLgpAw0obWkoGkUuf0b7Ajj' -H 'Content-Type: application/json' -d '{\"name\": \"atlascall-web\", \"framework\": \"nextjs\"}')",
+      "Bash(curl -s -X POST https://api.render.com/v1/services -d '{ *)",
+      "Bash(curl -s https://api.vercel.com/v9/deployments)",
+      "Bash(curl -s https://vercel.com/api/v9/projects)",
+      "Bash(curl -s -X POST https://vercel.com/api/v9/projects -d '{*)",
+      "Bash(curl -s -X POST https://api.render.com/v1/services?ownerId=tea-da48dnjncjis73b9a56g -d '{ *)",
+      "Bash(curl -s -X POST https://api.vercel.com/v9/projects -d '{*)",
       "Bash(npm list *)"
     ]
   }

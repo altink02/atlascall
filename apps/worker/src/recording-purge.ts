@@ -60,7 +60,7 @@ export async function purgeExpiredRecordings(
         })
       : [];
 
-  const expiredNull = nullRetention.filter((row) => {
+  const expiredNull = nullRetention.filter((row: { createdAt: Date; organization: { recordingRetentionDays: number } | null }) => {
     const days = row.organization?.recordingRetentionDays ?? DEFAULT_RECORDING_RETENTION_DAYS;
     return row.createdAt.getTime() < retentionCutoff(now, days).getTime();
   }).slice(0, remaining);

@@ -21,6 +21,8 @@ import { appHref, detectBasePathFromPathname, type AppBasePath } from "@/lib/nav
 import { OpsStatusBanners } from "@/components/ops-status-banners";
 import styles from "./app-shell.module.css";
 
+const PORTFOLIO_REPOSITORY_URL = "https://github.com/ulasmango-cmd/atlascall-portfolio";
+
 type Props = {
   dict: Dictionary;
   locale: Locale;
@@ -178,6 +180,14 @@ export function AppShellLayout({
             <RoleSwitcher role={role} label={dict.common.viewAs} roleLabels={dict.roles} />
           ) : null}
           <LanguageSwitcher locale={locale} label={dict.language} />
+          <a
+            className={styles.portfolioLink}
+            href={PORTFOLIO_REPOSITORY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub portfolio
+          </a>
           {isDemo ? <p className={styles.asideNote}>{dict.app.demoNote}</p> : null}
         </div>
       </aside>

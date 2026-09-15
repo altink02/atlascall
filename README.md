@@ -3,7 +3,11 @@
 Self-hosted outbound sales call-center platform (web app + agent desktop + telephony adapters + CRM + compliance).
 
 **Status:** Phase 0–2 foundation — research complete; API/web/worker scaffolds; private GitHub remote live.  
-**Repo:** https://github.com/tinikneyy/atlascall
+**Repo:** https://github.com/ulasmango-cmd/atlascall
+
+**Portfolio:** https://github.com/ulasmango-cmd/atlascall-portfolio
+
+**Live Demo:** https://www.chezrelaisak.online
 
 ## Principles
 

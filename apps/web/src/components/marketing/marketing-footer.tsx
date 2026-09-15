@@ -5,6 +5,8 @@ import { SOCIAL_PROFILES } from "@/lib/social-profiles";
 import { BrandWordmark } from "./brand-wordmark";
 import styles from "./marketing-footer.module.css";
 
+const PORTFOLIO_REPOSITORY_URL = "https://github.com/ulasmango-cmd/atlascall-portfolio";
+
 type Props = {
   locale: Locale;
   languageLabel: string;
@@ -74,6 +76,15 @@ export function MarketingFooter({
                 {profile.id === "linkedin" ? <LinkedInIcon /> : <XIcon />}
               </a>
             ))}
+            <a
+              className={styles.socialLink}
+              href={PORTFOLIO_REPOSITORY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="AtlasCall GitHub portfolio"
+            >
+              GitHub
+            </a>
           </nav>
         </div>
         <nav className={styles.links} aria-label="Footer">
