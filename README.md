@@ -2,12 +2,12 @@
 
 Self-hosted outbound sales call-center platform (web app + agent desktop + telephony adapters + CRM + compliance).
 
-**Status:** Phase 0–2 foundation — research complete; API/web/worker scaffolds; private GitHub remote live.  
-**Repo:** https://github.com/ulasmango-cmd/atlascall
+**Status:** Deployed and live — web on Vercel, API + PostgreSQL on Render, auto-deploy on push to `main`.  
+**Repo (private):** https://github.com/ulasmango-cmd/atlascall
 
-**Portfolio:** https://github.com/ulasmango-cmd/atlascall-portfolio
+**Portfolio (public):** https://github.com/ulasmango-cmd/atlascall-portfolio
 
-**Live Demo:** https://www.chezrelaisak.online
+**Live:** https://www.chezrelaisak.online
 
 ## Principles
 
@@ -39,6 +39,18 @@ pnpm run build
 - [Roadmap](docs/ROADMAP.md)
 - [AI handoff (for next session / other AI)](docs/AI_HANDOFF.md)
 
+## Deployment
+
+| Component | Host | Notes |
+| :--- | :--- | :--- |
+| Web (`apps/web`) | Vercel — project `web`, team `tini6` | domain `www.chezrelaisak.online` |
+| API (`apps/api`) | Render — service `atlascall-api`, oregon | https://atlascall-api.onrender.com |
+| Database | Render PostgreSQL — `atlascall-db` | plan: free, v17 |
+| Worker (`apps/worker`) | not deployed yet | runs locally via `pnpm dev:stack` |
+
+Both web and API auto-deploy on push to `main`. Health check: `GET /health/live`.
+
 ## License
 
-Application code: TBD (commercial-friendly; see dependency docs for AGPL isolation of optional engines).
+Proprietary — all rights reserved. Public presentation lives in
+[atlascall-portfolio](https://github.com/ulasmango-cmd/atlascall-portfolio).
