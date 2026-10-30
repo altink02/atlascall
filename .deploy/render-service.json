@@ -2,7 +2,7 @@
   "type": "web_service",
   "name": "atlascall-api",
   "ownerId": "tea-da48dnjncjis73b9a56g",
-  "repo": "https://github.com/ulasmango-cmd/atlascall",
+  "repo": "https://github.com/altink02/atlascall",
   "branch": "main",
   "autoDeploy": "yes",
   "serviceDetails": {

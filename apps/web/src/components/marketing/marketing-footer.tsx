@@ -5,7 +5,7 @@ import { SOCIAL_PROFILES } from "@/lib/social-profiles";
 import { BrandWordmark } from "./brand-wordmark";
 import styles from "./marketing-footer.module.css";
 
-const PORTFOLIO_REPOSITORY_URL = "https://github.com/ulasmango-cmd/atlascall-portfolio";
+const PORTFOLIO_REPOSITORY_URL = "https://github.com/altink02/atlascall-portfolio";
 
 type Props = {
   locale: Locale;

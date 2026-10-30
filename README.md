@@ -3,9 +3,9 @@
 Self-hosted outbound sales call-center platform (web app + agent desktop + telephony adapters + CRM + compliance).
 
 **Status:** Deployed and live — web on Vercel, API + PostgreSQL on Render, auto-deploy on push to `main`.  
-**Repo (private):** https://github.com/ulasmango-cmd/atlascall
+**Repo (private):** https://github.com/altink02/atlascall
 
-**Portfolio (public):** https://github.com/ulasmango-cmd/atlascall-portfolio
+**Portfolio (public):** https://github.com/altink02/atlascall-portfolio
 
 **Live:** https://www.chezrelaisak.online
 
@@ -53,4 +53,4 @@ Both web and API auto-deploy on push to `main`. Health check: `GET /health/live`
 ## License
 
 Proprietary — all rights reserved. Public presentation lives in
-[atlascall-portfolio](https://github.com/ulasmango-cmd/atlascall-portfolio).
+[atlascall-portfolio](https://github.com/altink02/atlascall-portfolio).

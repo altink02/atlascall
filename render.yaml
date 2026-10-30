@@ -15,7 +15,7 @@ services:
     healthCheckPath: /health/live
     autoDeploy: yes
     branch: main
-    repo: https://github.com/ulasmango-cmd/atlascall
+    repo: https://github.com/altink02/atlascall
     envVars:
       - key: NODE_ENV
         value: production

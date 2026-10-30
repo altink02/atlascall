@@ -21,7 +21,7 @@ import { appHref, detectBasePathFromPathname, type AppBasePath } from "@/lib/nav
 import { OpsStatusBanners } from "@/components/ops-status-banners";
 import styles from "./app-shell.module.css";
 
-const PORTFOLIO_REPOSITORY_URL = "https://github.com/ulasmango-cmd/atlascall-portfolio";
+const PORTFOLIO_REPOSITORY_URL = "https://github.com/altink02/atlascall-portfolio";
 
 type Props = {
   dict: Dictionary;
