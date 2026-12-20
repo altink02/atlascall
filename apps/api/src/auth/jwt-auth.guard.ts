@@ -6,10 +6,8 @@ import { createHash } from 'node:crypto';
 import { verify } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
-import { PrismaClient } from '@prisma/client';
 import { assertOrganizationOperableAuth } from '../common/org-operable.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 type AuthUser = {
   sub: string;
@@ -36,6 +34,12 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<Request>();
+
+    // Registered globally *and* on individual controllers: when the global guard
+    // already authenticated this request, the route-level guard is a no-op
+    // instead of a second user lookup against the database.
+    if ((request as Request & { user?: AuthUser }).user) return true;
+
     const token = extractToken(request);
     if (!token) throw new UnauthorizedException({ code: 'NO_TOKEN', message: 'Authentication required' });
 

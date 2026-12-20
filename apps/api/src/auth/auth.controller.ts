@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import {
@@ -21,7 +20,6 @@ import {
   ResetPasswordWithTokenSchema,
   UpdateProfileSchema,
 } from './dto/auth.dto.js';
-import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from './public.decorator.js';
 import type { FastifyRequest } from 'fastify';
@@ -40,6 +38,7 @@ function parseOrThrow<T>(schema: { safeParse: (v: unknown) => { success: boolean
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @RateLimit({ limit: 20, windowMs: 60_000 })
@@ -50,6 +49,7 @@ export class AuthController {
     return { success: true, data: await this.auth.login(dto, ip, userAgent), error: null };
   }
 
+  @Public()
   @Post('register')
   @RateLimit({ limit: 10, windowMs: 60_000 })
   async register(@Body() body: unknown) {
@@ -80,11 +80,11 @@ export class AuthController {
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
   async logout(@CurrentUser('sub') userId: string, @Body() body: { refreshToken?: string }) {
     return { success: true, data: await this.auth.logout(userId, body?.refreshToken), error: null };
   }
 
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @RateLimit({ limit: 30, windowMs: 60_000 })
@@ -94,7 +94,6 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
   async me(@CurrentUser() user: { sub: string; impersonatorId?: string }) {
     const data = await this.auth.getMe(user.sub);
     return {
@@ -108,7 +107,6 @@ export class AuthController {
   }
 
   @Post('change-password')
-  @UseGuards(JwtAuthGuard)
   async changePassword(@CurrentUser('sub') userId: string, @Body() body: unknown) {
     const dto = parseOrThrow(ChangePasswordSchema, body);
     return {
@@ -119,7 +117,6 @@ export class AuthController {
   }
 
   @Patch('me')
-  @UseGuards(JwtAuthGuard)
   async updateMe(@CurrentUser('sub') userId: string, @Body() body: unknown) {
     const dto = parseOrThrow(UpdateProfileSchema, body);
     return {

@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { secretProblemMessage } from '../common/secret-strength.js';
 
 const ALGO = 'aes-256-gcm';
 
@@ -69,6 +70,8 @@ export function requireIntegrationPepper(): string {
     if (!pepper || pepper.length < 32) {
       throw new Error('INTEGRATION_SECRETS_PEPPER (or SESSION_SECRET) must be set to 32+ chars in production');
     }
+    const problem = secretProblemMessage('INTEGRATION_SECRETS_PEPPER (or SESSION_SECRET)', pepper);
+    if (problem) throw new Error(problem);
     return pepper;
   }
   return pepper ?? 'dev-only-pepper-change-me-32chars!!';

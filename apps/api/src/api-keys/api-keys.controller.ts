@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
@@ -18,8 +17,7 @@ import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { assertNotImpersonating } from "../common/impersonation.js";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const CreateSchema = z.object({
   name: z.string().min(2).max(80),

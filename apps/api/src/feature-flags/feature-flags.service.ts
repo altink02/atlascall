@@ -1,7 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const DEFAULT_FLAGS: Array<{ key: string; description: string; enabled: boolean }> = [
   { key: "api_keys", description: "Allow tenants to create API keys", enabled: true },

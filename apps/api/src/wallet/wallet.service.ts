@@ -6,13 +6,12 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient, WalletTxnType } from "@prisma/client";
+import { WalletTxnType } from "@prisma/client";
 import { can } from "@atlascall/rbac";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { EmailService } from "../email/email.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 /** Approximate start of calendar day in timezone (local midnight → UTC Date). */
 function startOfZonedDay(now: Date, timeZone: string): Date {

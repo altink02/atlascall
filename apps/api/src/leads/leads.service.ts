@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { CreateLeadSchema, UpdateLeadSchema, LeadFilterSchema } from './dto/leads.dto.js';
 import { CsvImportService } from './csv-import.service.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 @Injectable()
 export class LeadsService {

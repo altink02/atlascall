@@ -1,10 +1,8 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { INTEGRATION_CATALOG } from "@atlascall/integrations";
 import { IntegrationStore } from "./integration.store.js";
 import type { UpsertIntegrationInput } from "@atlascall/integrations";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 @Injectable()
 export class IntegrationsService implements OnModuleInit {

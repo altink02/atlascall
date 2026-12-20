@@ -10,14 +10,12 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const RateSchema = z.object({
   prefix: z.string().min(1).max(20),

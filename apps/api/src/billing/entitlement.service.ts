@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { PrismaClient, UserRole } from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import {
   assertQuotaAvailable,
   buildQuotaSnapshot,
@@ -12,8 +12,7 @@ import {
   type QuotaSnapshot,
   type RateQuote,
 } from "@atlascall/billing";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 @Injectable()
 export class EntitlementService {

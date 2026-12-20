@@ -9,6 +9,7 @@ import {
 import { AppModule } from "./app.module.js";
 import { bootstrapMigrate } from "./bootstrap-migrate.js";
 import { bootstrapSeed } from "./bootstrap-seed.js";
+import { isOriginAllowed, resolveCorsOrigins } from "./http/cors-origins.js";
 
 async function bootstrap(): Promise<void> {
   await bootstrapMigrate();
@@ -19,17 +20,12 @@ async function bootstrap(): Promise<void> {
     { rawBody: true },
   );
 
-  const allowedOrigins = [
-    process.env.APP_URL,
-    "https://chezrelaisak.online",
-    "https://www.chezrelaisak.online",
-    "https://web-five-rho-47.vercel.app",
-    "http://localhost:3000",
-  ].filter(Boolean) as string[];
+  // Origins come from configuration (APP_URL / CORS_ORIGINS), not source code.
+  const allowedOrigins = resolveCorsOrigins();
 
   app.enableCors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isOriginAllowed(origin, allowedOrigins)) {
         cb(null, true);
         return;
       }

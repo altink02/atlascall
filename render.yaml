@@ -29,6 +29,10 @@ services:
         value: AtlasCall
       - key: APP_URL
         value: https://www.chezrelaisak.online
+      # Extra browser origins (APP_URL and its apex/www twin are always allowed).
+      # Keep the deployed Vercel host here instead of hard-coding it in main.ts.
+      - key: CORS_ORIGINS
+        value: https://web-five-rho-47.vercel.app
       - key: SESSION_SECRET
         generateValue: true
       - key: JWT_SECRET

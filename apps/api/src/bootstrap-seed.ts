@@ -1,8 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import { runSeed } from './seed/database-seed.js';
-
-const prisma = new PrismaClient();
+import { prisma } from './common/prisma.js';
 
 /**
  * Keep the demo outbound campaign dialable after deploys even when full seed is off.

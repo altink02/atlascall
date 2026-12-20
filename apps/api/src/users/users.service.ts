@@ -8,14 +8,13 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { can } from '@atlascall/rbac';
 import type { CreateUserDto, UpdateUserDto } from './dto/users.dto.js';
 import { EntitlementService } from '../billing/entitlement.service.js';
 import { EmailService } from '../email/email.service.js';
+import { prisma } from '../common/prisma.js';
 
-const prisma = new PrismaClient();
 /** Invite set-password links last longer than forgot-password (1h). */
 const INVITE_TOKEN_TTL_MS = 72 * 60 * 60 * 1000;
 

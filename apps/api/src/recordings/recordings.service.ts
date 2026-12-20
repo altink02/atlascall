@@ -1,5 +1,4 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Response } from 'express';
@@ -18,8 +17,7 @@ import {
   computeRetainedUntil,
   isRecordingExpired,
 } from '../common/recording-retention.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 @Injectable()
 export class RecordingsService {

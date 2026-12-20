@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient, type Prisma } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { type Prisma } from "@prisma/client";
+import { prisma } from "../common/prisma.js";
 
 export type EnqueueJobInput = {
   queue: string;

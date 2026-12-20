@@ -274,3 +274,71 @@ Severity levels:
 ## 5. Review Boundaries and Follow-up
 
 This review is intentionally an index and reconciliation, not a replacement for the detailed audit documents. It does not claim that carrier routing, production database linkage, media interoperability, or live role E2E behavior has been proven. It also does not remove, rotate, redact, or modify any existing key or credential-bearing value. Future review passes should update each finding with a test, deployment evidence, or an explicit decision reference before changing its status.
+## 6. Repair pass — 2026-12-20
+
+**Branch:** `arena/5e2e06c2-atlascall` (from `5dd5ce1`)  
+**Scope:** implement the highest-value items from sections 1–4 above; no deployment, no production data, no dependency upgrades.
+
+### 6.1 Baseline captured before editing
+
+| Check | Command | Result |
+|---|---|---|
+| Install | `pnpm install --frozen-lockfile` | PASS (241 packages) |
+| Packages | `npx vitest run` in each `packages/*` | PASS (rbac 20, types 1, telephony 29 at baseline, billing 6, compliance 6, config 2, integrations 4, numbers 6) |
+| Web | `npx vitest run` in `apps/web` | PASS (36 tests / 13 files) |
+| API unit tests | `npx vitest run` in `apps/api` | 18 files PASS / 7 files FAIL — **all 7 fail only because `@prisma/client` is not generated in this sandbox** |
+| API `pretest` | `pnpm --filter @atlascall/api test` | BLOCKED — `prisma generate` needs `binaries.prisma.sh`, which the sandbox cannot reach (TLS reset). Not a code failure. |
+| API `typecheck` / `build` | `tsc -p tsconfig.json --noEmit` | BLOCKED for the same reason; the 154 reported errors are all cascades of the ungenerated client (`Prisma.*WhereInput` missing, implicit `any` on query results). |
+
+Because the API typecheck/build cannot run offline, every API change below is covered by unit/regression tests that do run, plus a static verification script for the mechanical refactor (path resolution, duplicate declarations, missing imports — 0 problems).
+
+### 6.2 Findings fixed in this pass
+
+| ID | Sev. | Finding (evidence) | Fix |
+|---|---|---|---|
+| SEC-001 | **Critical** | `apps/api/.env.production` (tracked) shipped `SESSION_SECRET=atlascall-prod-secret-key-32chars`. That variable is the JWT signing key (`auth/jwt-config.ts`) *and* the AES pepper for stored carrier credentials (`integrations/secret-crypto.ts`), so a deployment copying the template signs forgeable tokens and stores decryptable provider secrets. The same file also selected `TELEPHONY_PROVIDER=mock` for production. | Template replaced with placeholders + generation instructions; `common/secret-strength.ts` now refuses empty/short/placeholder/low-entropy secrets in production (JWT and integration pepper); CI step refuses placeholder secrets and `TELEPHONY_PROVIDER=mock` in tracked production templates. |
+| SEC-002 | **Critical** | `POST /telephony/webhooks/twilio/status` was `@Public()` with **no signature check**; any anonymous caller could set any call's status by `CallSid` or `?atlasCallId=`, mutating billing/statistics state. | `packages/telephony/src/twilio-signature.ts` implements Twilio HMAC-SHA1 verification (URL incl. query + sorted form params, constant-time compare). The controller verifies `X-Twilio-Signature` on both entry points and fails closed in production when `TWILIO_AUTH_TOKEN` is absent. Public URL candidates come from `API_PUBLIC_URL`/`RENDER_EXTERNAL_URL`/forwarded headers. |
+| BUG-001 | Low | Both carrier webhook handlers inherited Nest's default `POST` 201 status. | `@HttpCode(HttpStatus.OK)` on `webhooks/twilio/status` and `webhooks/:provider` so carriers receive 200. |
+| SEC-003 | **High** | Authentication was opt-in per controller (`@UseGuards(JwtAuthGuard)`); a new controller without the decorator was silently public. | `JwtAuthGuard` is registered as a global `APP_GUARD` (after `RateLimitGuard`); `login`/`register`/`refresh` and the token-guarded health routes are explicitly `@Public()`. The guard short-circuits when the route-level guard already authenticated the request, so no extra DB lookup. `route-protection.test.ts` freezes the public-route allow-list as a security snapshot. |
+| PERF-001 | **High** | 49 `new PrismaClient()` sites (one connection pool each) — the documented API-001 finding; each instance also leaked on process lifetime. | Single shared client in `apps/api/src/common/prisma.ts` (cached on `globalThis` for dev restarts); all 49 sites now import it. |
+| SEC-004 | Medium | `GET /health/detail` compared the health token with `!==` (timing oracle). | Constant-time comparison via `timingSafeEqual`. |
+| REL-001 | Medium | In-memory rate-limit `Map` had no eviction — one bucket per `ip:route` for the process lifetime (memory leak / self-DoS vector). | 10k bucket cap, periodic sweep of expired windows, oldest-first eviction, `rateLimitStats()` for observability. |
+| OPS-001 | Medium | CORS allow-list was hard-coded to specific Vercel/Render hostnames in `main.ts`; a new domain required a code change. | `apps/api/src/http/cors-origins.ts` resolves origins from `APP_URL`/`CORS_ORIGINS`/`CORS_EXTRA_ORIGINS`, adds the apex/www twin automatically, and keeps localhost only outside production. The currently deployed Vercel host moved to `CORS_ORIGINS` in `render.yaml`, so existing browser sessions keep working — **set `CORS_ORIGINS` before deploying this branch if you serve the web app from a host that is not `APP_URL` or its apex/www twin**. |
+
+### 6.3 Tests added
+
+| File | Tests | What it pins |
+|---|---|---|
+| `packages/telephony/src/twilio-signature.test.ts` | 10 | Reimplements Twilio's documented example vector (`0/KCTR6DLpKmkAf8muzZqo1nDgQ=`), sorted/duplicate params, forged signatures, wrong-URL replay, proxy URL candidates |
+| `apps/api/src/telephony/twilio-webhook-auth.test.ts` | 10 | Signature accepted for the public URL; unsigned/forged/misrouted requests rejected; fail-closed without `TWILIO_AUTH_TOKEN` in production; explicit dev opt-out with warning |
+| `apps/api/src/telephony/twilio-webhook.e2e.test.ts` | 7 | Boots the real Nest+Fastify controller with the global guards: signed callback updates call state, unsigned/forged/cross-route signatures are rejected (401 + `INVALID_TWILIO_SIGNATURE`), non-public routes are denied by default (401 `NO_TOKEN`), form bodies are parsed |
+| `apps/api/src/common/secret-strength.test.ts` | 8 | Placeholder/short/low-entropy secrets rejected; production JWT and integration-pepper paths throw on the committed template value |
+| `apps/api/src/auth/route-protection.test.ts` | 6 | Global `JwtAuthGuard` stays registered; public-route allow-list unchanged; login/register/refresh stay public; session routes never public; Twilio signature + carrier secret checks stay wired |
+| `apps/api/src/common/rate-limit.test.ts` | 6 (was 2) | Window expiry, key independence, bucket-count bound under rotating keys, periodic sweep |
+| `apps/api/src/http/cors-origins.test.ts` | 6 | Env-driven origins, apex/www twins, no leftover hard-coded prod hosts, localhost only in dev, exact-match origin check |
+
+### 6.4 Verification of this pass
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `packages/telephony` | PASS — 39 tests (5 files) |
+| `npx vitest run` in each other `packages/*` | PASS — billing 6, compliance 6, config 2, integrations 4, numbers 6, rbac 20, types 1 |
+| `npx vitest run` in `apps/web` | PASS — 36 tests (13 files) |
+| `npx vitest run` in `apps/api` | 23 files PASS (93 tests) / 7 files FAIL; the 7 are the pre-existing `@prisma/client did not initialize yet` failures (no generated client offline). All new API tests are in the passing set. |
+| `npx tsc -p tsconfig.json --noEmit` in `packages/telephony` | PASS |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/api` | BLOCKED (no generated client). Filtered output: **zero** errors in any created or modified file; the only non-Prisma-cascade errors are in untouched code paths that also depend on Prisma types. |
+| Import-integrity script over the 49 refactored files | 0 unresolved paths, 0 duplicate `prisma` declarations, 0 missing imports |
+
+### 6.5 Findings investigated and disproven
+
+- **"Carrier callbacks get 415 from Fastify"** was my initial hypothesis (Fastify's default parsers are JSON-only). The in-process Nest test showed `@nestjs/platform-fastify` already registers an `application/x-www-form-urlencoded` parser (and captures `rawBody` when `rawBody: true`), so a custom parser is unnecessary — and registering one before `app.init()` actually throws `Content type parser ... already present`, which would have crashed boot. The custom parser was removed; the behaviour is now pinned by the e2e test instead.
+
+### 6.6 Not done / blocked
+
+- **API build, typecheck and full test suite must be re-run in CI (or any environment with network access to `binaries.prisma.sh`)** before this branch is considered verified.
+- `apps/worker` was not exercised (no queue/broker in the sandbox).
+- Real telephony (CommPeak INVITE/503, Twilio trial call, media bridge), Stripe live checkout, and Redis-backed sessions remain unverified here; they require credentials and carrier infrastructure.
+- Rotate `SESSION_SECRET`/`JWT_SECRET` on any deployment that ever used the value previously committed in `apps/api/.env.production`; the value is in git history and must be treated as public.
+- Tenant isolation remains app-level only (`org-scope.ts`), per the earlier API-003 finding; no RLS was added.
+- Rate limiting is still per-process; a Redis-backed limiter is required before running more than one API replica behind a load balancer.
+- Twilio shared-key signing (`HMAC_SHA256` + `X-Twilio-Webhooks-Signature-Settings`) is not implemented; only account-auth-token HMAC-SHA1 is supported, matching the current provider configuration.

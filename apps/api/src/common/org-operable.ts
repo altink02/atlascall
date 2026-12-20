@@ -3,9 +3,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
-import { PrismaClient, type Organization } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { type Organization } from "@prisma/client";
+import { prisma } from "./prisma.js";
 
 export type OrgOperableFields = Pick<Organization, "manualSuspend" | "status">;
 

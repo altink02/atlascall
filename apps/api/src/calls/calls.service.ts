@@ -4,14 +4,13 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaClient, type CallStatus, type Prisma } from '@prisma/client';
+import { type CallStatus, type Prisma } from '@prisma/client';
 import { validateE164 } from '@atlascall/telephony';
 import { TelephonyService } from '../telephony/telephony.service.js';
 import { PreDialGateService } from '../compliance/pre-dial-gate.service.js';
 import { assertTenantAccess } from '../common/org-scope.js';
 import { ListCallsSchema, type DialDto } from './dto/calls.dto.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 function isSupervisorPlus(role: string): boolean {
   return (

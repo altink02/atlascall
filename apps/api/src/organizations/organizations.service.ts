@@ -4,10 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { DEFAULT_RECORDING_RETENTION_DAYS } from "../common/recording-retention.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 function clampRetentionDays(days: number): number {
   return Math.min(3650, Math.max(1, Math.floor(days)));

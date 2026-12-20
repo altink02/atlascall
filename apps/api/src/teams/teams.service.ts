@@ -5,7 +5,6 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import { assertTenantAccess } from '../common/org-scope.js';
 import { EntitlementService } from '../billing/entitlement.service.js';
 import {
@@ -13,8 +12,7 @@ import {
   UpdateTeamSchema,
   AddTeamMemberSchema,
 } from './dto/teams.dto.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 @Injectable()
 export class TeamsService {

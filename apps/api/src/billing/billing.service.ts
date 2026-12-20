@@ -6,13 +6,11 @@ import {
   type PlanCode,
   type SubscriptionStatus,
 } from "@atlascall/billing";
-import { PrismaClient } from "@prisma/client";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { WalletService } from "../wallet/wallet.service.js";
 import { BillingApprovalService } from "./billing-approval.service.js";
 import { isAllowedWalletTopupAmount, WALLET_TOPUP_AMOUNTS_CENTS } from "./billing-amounts.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 export { isAllowedWalletTopupAmount, WALLET_TOPUP_AMOUNTS_CENTS } from "./billing-amounts.js";
 

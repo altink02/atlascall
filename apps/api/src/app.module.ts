@@ -38,9 +38,9 @@ import { SalesModule } from './sales/sales.module.js';
 import { PlatformSettingsModule } from './platform-settings/platform-settings.module.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
+import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from './common/prisma.js';
 
 @Module({
   imports: [
@@ -85,6 +85,8 @@ const prisma = new PrismaClient();
     Reflector,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_GUARD, useClass: RateLimitGuard },
+    // Default-deny: every route requires a valid JWT/API key unless marked @Public().
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: PrismaClient, useValue: prisma },
   ],
 })

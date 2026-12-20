@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
-import { PrismaClient, Prisma, CampaignState } from '@prisma/client';
+import { Prisma, CampaignState } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   CampaignFilterSchema,
@@ -13,8 +13,7 @@ import {
   CampaignStateActionSchema,
 } from './dto/campaigns.dto.js';
 import { CampaignPreflightService } from './campaign-preflight.service.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 const STATE_TRANSITIONS: Record<string, CampaignState[]> = {
   draft: ['testing', 'ready'],

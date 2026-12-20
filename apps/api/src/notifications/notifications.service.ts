@@ -1,8 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
-import { PrismaClient, NotificationType } from '@prisma/client';
+import { NotificationType } from "@prisma/client";
 import { z } from 'zod';
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 export type NotificationPrefs = {
   callbacks: boolean;

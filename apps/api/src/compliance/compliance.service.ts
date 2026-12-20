@@ -4,7 +4,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { evaluateOutboundEligibility } from '@atlascall/compliance';
 import {
   CreateSuppressionSchema,
@@ -12,8 +12,7 @@ import {
   CheckEligibilitySchema,
 } from './dto/compliance.dto.js';
 import { isWorkingDay, withinCallingHours } from '../campaigns/campaign-rules.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');

@@ -3,10 +3,8 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 export type EmergencyStopStatus = {
   active: boolean;

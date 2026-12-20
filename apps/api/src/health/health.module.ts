@@ -3,8 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { HealthController } from "./health.controller.js";
 import { HealthService } from "./health.service.js";
 import { TelephonyModule } from "../telephony/telephony.module.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 @Module({
   imports: [TelephonyModule],

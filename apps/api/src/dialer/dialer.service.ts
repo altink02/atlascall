@@ -5,7 +5,6 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { TelephonyService } from '../telephony/telephony.service.js';
 import { PreDialGateService } from '../compliance/pre-dial-gate.service.js';
@@ -22,8 +21,7 @@ import {
 } from './dto/dialer.dto.js';
 import { resolveCallbackDue } from '../common/callback-time.js';
 import { resolveScriptVersionLabel } from '../scripts/script-version.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
