@@ -423,3 +423,33 @@ Extends §6 with the items that were left open there.
 | GitHub CI `verify` on the final commit | **PASS** — Install, Typecheck, Test (`pnpm test` with a generated Prisma client), Build (packages + API + Next 16.5.3 web), Doctor |
 | GitHub CI `scan` | **PASS** (secret scan incl. the new placeholder/mock-telephony guard) |
 | Vercel | **Blocked externally**: commit status `Deployment was blocked` with a Vercel team/permission URL. Not a build failure — the same check failed before this branch's changes and the production build is exercised by CI's Build step. |
+
+## 9. Fourth repair pass — 2026-12-20 (distributed rate limiting, isolation coverage)
+
+### 9.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| REL-004 | Medium | The rate limiter counted in a process-local `Map`, so N API replicas gave every client N× the configured budget and a restart reset all counters — the limits protecting `POST /auth/login` were decorative behind a load balancer. | `common/redis-client.ts` (connects only when `REDIS_URL` is set, cached, one client) + `checkRateLimitDistributed()` (Redis fixed-window `INCR`/`PEXPIRE`). `RateLimitGuard` is async, prefers Redis, and falls back to the in-process window when Redis is absent or erroring — degraded, never open. |
+
+### 9.2 Tests added
+
+| File | Tests | Pins |
+|---|---|---|
+| `apps/api/src/common/rate-limit.test.ts` | 12 total (+6) | Distributed window allows up to the limit then blocks, TTL set only on the first increment, per-key independence, `null` on Redis failure so the caller falls back, and no Redis connection attempt when `REDIS_URL` is unset |
+| `apps/api/src/common/tenant-isolation.test.ts` | 9 | Call lists scoped by org, agents restricted to their own calls, tenant roles without an org refused, super-admin `orgId` filter, cross-tenant and colleague call reads refused, campaign list scoped, cross-tenant campaign read/update refused |
+
+Tenant isolation is now regression-tested for **leads, calls and campaigns** — the three services where a missing `organizationId` filter leaks another tenant's data.
+
+### 9.3 Verification
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 140 tests pass (27 files) + the 7 pre-existing `@prisma/client` file failures |
+| `npx tsc -p tsconfig.json --noEmit` (filtered to changed files) | no errors attributable to this pass |
+| GitHub CI `verify` / `scan` on the pushed commit | see the PR checks |
+
+### 9.4 Deliberately left open
+
+- `AuthService` and `HealthService` still construct their own ioredis clients; consolidating them onto `common/redis-client.ts` touches refresh-token storage and should be its own change with integration tests.
+- Rate limiting uses a fixed window in Redis (burst at the window edge) rather than a sliding window; acceptable for login throttling and documented.

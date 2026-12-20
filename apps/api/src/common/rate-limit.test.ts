@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   MAX_RATE_LIMIT_BUCKETS,
   checkRateLimit,
+  checkRateLimitDistributed,
   rateLimitKey,
   rateLimitStats,
   resetRateLimits,
 } from './rate-limit.js';
+import { getRedisClient, redisConfigured, resetRedisClient } from './redis-client.js';
 
 beforeEach(() => {
   resetRateLimits();
@@ -58,5 +60,65 @@ describe('checkRateLimit', () => {
     // Well past every window and past the sweep interval.
     checkRateLimit('fresh', 1, 60_000, start + 120_000);
     expect(rateLimitStats().size).toBe(1);
+  });
+});
+
+describe('checkRateLimitDistributed', () => {
+  function fakeRedis(options: { fail?: boolean } = {}) {
+    const store = new Map<string, number>();
+    const ttl = new Map<string, number>();
+    return {
+      store,
+      ttl,
+      incr: async (key: string) => {
+        if (options.fail) throw new Error('redis down');
+        const next = (store.get(key) ?? 0) + 1;
+        store.set(key, next);
+        return next;
+      },
+      pexpire: async (key: string, ms: number) => {
+        ttl.set(key, ms);
+        return 1;
+      },
+    };
+  }
+
+  it('allows requests up to the limit and blocks beyond it', async () => {
+    const redis = fakeRedis();
+    expect(await checkRateLimitDistributed(redis, 'ip:route', 2, 60_000)).toBe(true);
+    expect(await checkRateLimitDistributed(redis, 'ip:route', 2, 60_000)).toBe(true);
+    expect(await checkRateLimitDistributed(redis, 'ip:route', 2, 60_000)).toBe(false);
+  });
+
+  it('sets the window TTL only on the first increment', async () => {
+    const redis = fakeRedis();
+    await checkRateLimitDistributed(redis, 'k1', 5, 30_000);
+    expect(redis.ttl.get('ratelimit:k1')).toBe(30_000);
+    await checkRateLimitDistributed(redis, 'k1', 5, 30_000);
+    expect(redis.store.get('ratelimit:k1')).toBe(2);
+  });
+
+  it('keeps counters independent per key', async () => {
+    const redis = fakeRedis();
+    expect(await checkRateLimitDistributed(redis, 'a', 1, 1_000)).toBe(true);
+    expect(await checkRateLimitDistributed(redis, 'b', 1, 1_000)).toBe(true);
+    expect(await checkRateLimitDistributed(redis, 'a', 1, 1_000)).toBe(false);
+  });
+
+  it('returns null when Redis fails so the caller can fall back', async () => {
+    const redis = fakeRedis({ fail: true });
+    expect(await checkRateLimitDistributed(redis, 'k', 5, 1_000)).toBeNull();
+  });
+});
+
+describe('getRedisClient', () => {
+  it('does not touch Redis when REDIS_URL is unset', async () => {
+    resetRedisClient();
+    await expect(getRedisClient({} as NodeJS.ProcessEnv)).resolves.toBeNull();
+  });
+
+  it('reports configuration from REDIS_URL', () => {
+    expect(redisConfigured({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(redisConfigured({ REDIS_URL: 'redis://localhost:6379' } as NodeJS.ProcessEnv)).toBe(true);
   });
 });
