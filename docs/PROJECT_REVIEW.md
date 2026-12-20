@@ -437,6 +437,7 @@ Extends §6 with the items that were left open there.
 | File | Tests | Pins |
 |---|---|---|
 | `apps/api/src/common/rate-limit.test.ts` | 12 total (+6) | Distributed window allows up to the limit then blocks, TTL set only on the first increment, per-key independence, `null` on Redis failure so the caller falls back, and no Redis connection attempt when `REDIS_URL` is unset |
+| `apps/web/src/lib/client-boundary.test.ts` | 2 | No `"use client"` component imports a server-only module (`@/i18n/get-dictionary`, `@/auth/get-auth-context`, `next/headers`, `@/lib/api-base`) — the regression class recorded in `docs/AI_HANDOFF.md`; `import type` is correctly ignored because it is erased |
 | `apps/api/src/common/tenant-isolation.test.ts` | 9 | Call lists scoped by org, agents restricted to their own calls, tenant roles without an org refused, super-admin `orgId` filter, cross-tenant and colleague call reads refused, campaign list scoped, cross-tenant campaign read/update refused |
 
 Tenant isolation is now regression-tested for **leads, calls and campaigns** — the three services where a missing `organizationId` filter leaks another tenant's data.
