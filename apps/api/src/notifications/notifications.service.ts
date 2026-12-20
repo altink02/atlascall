@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { NotificationType } from "@prisma/client";
 import { z } from 'zod';
 import { prisma } from "../common/prisma.js";
+import { zodErrorMessage } from "../common/zod-validation.js";
 
 export type NotificationPrefs = {
   callbacks: boolean;
@@ -87,7 +88,7 @@ export class NotificationsService {
     if (!parsed.success) {
       throw new BadRequestException({
         code: 'VALIDATION_ERROR',
-        message: parsed.error.errors.map((e) => e.message).join('; '),
+        message: zodErrorMessage(parsed.error),
       });
     }
     const row = await prisma.notificationPreference.upsert({

@@ -1,8 +1,14 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { CreateLeadSchema, UpdateLeadSchema, LeadFilterSchema } from './dto/leads.dto.js';
+import {
+  BulkLeadActionSchema,
+  CreateLeadSchema,
+  UpdateLeadSchema,
+  LeadFilterSchema,
+} from './dto/leads.dto.js';
 import { CsvImportService } from './csv-import.service.js';
 import { prisma } from '../common/prisma.js';
+import { zodErrorMessage } from '../common/zod-validation.js';
 
 @Injectable()
 export class LeadsService {
@@ -248,26 +254,46 @@ export class LeadsService {
     });
   }
 
-  async bulkAction(userId: string, userOrgId: string | null, userRole: string, body: { action: string; leadIds: string[]; assignTo?: string; tags?: string[] }) {
+  async bulkAction(userId: string, userOrgId: string | null, userRole: string, body: unknown) {
     if (!userOrgId) throw new BadRequestException({ code: 'NO_ORG', message: 'Organization required' });
+    // Unsupported actions used to report `{ affected: n }` without changing
+    // anything; validate up front so the API never claims a no-op succeeded.
+    const parsed = BulkLeadActionSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: zodErrorMessage(parsed.error),
+      });
+    }
+    const { action, leadIds, tags } = parsed.data;
+
+    // Only the caller's own leads are considered, so ids from another tenant are
+    // silently ignored rather than acted on.
     const leads = await prisma.lead.findMany({
-      where: { id: { in: body.leadIds }, organizationId: userOrgId, deletedAt: null },
+      where: { id: { in: leadIds }, organizationId: userOrgId, deletedAt: null },
     });
     if (leads.length === 0) throw new NotFoundException({ code: 'NOT_FOUND', message: 'No leads found' });
 
-    if (body.action === 'delete') {
+    if (action === 'delete') {
       await prisma.lead.updateMany({
-        where: { id: { in: body.leadIds }, organizationId: userOrgId },
+        where: { id: { in: leads.map((lead) => lead.id) }, organizationId: userOrgId },
         data: { deletedAt: new Date() },
       });
-    } else if (body.action === 'tag' && body.tags?.length) {
+      await this.logAudit(userId, 'LEAD_BULK_DELETED', 'Lead', leads.map((l) => l.id).join(','), {
+        count: leads.length,
+      });
+    } else {
       for (const lead of leads) {
-        const merged = [...new Set([...lead.tags, ...body.tags])];
+        const merged = [...new Set([...lead.tags, ...(tags ?? [])])];
         await prisma.lead.update({ where: { id: lead.id }, data: { tags: merged } });
       }
+      await this.logAudit(userId, 'LEAD_BULK_TAGGED', 'Lead', leads.map((l) => l.id).join(','), {
+        count: leads.length,
+        tags,
+      });
     }
 
-    return { affected: leads.length };
+    return { affected: leads.length, action };
   }
 
   async importCsv(userId: string, userOrgId: string, fileContent: string, columnMapping: Record<string, string>) {

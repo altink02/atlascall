@@ -12,6 +12,7 @@ import { refreshAccessToken } from "@/auth/refresh-access-token";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { fetchTelephonyUpstream, wakeTelephonyApi } from "@/lib/telephony/cold-start";
+import { shouldAttachHealthToken } from "@/lib/proxy-health-token";
 
 /** SIP outbound via proxy can take a while; keep the function alive. */
 export const maxDuration = 60;
@@ -359,7 +360,10 @@ async function proxy(request: NextRequest, path: string) {
     if (auth.kind === "live") {
       headers.set("Authorization", `Bearer ${auth.token}`);
     }
-    if (path === "health" || path.startsWith("health/")) {
+    // Only hand the platform health token to an authenticated platform operator:
+    // the demo role cookie is unsigned, so trusting it here would expose
+    // /health/detail to anonymous visitors.
+    if (shouldAttachHealthToken({ path, authKind: auth.kind, role })) {
       const healthToken = process.env.HEALTH_INTERNAL_SECRET?.trim();
       if (healthToken) headers.set("x-health-token", healthToken);
     }

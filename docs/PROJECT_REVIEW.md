@@ -342,3 +342,58 @@ Because the API typecheck/build cannot run offline, every API change below is co
 - Tenant isolation remains app-level only (`org-scope.ts`), per the earlier API-003 finding; no RLS was added.
 - Rate limiting is still per-process; a Redis-backed limiter is required before running more than one API replica behind a load balancer.
 - Twilio shared-key signing (`HMAC_SHA256` + `X-Twilio-Webhooks-Signature-Settings`) is not implemented; only account-auth-token HMAC-SHA1 is supported, matching the current provider configuration.
+
+## 7. Second repair pass — 2026-12-20 (dependencies, worker, tenant isolation)
+
+Extends §6 with the items that were left open there.
+
+### 7.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| SEC-005 | **High** | The web proxy forwarded the deployment's `HEALTH_INTERNAL_SECRET` to the API for *any* caller whose role cookie said `PLATFORM_SUPER_ADMIN`. In demo mode that role comes from an **unsigned, user-controlled cookie**, so an anonymous visitor could read `/health/detail` (provider state, database reachability). | `apps/web/src/lib/proxy-health-token.ts` attaches the token only for `live` sessions with `PLATFORM_SUPER_ADMIN`; demo/unauthorized/unavailable sessions never get it. |
+| SEC-006 | **High** | `pnpm audit --prod` reported 3 critical / 18 high advisories, including Next.js RCE ranges, a `@nestjs/platform-fastify` middleware-bypass, `fastify` auth-bypass and `nodemailer`/`zod` DoS. | Deliberate patch/minor bumps: `next` 16.3.3 → 16.5.3, `@nestjs/platform-fastify` 11.2.3 → 11.2.14, `fastify` → 5.12.10, `nodemailer` → 10.6.8, `zod` 3.25 → 4.6.7 (API + config). No major-version changes to Nest/React/Prisma. |
+| BUG-002 | Medium | `POST /leads/bulk` accepted any `action` string and returned `{ affected: n }` without doing anything for unsupported actions (e.g. `assign`), i.e. a silent success; `leadIds` was unbounded. | `BulkLeadActionSchema` enumerates `delete`/`tag`, bounds `leadIds` to 1–1000 and tags to 50, requires tags for `tag`, returns the performed `action`, and writes an audit entry per bulk operation. |
+| REL-002 | Medium | Worker jobs left in `processing` by a killed/redeployed worker were never retried: `claimJobs()` only scans `pending`/`failed`. | `apps/worker/src/job-reclaim.ts` returns stale locks to the queue every N ticks (`WORKER_JOB_RECLAIM_EVERY_N`, `WORKER_JOB_STALE_AFTER_MS`). |
+| REL-003 | Low | `hopping-reclaim.ts` created its own `PrismaClient` (second pool in the worker) and its test only asserted "is a function". | Prisma injected like the other worker tasks; real assertions on the WHERE/DATA clauses. |
+| OPS-002 | Medium | `COMPLIANCE_FAIL_CLOSED` was documented in `.env.example`, `render.yaml` and the deployment docs but **no code read it** — a safety-looking flag that did nothing. | `apps/api/src/compliance/fail-closed-policy.ts` validates the value and refuses to start production with `false`, since the gate is always fail-closed. |
+| DX-001 | Medium | Ten controllers each inlined `.error.errors.map(...)`; Zod 4 removed `.errors`, so the duplication had to be touched in ten places during a security upgrade. | `apps/api/src/common/zod-validation.ts` (`zodErrorMessage`) supports `.issues` with a legacy `.errors` fallback. |
+| BUG-003 | Low | `WebhookEndpoint.secretHash` actually stores the shared HMAC **signing secret** (the comment says so, the column name does not). | Documented here; renaming needs a migration and is deferred. |
+
+### 7.2 Tests added / upgraded
+
+| File | Tests | Pins |
+|---|---|---|
+| `apps/api/src/leads/leads.tenant.test.ts` | 11 | Reads/writes are org-scoped, tenant roles without an org are refused, cross-tenant `get`/`update` throw, bulk actions validate, only owned ids are deleted, tags merge, audits written |
+| `apps/api/src/compliance/pre-dial-gate.test.ts` | 13 | Unhealthy telephony, missing org, suspended/archived/manual suspension, emergency stop with reason, French DNC normalisation, BLOCKED reason mapping, compliance-store exception never dials, free-test warning notes, `COMPLIANCE_FAIL_CLOSED` policy |
+| `apps/worker/src/job-reclaim.test.ts` | 3 | Stale-window computation, only `processing` rows touched, requeue fields |
+| `apps/worker/src/hopper-reclaim.test.ts` | 2 (was 1 vacuous) | Lease-release filter and cleared fields |
+| `apps/web/src/lib/proxy-health-token.test.ts` | 5 | Health token only for live platform operators |
+
+### 7.3 Verification of this pass
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 117 tests pass across 25 files; the same 7 pre-existing `@prisma/client` failures |
+| `npx vitest run` in `apps/worker` | 7 tests pass (4 files) — previously 1 file failed on the ungenerated client |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/worker` | PASS |
+| `npx vitest run` in `apps/web` | 41 tests pass (14 files) |
+| `pnpm audit --prod` | re-run after the bumps; remaining advisories are recorded in §7.4 |
+
+### 7.4 Dependency advisories: before → after
+
+`pnpm audit --prod` went from **56 advisories (3 critical, 18 high)** to **1 (0 critical, 1 high)**:
+
+- Critical Next.js RCEs (ImageResponse, SVG image optimisation) and the Next SSRF/Server-Action DoS are fixed by `next@16.5.3`.
+- `@nestjs/platform-fastify@11.2.14` closes the path-scoped middleware bypass; `fastify@5.12.10` closes the malformed-URL auth bypass.
+- `nodemailer@10.6.8`, `zod@4.6.7` (API + config) close the addressparser and validation DoS advisories.
+- Root `pnpm.overrides` pin patched patch/minor releases of transitive packages: `fast-uri@^4.2.3`, `source-map-js@^1.2.2`, `semver@^7.8.6`, `effect@^3.22.1`.
+
+**Accepted, documented rather than patched:** the single remaining high advisory is
+`deepmerge-ts < 8` reached through `prisma > @prisma/config > deepmerge-ts`. It is fixed only by a **major** bump (8.x) of a dependency of the Prisma CLI, which runs at build/migrate time against the repository's own config file — it never processes request data. Overriding a major version there risks breaking migrations for no reachable gain, so it is recorded as accepted. Revisit when Prisma ships a release that depends on `deepmerge-ts@8`.
+
+### 7.5 Still not covered
+
+- Tenant isolation is now regression-tested for the lead service only; calls, wallet and campaigns still rely on `org-scope.ts` plus their own filters.
+- The worker remains undeployed per `README.md`; the reclaim logic is unit-tested, not exercised against a live queue.
+- Redis-backed refresh-token storage, real carrier calls, and Stripe live checkout are unchanged and still unverified here.

@@ -7,6 +7,7 @@ import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { Public } from "../auth/public.decorator.js";
 import { PlatformSettingsService } from "./platform-settings.service.js";
+import { zodErrorMessage } from "../common/zod-validation.js";
 
 const PatchSchema = z.object({
   maintenanceMode: z.boolean().optional(),
@@ -52,7 +53,7 @@ export class PlatformSettingsController {
     if (!parsed.success) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
-        message: parsed.error.errors.map((e) => e.message).join("; "),
+        message: zodErrorMessage(parsed.error),
       });
     }
     const patch: Partial<{ maintenanceMode: boolean; maintenanceMessage: string }> = {};

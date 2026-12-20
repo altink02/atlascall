@@ -2,7 +2,7 @@
   "name": "atlascall",
   "private": true,
   "version": "0.1.0",
-  "description": "AtlasCall — self-hosted outbound sales call-center platform",
+  "description": "AtlasCall \u2014 self-hosted outbound sales call-center platform",
   "packageManager": "pnpm@10.34.5",
   "engines": {
     "node": ">=22 <=24"
@@ -38,8 +38,10 @@
       "prisma"
     ],
     "overrides": {
-      "fastify": ">=5.12.1",
-      "deepmerge-ts": ">=8.0.0"
+      "fast-uri": "^4.2.3",
+      "source-map-js": "^1.2.2",
+      "semver": "^7.8.6",
+      "effect": "^3.22.1"
     }
   }
 }

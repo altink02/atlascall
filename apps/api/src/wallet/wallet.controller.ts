@@ -9,6 +9,7 @@ import { z } from "zod";
 import { BadRequestException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { assertNotImpersonating } from "../common/impersonation.js";
+import { zodErrorMessage } from "../common/zod-validation.js";
 
 const MoneySchema = z.object({
   amountCents: z.number().int(),
@@ -21,7 +22,7 @@ function parseMoney(body: unknown) {
   if (!result.success) {
     throw new BadRequestException({
       code: "VALIDATION_ERROR",
-      message: result.error.errors.map((e) => e.message).join("; "),
+      message: zodErrorMessage(result.error),
     });
   }
   return result.data;

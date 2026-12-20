@@ -17,6 +17,7 @@ import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { assertNotImpersonating } from "../common/impersonation.js";
 import { InvoicesService } from "./invoices.service.js";
+import { zodErrorMessage } from "../common/zod-validation.js";
 
 @Controller("invoices")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -80,7 +81,7 @@ export class InvoicesController {
     if (!parsed.success) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
-        message: parsed.error.errors.map((e) => e.message).join("; "),
+        message: zodErrorMessage(parsed.error),
       });
     }
     const toIso = (s: string, endOfDay = false) => {

@@ -24,11 +24,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from './public.decorator.js';
 import type { FastifyRequest } from 'fastify';
 import { RateLimit } from '../common/rate-limit.decorator.js';
+import { zodErrorMessage } from '../common/zod-validation.js';
 
 function parseOrThrow<T>(schema: { safeParse: (v: unknown) => { success: boolean; data?: T; error?: { errors: { message: string }[] } } }, body: unknown): T {
   const result = schema.safeParse(body ?? {});
   if (!result.success) {
-    const message = result.error?.errors.map((e) => e.message).join('; ') ?? 'Invalid request';
+    const message = zodErrorMessage(result.error);
     throw new BadRequestException({ code: 'VALIDATION_ERROR', message });
   }
   return result.data as T;

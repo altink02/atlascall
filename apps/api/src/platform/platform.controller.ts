@@ -28,6 +28,7 @@ import {
 } from './dto/platform.dto.js';
 import type { BillingApprovalStatus } from '@prisma/client';
 import { assertNotImpersonating } from '../common/impersonation.js';
+import { zodErrorMessage } from '../common/zod-validation.js';
 
 function parseOrThrow<T>(
   schema: {
@@ -41,7 +42,7 @@ function parseOrThrow<T>(
 ): T {
   const result = schema.safeParse(body ?? {});
   if (!result.success) {
-    const message = result.error?.errors.map((e) => e.message).join('; ') ?? 'Invalid request';
+    const message = zodErrorMessage(result.error);
     throw new BadRequestException({ code: 'VALIDATION_ERROR', message });
   }
   return result.data as T;

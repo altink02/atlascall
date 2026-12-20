@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
+import { zodErrorMessage } from '../zod-validation.js';
 import { Prisma } from '@prisma/client';
 
 function isZodError(exception: unknown): exception is ZodError {
@@ -15,7 +16,8 @@ function isZodError(exception: unknown): exception is ZodError {
     exception !== null &&
     typeof exception === 'object' &&
     (exception as { name?: string }).name === 'ZodError' &&
-    Array.isArray((exception as { errors?: unknown }).errors)
+    (Array.isArray((exception as { issues?: unknown }).issues) ||
+      Array.isArray((exception as { errors?: unknown }).errors))
   );
 }
 
@@ -30,7 +32,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (isZodError(exception)) {
       status = HttpStatus.BAD_REQUEST;
       code = 'VALIDATION_ERROR';
-      message = exception.errors.map((e) => e.message).join('; ');
+      message = zodErrorMessage(exception);
     } else if (exception instanceof Prisma.PrismaClientInitializationError) {
       status = HttpStatus.SERVICE_UNAVAILABLE;
       code = 'DATABASE_UNAVAILABLE';

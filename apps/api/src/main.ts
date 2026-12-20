@@ -10,8 +10,11 @@ import { AppModule } from "./app.module.js";
 import { bootstrapMigrate } from "./bootstrap-migrate.js";
 import { bootstrapSeed } from "./bootstrap-seed.js";
 import { isOriginAllowed, resolveCorsOrigins } from "./http/cors-origins.js";
+import { assertFailClosedPolicy } from "./compliance/fail-closed-policy.js";
 
 async function bootstrap(): Promise<void> {
+  // Fail fast: refuse a configuration the outbound gate cannot honour.
+  assertFailClosedPolicy();
   await bootstrapMigrate();
 
   const app = await NestFactory.create<NestFastifyApplication>(
