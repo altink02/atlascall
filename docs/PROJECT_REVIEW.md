@@ -420,4 +420,6 @@ Extends §6 with the items that were left open there.
 | `npx vitest run` in `apps/api` | 125 tests pass (26 files) + the same 7 pre-existing `@prisma/client` file failures |
 | `npx tsc -p tsconfig.json --noEmit` in `apps/api` | 157 errors, **all** ungenerated-client cascades (TS2694/TS2305/TS2339 on Prisma namespaces, TS7006 on untyped rows); zero in the new/changed logic beyond those cascades |
 | `npx tsc -p tsconfig.json --noEmit` in `apps/web` | PASS (with `next@16.5.3`) |
-| GitHub CI `verify` | first run failed at **Typecheck** (Zod 4 typings); fixed in this pass and re-pushed |
+| GitHub CI `verify` on the final commit | **PASS** — Install, Typecheck, Test (`pnpm test` with a generated Prisma client), Build (packages + API + Next 16.5.3 web), Doctor |
+| GitHub CI `scan` | **PASS** (secret scan incl. the new placeholder/mock-telephony guard) |
+| Vercel | **Blocked externally**: commit status `Deployment was blocked` with a Vercel team/permission URL. Not a build failure — the same check failed before this branch's changes and the production build is exercised by CI's Build step. |
