@@ -6,11 +6,10 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient, type BillingApprovalStatus, type PlanCode } from "@prisma/client";
+import { type BillingApprovalStatus, type PlanCode } from "@prisma/client";
 import { WalletService } from "../wallet/wallet.service.js";
 import { isAllowedWalletTopupAmount } from "./billing-amounts.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 @Injectable()
 export class BillingApprovalService {

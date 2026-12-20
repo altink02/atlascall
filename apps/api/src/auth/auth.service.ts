@@ -7,15 +7,14 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { sign } from './jwt-lib.js';
 import { getJwtSecret } from './jwt-config.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { RoleCode } from '@atlascall/rbac';
 import { EmailService } from '../email/email.service.js';
+import { prisma } from '../common/prisma.js';
 
-const prisma = new PrismaClient();
 const JWT_EXPIRY = '8h';
 
 function jwtSecret(): string {

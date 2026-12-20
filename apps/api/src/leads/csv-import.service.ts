@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaClient, LeadImportStatus } from '@prisma/client';
+import { LeadImportStatus } from "@prisma/client";
 import { NotificationsService } from '../notifications/notifications.service.js';
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 export type ImportJobView = {
   id: string;

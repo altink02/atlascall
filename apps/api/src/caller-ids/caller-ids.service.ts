@@ -5,14 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import {
   CreateCallerIdSchema,
   ListCallerIdsSchema,
   UpdateCallerIdSchema,
 } from './dto/caller-ids.dto.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 @Injectable()
 export class CallerIdsService {

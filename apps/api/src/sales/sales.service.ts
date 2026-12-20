@@ -5,7 +5,7 @@ import {
   NotFoundException,
   Inject,
 } from "@nestjs/common";
-import { PrismaClient, type SaleStage } from "@prisma/client";
+import { type SaleStage } from "@prisma/client";
 import { can, type RoleCode } from "@atlascall/rbac";
 import { assertTenantAccess } from "../common/org-scope.js";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service.js";
@@ -16,8 +16,7 @@ import type {
   UpdateProductDto,
   UpdateSaleDto,
 } from "./dto/sales.dto.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const STAGE_PROBABILITY: Record<SaleStageDto, number> = {
   new: 10,

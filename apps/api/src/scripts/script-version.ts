@@ -1,9 +1,7 @@
-import { PrismaClient } from "@prisma/client";
 import { formatScriptVersionLabel } from "./script-version-label.js";
+import { prisma } from "../common/prisma.js";
 
 export { formatScriptVersionLabel } from "./script-version-label.js";
-
-const prisma = new PrismaClient();
 
 export async function resolveScriptVersionLabel(
   scriptId: string | null | undefined,

@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import {
   HOPPER_CLAIM_RETRIES,
@@ -8,8 +7,7 @@ import {
   hopperLeaseSet,
   isHopperEntryClaimable,
 } from "./hopper-lease.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 export type ClaimedHopperLead = {
   entryId: string;

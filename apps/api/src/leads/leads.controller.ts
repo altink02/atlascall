@@ -92,7 +92,7 @@ export class LeadsController {
   @Post('bulk')
   @RequirePermissions(...MANAGE_PERMS)
   async bulk(@CurrentUser() user: any, @Body() body: unknown) {
-    return { success: true, data: await this.leads.bulkAction(user.sub, user.orgId, user.role, body as { action: string; leadIds: string[]; tags?: string[] }), error: null };
+    return { success: true, data: await this.leads.bulkAction(user.sub, user.orgId, user.role, body), error: null };
   }
 
   @Post()

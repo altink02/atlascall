@@ -28,23 +28,15 @@ import {
 } from './dto/platform.dto.js';
 import type { BillingApprovalStatus } from '@prisma/client';
 import { assertNotImpersonating } from '../common/impersonation.js';
+import { zodErrorMessage } from '../common/zod-validation.js';
+import type { ZodType } from 'zod';
 
-function parseOrThrow<T>(
-  schema: {
-    safeParse: (v: unknown) => {
-      success: boolean;
-      data?: T;
-      error?: { errors: { message: string }[] };
-    };
-  },
-  body: unknown,
-): T {
+function parseOrThrow<S extends ZodType>(schema: S, body: unknown): S['_output'] {
   const result = schema.safeParse(body ?? {});
   if (!result.success) {
-    const message = result.error?.errors.map((e) => e.message).join('; ') ?? 'Invalid request';
-    throw new BadRequestException({ code: 'VALIDATION_ERROR', message });
+    throw new BadRequestException({ code: 'VALIDATION_ERROR', message: zodErrorMessage(result.error) });
   }
-  return result.data as T;
+  return result.data;
 }
 
 @Controller('platform')

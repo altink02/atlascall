@@ -5,6 +5,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { PermissionsGuard } from "../auth/permissions.guard.js";
 import { RequirePermissions } from "../auth/rbac.decorator.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { zodErrorMessage } from "../common/zod-validation.js";
 
 const UpdateOrgSettingsSchema = z.object({
   recordingRetentionDays: z.number().int().min(1).max(3650),
@@ -32,7 +33,7 @@ export class OrganizationsController {
     if (!parsed.success) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
-        message: parsed.error.errors.map((e) => e.message).join("; "),
+        message: zodErrorMessage(parsed.error),
       });
     }
     return {

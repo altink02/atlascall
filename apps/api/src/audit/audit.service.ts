@@ -1,7 +1,5 @@
 import { Injectable, ForbiddenException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 function csvEscape(value: unknown): string {
   const s = value == null ? '' : String(value);

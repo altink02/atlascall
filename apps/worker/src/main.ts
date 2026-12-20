@@ -6,6 +6,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { purgeExpiredRecordings } from "./recording-purge.js";
 import { reclaimExpiredHopperLeases } from "./hopper-reclaim.js";
+import { reclaimStaleJobs } from "./job-reclaim.js";
 
 const prisma = new PrismaClient();
 const WORKER_ID = `worker-${process.env.HOSTNAME ?? "local"}-${randomUUID().slice(0, 8)}`;
@@ -13,6 +14,8 @@ const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 5_000);
 const QUEUE = "webhooks";
 const PURGE_EVERY_N_TICKS = Math.max(1, Number(process.env.WORKER_PURGE_EVERY_N ?? 12));
 const HOPPER_EVERY_N_TICKS = Math.max(1, Number(process.env.WORKER_HOPPER_EVERY_N ?? 3));
+const JOB_RECLAIM_EVERY_N_TICKS = Math.max(1, Number(process.env.WORKER_JOB_RECLAIM_EVERY_N ?? 6));
+const JOB_STALE_AFTER_MS = Math.max(60_000, Number(process.env.WORKER_JOB_STALE_AFTER_MS ?? 600_000));
 let tickCount = 0;
 
 type WebhookRetryPayload = {
@@ -172,7 +175,7 @@ async function tick() {
   tickCount += 1;
   if (tickCount % HOPPER_EVERY_N_TICKS === 0) {
     try {
-      const result = await reclaimExpiredHopperLeases();
+      const result = await reclaimExpiredHopperLeases(prisma);
       if (result.released > 0) {
         console.log(
           JSON.stringify({
@@ -212,6 +215,33 @@ async function tick() {
         JSON.stringify({
           service: "atlascall-worker",
           event: "recording_purge_error",
+          error: e instanceof Error ? e.message : String(e),
+          at: new Date().toISOString(),
+        }),
+      );
+    }
+  }
+
+  // A worker killed mid-job leaves the row `processing` forever; claimJobs only
+  // scans pending/failed, so stale locks must be swept back into the queue.
+  if (tickCount % JOB_RECLAIM_EVERY_N_TICKS === 0) {
+    try {
+      const result = await reclaimStaleJobs(prisma, { staleAfterMs: JOB_STALE_AFTER_MS });
+      if (result.requeued > 0) {
+        console.log(
+          JSON.stringify({
+            service: "atlascall-worker",
+            event: "job_reclaim",
+            requeued: result.requeued,
+            at: result.at,
+          }),
+        );
+      }
+    } catch (e) {
+      console.error(
+        JSON.stringify({
+          service: "atlascall-worker",
+          event: "job_reclaim_error",
           error: e instanceof Error ? e.message : String(e),
           at: new Date().toISOString(),
         }),

@@ -1,10 +1,9 @@
 /**
  * Idempotent database seed — compiled with API for production bootstrap.
  */
-import { PrismaClient, PlanCode } from '@prisma/client';
+import { PlanCode } from "@prisma/client";
 import * as bcrypt from 'bcrypt';
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 /** Dev-only seed credentials — override via SEED_*_PASSWORD env in production bootstrap. */
 function seedPassword(envKey: string, parts: string[]): string {

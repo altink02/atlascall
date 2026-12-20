@@ -4,15 +4,14 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
-import { PrismaClient, Prisma, CallbackStatus } from '@prisma/client';
+import { Prisma, CallbackStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   CallbackFilterSchema,
   CreateCallbackSchema,
   UpdateCallbackSchema,
 } from './dto/callbacks.dto.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 function deriveStatus(
   status: CallbackStatus,

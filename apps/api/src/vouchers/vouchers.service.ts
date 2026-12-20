@@ -4,10 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { WalletService } from "../wallet/wallet.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 function normalizeCode(code: string) {
   return code.trim().toUpperCase().replace(/\s+/g, "");

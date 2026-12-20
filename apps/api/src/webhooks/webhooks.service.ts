@@ -1,9 +1,7 @@
 import { Injectable, Optional, Inject } from "@nestjs/common";
 import { createHmac } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { JobsService } from "../jobs/jobs.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 @Injectable()
 export class WebhooksService {

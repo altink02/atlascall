@@ -4,17 +4,20 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   Query,
+  Req,
   UnauthorizedException,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
+import type { FastifyRequest } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import { Public } from "../auth/public.decorator.js";
 import { RateLimit } from "../common/rate-limit.decorator.js";
-
-const prisma = new PrismaClient();
+import { isTwilioWebhookAuthorized } from "./twilio-webhook-auth.js";
+import { prisma } from "../common/prisma.js";
 
 type WebhookPayload = {
   callId?: string;
@@ -39,6 +42,43 @@ function verifyTelephonySecret(header: string | undefined): boolean {
     return a.length === b.length && timingSafeEqual(a, b);
   } catch {
     return false;
+  }
+}
+
+/** Rebuild the public origin from proxy headers so signature checks match Twilio. */
+function requestOrigin(request: FastifyRequest | undefined): string | undefined {
+  if (!request) return undefined;
+  const rawHost = request.headers["x-forwarded-host"] ?? request.headers.host;
+  const host = Array.isArray(rawHost) ? rawHost[0] : rawHost?.split(",")[0]?.trim();
+  if (!host) return undefined;
+  const rawProto = request.headers["x-forwarded-proto"];
+  const proto = (Array.isArray(rawProto) ? rawProto[0] : rawProto?.split(",")[0]?.trim()) ?? "https";
+  return `${proto}://${host}`;
+}
+
+let warnedTwilioSkip = false;
+
+function assertTwilioSignature(
+  request: FastifyRequest | undefined,
+  signature: string | undefined,
+  body: unknown,
+): void {
+  const authorized = isTwilioWebhookAuthorized({
+    signature,
+    rawUrl: request?.raw?.url ?? request?.url,
+    params: (body ?? {}) as Record<string, unknown>,
+    requestOrigin: requestOrigin(request),
+    onSkip: (reason) => {
+      if (warnedTwilioSkip) return;
+      warnedTwilioSkip = true;
+      console.warn(`[telephony] ${reason}`);
+    },
+  });
+  if (!authorized) {
+    throw new UnauthorizedException({
+      code: "INVALID_TWILIO_SIGNATURE",
+      message: "Webhook signature verification failed",
+    });
   }
 }
 
@@ -76,11 +116,20 @@ export class TelephonyWebhookController {
    */
   @Public()
   @Post("webhooks/twilio/status")
+  @HttpCode(HttpStatus.OK)
   @RateLimit({ limit: 240, windowMs: 60_000 })
   async twilioStatus(
     @Body() body: WebhookPayload,
     @Query("atlasCallId") atlasCallId?: string,
+    @Headers("x-twilio-signature") signature?: string,
+    @Req() request?: FastifyRequest,
   ) {
+    assertTwilioSignature(request, signature, body);
+    return this.applyTwilioStatus(body, atlasCallId);
+  }
+
+  /** Shared status mutation — runs only after the signature check above. */
+  private async applyTwilioStatus(body: WebhookPayload, atlasCallId?: string) {
     const callSid = (body.CallSid ?? "").trim();
     const statusRaw = (body.CallStatus ?? body.status ?? "").toLowerCase();
     const statusMap: Record<string, string> = {
@@ -122,15 +171,23 @@ export class TelephonyWebhookController {
 
   @Public()
   @Post("webhooks/:provider")
+  @HttpCode(HttpStatus.OK)
   @RateLimit({ limit: 120, windowMs: 60_000 })
   async handle(
     @Param("provider") provider: string,
     @Body() body: WebhookPayload,
     @Headers("x-telephony-secret") secretHeader: string | undefined,
+    @Headers("x-twilio-signature") twilioSignature?: string,
+    @Req() request?: FastifyRequest,
   ) {
     if (provider === "twilio") {
-      // Prefer /webhooks/twilio/status (no shared secret). Keep this for backwards compat.
-      return this.twilioStatus(body);
+      // Prefer /webhooks/twilio/status; Twilio always signs, so verify here too.
+      assertTwilioSignature(request, twilioSignature, body);
+      const atlasCallId =
+        typeof request?.query === "object" && request.query
+          ? (request.query as { atlasCallId?: string }).atlasCallId
+          : undefined;
+      return this.applyTwilioStatus(body, atlasCallId);
     }
     if (!verifyTelephonySecret(secretHeader)) {
       throw new UnauthorizedException({ code: "UNAUTHORIZED", message: "Invalid telephony webhook secret" });

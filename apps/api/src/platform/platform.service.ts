@@ -6,7 +6,6 @@ import {
   Inject,
   Optional,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import type {
   CreateTenantDto,
@@ -16,8 +15,7 @@ import type {
 } from './dto/platform.dto.js';
 import { AuthService } from '../auth/auth.service.js';
 import { isOrgOperable } from '../common/org-operable.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 @Injectable()
 export class PlatformService {

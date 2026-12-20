@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { assertTenantAccess } from "../common/org-scope.js";
 import {
   assertSupportedDialMode,
@@ -14,8 +13,7 @@ import {
   campaignPreflightBlocked,
   campaignPreflightOk,
 } from "./campaign-preflight.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const CODE_MESSAGES: Record<CampaignPreflightBlockCode, string> = {
   CAMPAIGN_NOT_FOUND: "Campaign not found",

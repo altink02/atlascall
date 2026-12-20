@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import { isWorkingDay, withinCallingHours } from "../campaigns/campaign-rules.js";
 import {
   mapEligibilityReason,
@@ -10,8 +9,7 @@ import {
   type PreDialResult,
 } from "../telephony/pre-dial.js";
 import { ComplianceService } from "./compliance.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");

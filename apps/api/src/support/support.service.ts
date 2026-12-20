@@ -1,8 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { PrismaClient, SupportTicketStatus } from '@prisma/client';
+import { SupportTicketStatus } from "@prisma/client";
 import { NotificationsService } from '../notifications/notifications.service.js';
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 function toTicketDto(row: {
   id: string;

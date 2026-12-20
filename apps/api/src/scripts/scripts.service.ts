@@ -1,8 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import type { CreateScriptDto, UpdateScriptDto } from './dto/scripts.dto.js';
-
-const prisma = new PrismaClient();
+import { prisma } from '../common/prisma.js';
 
 function canManage(role: string) {
   return role === 'TENANT_ADMIN' || role === 'SUPERVISOR' || role === 'PLATFORM_SUPER_ADMIN';

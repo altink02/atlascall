@@ -6,7 +6,6 @@ import {
   Inject,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
 import {
   DEMO_ORG_ID,
   DEMO_PAID_NUMBER_ID,
@@ -21,8 +20,7 @@ import {
 import { INTEGRATION_CATALOG } from "@atlascall/integrations";
 import { IntegrationsService } from "../integrations/integrations.service.js";
 import { EntitlementService } from "../billing/entitlement.service.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 const LIVE_NUMBER_DEFS = ["numbers.telnyx", "numbers.twilio", "numbers.ovh"] as const;
 

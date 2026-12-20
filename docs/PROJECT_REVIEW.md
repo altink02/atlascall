@@ -274,3 +274,183 @@ Severity levels:
 ## 5. Review Boundaries and Follow-up
 
 This review is intentionally an index and reconciliation, not a replacement for the detailed audit documents. It does not claim that carrier routing, production database linkage, media interoperability, or live role E2E behavior has been proven. It also does not remove, rotate, redact, or modify any existing key or credential-bearing value. Future review passes should update each finding with a test, deployment evidence, or an explicit decision reference before changing its status.
+## 6. Repair pass — 2026-12-20
+
+**Branch:** `arena/5e2e06c2-atlascall` (from `5dd5ce1`)  
+**Scope:** implement the highest-value items from sections 1–4 above; no deployment, no production data, no dependency upgrades.
+
+### 6.1 Baseline captured before editing
+
+| Check | Command | Result |
+|---|---|---|
+| Install | `pnpm install --frozen-lockfile` | PASS (241 packages) |
+| Packages | `npx vitest run` in each `packages/*` | PASS (rbac 20, types 1, telephony 29 at baseline, billing 6, compliance 6, config 2, integrations 4, numbers 6) |
+| Web | `npx vitest run` in `apps/web` | PASS (36 tests / 13 files) |
+| API unit tests | `npx vitest run` in `apps/api` | 18 files PASS / 7 files FAIL — **all 7 fail only because `@prisma/client` is not generated in this sandbox** |
+| API `pretest` | `pnpm --filter @atlascall/api test` | BLOCKED — `prisma generate` needs `binaries.prisma.sh`, which the sandbox cannot reach (TLS reset). Not a code failure. |
+| API `typecheck` / `build` | `tsc -p tsconfig.json --noEmit` | BLOCKED for the same reason; the 154 reported errors are all cascades of the ungenerated client (`Prisma.*WhereInput` missing, implicit `any` on query results). |
+
+Because the API typecheck/build cannot run offline, every API change below is covered by unit/regression tests that do run, plus a static verification script for the mechanical refactor (path resolution, duplicate declarations, missing imports — 0 problems).
+
+### 6.2 Findings fixed in this pass
+
+| ID | Sev. | Finding (evidence) | Fix |
+|---|---|---|---|
+| SEC-001 | **Critical** | `apps/api/.env.production` (tracked) shipped `SESSION_SECRET=atlascall-prod-secret-key-32chars`. That variable is the JWT signing key (`auth/jwt-config.ts`) *and* the AES pepper for stored carrier credentials (`integrations/secret-crypto.ts`), so a deployment copying the template signs forgeable tokens and stores decryptable provider secrets. The same file also selected `TELEPHONY_PROVIDER=mock` for production. | Template replaced with placeholders + generation instructions; `common/secret-strength.ts` now refuses empty/short/placeholder/low-entropy secrets in production (JWT and integration pepper); CI step refuses placeholder secrets and `TELEPHONY_PROVIDER=mock` in tracked production templates. |
+| SEC-002 | **Critical** | `POST /telephony/webhooks/twilio/status` was `@Public()` with **no signature check**; any anonymous caller could set any call's status by `CallSid` or `?atlasCallId=`, mutating billing/statistics state. | `packages/telephony/src/twilio-signature.ts` implements Twilio HMAC-SHA1 verification (URL incl. query + sorted form params, constant-time compare). The controller verifies `X-Twilio-Signature` on both entry points and fails closed in production when `TWILIO_AUTH_TOKEN` is absent. Public URL candidates come from `API_PUBLIC_URL`/`RENDER_EXTERNAL_URL`/forwarded headers. |
+| BUG-001 | Low | Both carrier webhook handlers inherited Nest's default `POST` 201 status. | `@HttpCode(HttpStatus.OK)` on `webhooks/twilio/status` and `webhooks/:provider` so carriers receive 200. |
+| SEC-003 | **High** | Authentication was opt-in per controller (`@UseGuards(JwtAuthGuard)`); a new controller without the decorator was silently public. | `JwtAuthGuard` is registered as a global `APP_GUARD` (after `RateLimitGuard`); `login`/`register`/`refresh` and the token-guarded health routes are explicitly `@Public()`. The guard short-circuits when the route-level guard already authenticated the request, so no extra DB lookup. `route-protection.test.ts` freezes the public-route allow-list as a security snapshot. |
+| PERF-001 | **High** | 49 `new PrismaClient()` sites (one connection pool each) — the documented API-001 finding; each instance also leaked on process lifetime. | Single shared client in `apps/api/src/common/prisma.ts` (cached on `globalThis` for dev restarts); all 49 sites now import it. |
+| SEC-004 | Medium | `GET /health/detail` compared the health token with `!==` (timing oracle). | Constant-time comparison via `timingSafeEqual`. |
+| REL-001 | Medium | In-memory rate-limit `Map` had no eviction — one bucket per `ip:route` for the process lifetime (memory leak / self-DoS vector). | 10k bucket cap, periodic sweep of expired windows, oldest-first eviction, `rateLimitStats()` for observability. |
+| OPS-001 | Medium | CORS allow-list was hard-coded to specific Vercel/Render hostnames in `main.ts`; a new domain required a code change. | `apps/api/src/http/cors-origins.ts` resolves origins from `APP_URL`/`CORS_ORIGINS`/`CORS_EXTRA_ORIGINS`, adds the apex/www twin automatically, and keeps localhost only outside production. The currently deployed Vercel host moved to `CORS_ORIGINS` in `render.yaml`, so existing browser sessions keep working — **set `CORS_ORIGINS` before deploying this branch if you serve the web app from a host that is not `APP_URL` or its apex/www twin**. |
+
+### 6.3 Tests added
+
+| File | Tests | What it pins |
+|---|---|---|
+| `packages/telephony/src/twilio-signature.test.ts` | 10 | Reimplements Twilio's documented example vector (`0/KCTR6DLpKmkAf8muzZqo1nDgQ=`), sorted/duplicate params, forged signatures, wrong-URL replay, proxy URL candidates |
+| `apps/api/src/telephony/twilio-webhook-auth.test.ts` | 10 | Signature accepted for the public URL; unsigned/forged/misrouted requests rejected; fail-closed without `TWILIO_AUTH_TOKEN` in production; explicit dev opt-out with warning |
+| `apps/api/src/telephony/twilio-webhook.e2e.test.ts` | 7 | Boots the real Nest+Fastify controller with the global guards: signed callback updates call state, unsigned/forged/cross-route signatures are rejected (401 + `INVALID_TWILIO_SIGNATURE`), non-public routes are denied by default (401 `NO_TOKEN`), form bodies are parsed |
+| `apps/api/src/common/secret-strength.test.ts` | 8 | Placeholder/short/low-entropy secrets rejected; production JWT and integration-pepper paths throw on the committed template value |
+| `apps/api/src/auth/route-protection.test.ts` | 6 | Global `JwtAuthGuard` stays registered; public-route allow-list unchanged; login/register/refresh stay public; session routes never public; Twilio signature + carrier secret checks stay wired |
+| `apps/api/src/common/rate-limit.test.ts` | 6 (was 2) | Window expiry, key independence, bucket-count bound under rotating keys, periodic sweep |
+| `apps/api/src/http/cors-origins.test.ts` | 6 | Env-driven origins, apex/www twins, no leftover hard-coded prod hosts, localhost only in dev, exact-match origin check |
+
+### 6.4 Verification of this pass
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `packages/telephony` | PASS — 39 tests (5 files) |
+| `npx vitest run` in each other `packages/*` | PASS — billing 6, compliance 6, config 2, integrations 4, numbers 6, rbac 20, types 1 |
+| `npx vitest run` in `apps/web` | PASS — 36 tests (13 files) |
+| `npx vitest run` in `apps/api` | 23 files PASS (93 tests) / 7 files FAIL; the 7 are the pre-existing `@prisma/client did not initialize yet` failures (no generated client offline). All new API tests are in the passing set. |
+| `npx tsc -p tsconfig.json --noEmit` in `packages/telephony` | PASS |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/api` | BLOCKED (no generated client). Filtered output: **zero** errors in any created or modified file; the only non-Prisma-cascade errors are in untouched code paths that also depend on Prisma types. |
+| Import-integrity script over the 49 refactored files | 0 unresolved paths, 0 duplicate `prisma` declarations, 0 missing imports |
+
+### 6.5 Findings investigated and disproven
+
+- **"Carrier callbacks get 415 from Fastify"** was my initial hypothesis (Fastify's default parsers are JSON-only). The in-process Nest test showed `@nestjs/platform-fastify` already registers an `application/x-www-form-urlencoded` parser (and captures `rawBody` when `rawBody: true`), so a custom parser is unnecessary — and registering one before `app.init()` actually throws `Content type parser ... already present`, which would have crashed boot. The custom parser was removed; the behaviour is now pinned by the e2e test instead.
+
+### 6.6 Not done / blocked
+
+- **API build, typecheck and full test suite must be re-run in CI (or any environment with network access to `binaries.prisma.sh`)** before this branch is considered verified.
+- `apps/worker` was not exercised (no queue/broker in the sandbox).
+- Real telephony (CommPeak INVITE/503, Twilio trial call, media bridge), Stripe live checkout, and Redis-backed sessions remain unverified here; they require credentials and carrier infrastructure.
+- Rotate `SESSION_SECRET`/`JWT_SECRET` on any deployment that ever used the value previously committed in `apps/api/.env.production`; the value is in git history and must be treated as public.
+- Tenant isolation remains app-level only (`org-scope.ts`), per the earlier API-003 finding; no RLS was added.
+- Rate limiting is still per-process; a Redis-backed limiter is required before running more than one API replica behind a load balancer.
+- Twilio shared-key signing (`HMAC_SHA256` + `X-Twilio-Webhooks-Signature-Settings`) is not implemented; only account-auth-token HMAC-SHA1 is supported, matching the current provider configuration.
+
+## 7. Second repair pass — 2026-12-20 (dependencies, worker, tenant isolation)
+
+Extends §6 with the items that were left open there.
+
+### 7.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| SEC-005 | **High** | The web proxy forwarded the deployment's `HEALTH_INTERNAL_SECRET` to the API for *any* caller whose role cookie said `PLATFORM_SUPER_ADMIN`. In demo mode that role comes from an **unsigned, user-controlled cookie**, so an anonymous visitor could read `/health/detail` (provider state, database reachability). | `apps/web/src/lib/proxy-health-token.ts` attaches the token only for `live` sessions with `PLATFORM_SUPER_ADMIN`; demo/unauthorized/unavailable sessions never get it. |
+| SEC-006 | **High** | `pnpm audit --prod` reported 3 critical / 18 high advisories, including Next.js RCE ranges, a `@nestjs/platform-fastify` middleware-bypass, `fastify` auth-bypass and `nodemailer`/`zod` DoS. | Deliberate patch/minor bumps: `next` 16.3.3 → 16.5.3, `@nestjs/platform-fastify` 11.2.3 → 11.2.14, `fastify` → 5.12.10, `nodemailer` → 10.6.8, `zod` 3.25 → 4.6.7 (API + config). No major-version changes to Nest/React/Prisma. |
+| BUG-002 | Medium | `POST /leads/bulk` accepted any `action` string and returned `{ affected: n }` without doing anything for unsupported actions (e.g. `assign`), i.e. a silent success; `leadIds` was unbounded. | `BulkLeadActionSchema` enumerates `delete`/`tag`, bounds `leadIds` to 1–1000 and tags to 50, requires tags for `tag`, returns the performed `action`, and writes an audit entry per bulk operation. |
+| REL-002 | Medium | Worker jobs left in `processing` by a killed/redeployed worker were never retried: `claimJobs()` only scans `pending`/`failed`. | `apps/worker/src/job-reclaim.ts` returns stale locks to the queue every N ticks (`WORKER_JOB_RECLAIM_EVERY_N`, `WORKER_JOB_STALE_AFTER_MS`). |
+| REL-003 | Low | `hopping-reclaim.ts` created its own `PrismaClient` (second pool in the worker) and its test only asserted "is a function". | Prisma injected like the other worker tasks; real assertions on the WHERE/DATA clauses. |
+| OPS-002 | Medium | `COMPLIANCE_FAIL_CLOSED` was documented in `.env.example`, `render.yaml` and the deployment docs but **no code read it** — a safety-looking flag that did nothing. | `apps/api/src/compliance/fail-closed-policy.ts` validates the value and refuses to start production with `false`, since the gate is always fail-closed. |
+| DX-001 | Medium | Ten controllers each inlined `.error.errors.map(...)`; Zod 4 removed `.errors`, so the duplication had to be touched in ten places during a security upgrade. | `apps/api/src/common/zod-validation.ts` (`zodErrorMessage`) supports `.issues` with a legacy `.errors` fallback. |
+| BUG-003 | Low | `WebhookEndpoint.secretHash` actually stores the shared HMAC **signing secret** (the comment says so, the column name does not). | Documented here; renaming needs a migration and is deferred. |
+
+### 7.2 Tests added / upgraded
+
+| File | Tests | Pins |
+|---|---|---|
+| `apps/api/src/leads/leads.tenant.test.ts` | 11 | Reads/writes are org-scoped, tenant roles without an org are refused, cross-tenant `get`/`update` throw, bulk actions validate, only owned ids are deleted, tags merge, audits written |
+| `apps/api/src/compliance/pre-dial-gate.test.ts` | 13 | Unhealthy telephony, missing org, suspended/archived/manual suspension, emergency stop with reason, French DNC normalisation, BLOCKED reason mapping, compliance-store exception never dials, free-test warning notes, `COMPLIANCE_FAIL_CLOSED` policy |
+| `apps/worker/src/job-reclaim.test.ts` | 3 | Stale-window computation, only `processing` rows touched, requeue fields |
+| `apps/worker/src/hopper-reclaim.test.ts` | 2 (was 1 vacuous) | Lease-release filter and cleared fields |
+| `apps/web/src/lib/proxy-health-token.test.ts` | 5 | Health token only for live platform operators |
+
+### 7.3 Verification of this pass
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 117 tests pass across 25 files; the same 7 pre-existing `@prisma/client` failures |
+| `npx vitest run` in `apps/worker` | 7 tests pass (4 files) — previously 1 file failed on the ungenerated client |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/worker` | PASS |
+| `npx vitest run` in `apps/web` | 41 tests pass (14 files) |
+| `pnpm audit --prod` | re-run after the bumps; remaining advisories are recorded in §7.4 |
+
+### 7.4 Dependency advisories: before → after
+
+`pnpm audit --prod` went from **56 advisories (3 critical, 18 high)** to **1 (0 critical, 1 high)**:
+
+- Critical Next.js RCEs (ImageResponse, SVG image optimisation) and the Next SSRF/Server-Action DoS are fixed by `next@16.5.3`.
+- `@nestjs/platform-fastify@11.2.14` closes the path-scoped middleware bypass; `fastify@5.12.10` closes the malformed-URL auth bypass.
+- `nodemailer@10.6.8`, `zod@4.6.7` (API + config) close the addressparser and validation DoS advisories.
+- Root `pnpm.overrides` pin patched patch/minor releases of transitive packages: `fast-uri@^4.2.3`, `source-map-js@^1.2.2`, `semver@^7.8.6`, `effect@^3.22.1`.
+
+**Accepted, documented rather than patched:** the single remaining high advisory is
+`deepmerge-ts < 8` reached through `prisma > @prisma/config > deepmerge-ts`. It is fixed only by a **major** bump (8.x) of a dependency of the Prisma CLI, which runs at build/migrate time against the repository's own config file — it never processes request data. Overriding a major version there risks breaking migrations for no reachable gain, so it is recorded as accepted. Revisit when Prisma ships a release that depends on `deepmerge-ts@8`.
+
+### 7.5 Still not covered
+
+- Tenant isolation is now regression-tested for the lead service only; calls, wallet and campaigns still rely on `org-scope.ts` plus their own filters.
+- The worker remains undeployed per `README.md`; the reclaim logic is unit-tested, not exercised against a live queue.
+- Redis-backed refresh-token storage, real carrier calls, and Stripe live checkout are unchanged and still unverified here.
+
+## 8. Third repair pass — 2026-12-20 (money-path atomicity, Zod 4 typing)
+
+### 8.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| DATA-001 | **High** | `WalletService` read `balanceCents`/`reservedCents` and wrote back an **absolute** value inside `$transaction`. Under Postgres READ COMMITTED two concurrent writers read the same balance, so one mutation is lost: two simultaneous call charges bill once, concurrent top-ups vanish, and reservations drift. Affects `mutate`, `finalizeCallCharge`, `reserveForCall`, `releaseReservation`. | Every balance/reservation change is now an atomic `increment`/`decrement` guarded by a `WHERE` clause (`balanceCents >= floor - amount`, `reservedCents >= release`); ledger `balanceBefore/After` come from the row the database returned. `reserveForCall` increments then re-checks the returned row and throws to roll back if the reservation would exceed the limit. |
+| BUG-004 | High | Zod 4 migration typing: the hand-rolled `parseOrThrow` structural type (`error?: { errors }`) and ten inline `.error.errors` sites no longer type-check; CI typecheck failed on the previous commit. | `parseOrThrow<S extends ZodType>` in `auth`/`platform` controllers returns `S['_output']`; all message formatting goes through `zodErrorMessage()` (`.issues`, `.errors` fallback). Test doubles were given explicit loose types so partial fixtures are not Prisma row types. |
+
+### 8.2 Tests added
+
+`apps/api/src/wallet/wallet.atomicity.test.ts` (8): credits go through a guarded `updateMany` with `increment` and never an absolute write; a debit crossing the credit limit writes no ledger row; non-integer/zero amounts are rejected before any query; call charges decrement atomically and release the reservation without going below zero; reserving uses `increment` and rolls back when it would exceed the limit; frozen wallets cannot reserve.
+
+> These run against a mocked `$transaction` (the sandbox has no Postgres). They verify the SQL shape the service issues — the property that prevents lost updates — not real lock behaviour. Concurrency must still be exercised against a real database before release.
+
+### 8.3 Verification
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 125 tests pass (26 files) + the same 7 pre-existing `@prisma/client` file failures |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/api` | 157 errors, **all** ungenerated-client cascades (TS2694/TS2305/TS2339 on Prisma namespaces, TS7006 on untyped rows); zero in the new/changed logic beyond those cascades |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/web` | PASS (with `next@16.5.3`) |
+| GitHub CI `verify` on the final commit | **PASS** — Install, Typecheck, Test (`pnpm test` with a generated Prisma client), Build (packages + API + Next 16.5.3 web), Doctor |
+| GitHub CI `scan` | **PASS** (secret scan incl. the new placeholder/mock-telephony guard) |
+| Vercel | **Blocked externally**: commit status `Deployment was blocked` with a Vercel team/permission URL. Not a build failure — the same check failed before this branch's changes and the production build is exercised by CI's Build step. |
+
+## 9. Fourth repair pass — 2026-12-20 (distributed rate limiting, isolation coverage)
+
+### 9.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| REL-004 | Medium | The rate limiter counted in a process-local `Map`, so N API replicas gave every client N× the configured budget and a restart reset all counters — the limits protecting `POST /auth/login` were decorative behind a load balancer. | `common/redis-client.ts` (connects only when `REDIS_URL` is set, cached, one client) + `checkRateLimitDistributed()` (Redis fixed-window `INCR`/`PEXPIRE`). `RateLimitGuard` is async, prefers Redis, and falls back to the in-process window when Redis is absent or erroring — degraded, never open. |
+
+### 9.2 Tests added
+
+| File | Tests | Pins |
+|---|---|---|
+| `apps/api/src/common/rate-limit.test.ts` | 12 total (+6) | Distributed window allows up to the limit then blocks, TTL set only on the first increment, per-key independence, `null` on Redis failure so the caller falls back, and no Redis connection attempt when `REDIS_URL` is unset |
+| `apps/web/src/lib/client-boundary.test.ts` | 2 | No `"use client"` component imports a server-only module (`@/i18n/get-dictionary`, `@/auth/get-auth-context`, `next/headers`, `@/lib/api-base`) — the regression class recorded in `docs/AI_HANDOFF.md`; `import type` is correctly ignored because it is erased |
+| `apps/api/src/common/tenant-isolation.test.ts` | 9 | Call lists scoped by org, agents restricted to their own calls, tenant roles without an org refused, super-admin `orgId` filter, cross-tenant and colleague call reads refused, campaign list scoped, cross-tenant campaign read/update refused |
+
+Tenant isolation is now regression-tested for **leads, calls and campaigns** — the three services where a missing `organizationId` filter leaks another tenant's data.
+
+### 9.3 Verification
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 140 tests pass (27 files) + the 7 pre-existing `@prisma/client` file failures |
+| `npx tsc -p tsconfig.json --noEmit` (filtered to changed files) | no errors attributable to this pass |
+| GitHub CI `verify` / `scan` on the pushed commit | see the PR checks |
+
+### 9.4 Deliberately left open
+
+- `AuthService` and `HealthService` still construct their own ioredis clients; consolidating them onto `common/redis-client.ts` touches refresh-token storage and should be its own change with integration tests.
+- Rate limiting uses a fixed window in Redis (burst at the window edge) rather than a sliding window; acceptable for login throttling and documented.

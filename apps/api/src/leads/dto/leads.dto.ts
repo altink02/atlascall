@@ -20,11 +20,23 @@ export const CreateLeadSchema = z.object({
   consentDate: z.string().datetime().optional(),
   consentProof: z.string().optional(),
   tags: z.array(z.string()).optional(),
-  customFields: z.record(z.any()).optional(),
+  customFields: z.record(z.string(), z.unknown()).optional(),
   notes: z.string().optional(),
 });
 
 export const UpdateLeadSchema = CreateLeadSchema.partial();
+
+/** Bounded, enumerated bulk operations — unbounded id lists are a DoS vector. */
+export const BulkLeadActionSchema = z
+  .object({
+    action: z.enum(['delete', 'tag']),
+    leadIds: z.array(z.string().min(1)).min(1).max(1000),
+    tags: z.array(z.string().min(1).max(50)).max(50).optional(),
+  })
+  .refine((body) => body.action !== 'tag' || (body.tags?.length ?? 0) > 0, {
+    message: 'tags are required for the tag action',
+    path: ['tags'],
+  });
 
 export const LeadFilterSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -41,3 +53,4 @@ export const LeadFilterSchema = z.object({
 export type CreateLeadDto = z.infer<typeof CreateLeadSchema>;
 export type UpdateLeadDto = z.infer<typeof UpdateLeadSchema>;
 export type LeadFilterDto = z.infer<typeof LeadFilterSchema>;
+export type BulkLeadActionDto = z.infer<typeof BulkLeadActionSchema>;

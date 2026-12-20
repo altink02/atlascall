@@ -1,6 +1,5 @@
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional, BadRequestException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import {
   CommPeakProvider,
   DidHubApiClient,
@@ -22,8 +21,7 @@ import { WalletService } from "../wallet/wallet.service.js";
 import { WebhooksService } from "../webhooks/webhooks.service.js";
 import { isWorkingDay, withinCallingHours } from "../campaigns/campaign-rules.js";
 import { resolveCampaignScriptVersion } from "../scripts/script-version.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../common/prisma.js";
 
 /** Seeded demo numbers — never use as live CommPeak From / Allowed Caller ID. */
 const DEMO_CLI_E164 = new Set(["+33158990001", "+33000000000"]);
@@ -71,7 +69,6 @@ function resolveOutboundCallerId(
   }
   return callerId;
 }
-
 
 export type OutboundCallInput = {
   destination: string;
@@ -318,7 +315,6 @@ export class TelephonyService implements OnModuleInit, OnModuleDestroy {
     if (!callerId && !input.organizationId) {
       callerId = resolveDefaultCallerId();
     }
-
 
     // Per-user defaults when the request did not pin trunk/CLI (campaign pins applied below still win).
     if (input.agentId && input.organizationId && (!integrationId || !callerId)) {

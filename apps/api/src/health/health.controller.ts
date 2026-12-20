@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, Headers, UnauthorizedException } from "@nestjs/common";
+import { timingSafeEqual } from "node:crypto";
 import type { SystemHealthResponse } from "@atlascall/types";
 import { HealthService } from "./health.service.js";
 import { Public } from "../auth/public.decorator.js";
@@ -11,7 +12,10 @@ function requireHealthToken(token: string | undefined): void {
     }
     return;
   }
-  if (!token || token !== expected) {
+  const provided = Buffer.from(token ?? "", "utf8");
+  const wanted = Buffer.from(expected, "utf8");
+  const valid = provided.length === wanted.length && timingSafeEqual(provided, wanted);
+  if (!valid) {
     throw new UnauthorizedException({ code: "UNAUTHORIZED", message: "Invalid health token" });
   }
 }
@@ -28,6 +32,7 @@ export class HealthController {
   }
 
   /** Detailed component health — requires token in production. */
+  @Public()
   @Get("detail")
   async getHealth(@Headers("x-health-token") token?: string): Promise<SystemHealthResponse> {
     requireHealthToken(token);
@@ -40,6 +45,7 @@ export class HealthController {
     return { status: "ok" };
   }
 
+  @Public()
   @Get("ready")
   async ready(@Headers("x-health-token") token?: string): Promise<{ status: "ok" | "not_ready"; reason?: string }> {
     requireHealthToken(token);
