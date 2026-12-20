@@ -9,13 +9,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * controller supplied the right org id.
  */
 const { prismaMock } = vi.hoisted(() => {
+  // Loosely typed on purpose: a fake query layer, not a Prisma implementation.
   const model = () => ({
-    findMany: vi.fn(async () => []),
-    findUnique: vi.fn(async () => null),
-    create: vi.fn(async (args: unknown) => args),
-    update: vi.fn(async (args: unknown) => args),
-    updateMany: vi.fn(async () => ({ count: 0 })),
-    count: vi.fn(async () => 0),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    count: vi.fn(),
   });
   return {
     prismaMock: {

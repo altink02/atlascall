@@ -7,13 +7,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * dial. These tests assert every unknown/unhealthy path returns `ok: false`
  * rather than falling through to `preDialOk`.
  */
-const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: {
-    organization: { findUnique: vi.fn(async () => null) },
-    campaign: { findUnique: vi.fn(async () => null) },
-    lead: { findUnique: vi.fn(async () => null) },
-  },
-}));
+const { prismaMock } = vi.hoisted(() => {
+  // Mocked query layer: return values are fixtures, not Prisma rows.
+  const fn = () => vi.fn(async (..._args: unknown[]): Promise<unknown> => null);
+  return {
+    prismaMock: {
+      organization: { findUnique: fn() },
+      campaign: { findUnique: fn() },
+      lead: { findUnique: fn() },
+    },
+  };
+});
 
 vi.mock("../common/prisma.js", () => ({ prisma: prismaMock }));
 

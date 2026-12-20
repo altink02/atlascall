@@ -397,3 +397,27 @@ Extends §6 with the items that were left open there.
 - Tenant isolation is now regression-tested for the lead service only; calls, wallet and campaigns still rely on `org-scope.ts` plus their own filters.
 - The worker remains undeployed per `README.md`; the reclaim logic is unit-tested, not exercised against a live queue.
 - Redis-backed refresh-token storage, real carrier calls, and Stripe live checkout are unchanged and still unverified here.
+
+## 8. Third repair pass — 2026-12-20 (money-path atomicity, Zod 4 typing)
+
+### 8.1 Findings fixed
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| DATA-001 | **High** | `WalletService` read `balanceCents`/`reservedCents` and wrote back an **absolute** value inside `$transaction`. Under Postgres READ COMMITTED two concurrent writers read the same balance, so one mutation is lost: two simultaneous call charges bill once, concurrent top-ups vanish, and reservations drift. Affects `mutate`, `finalizeCallCharge`, `reserveForCall`, `releaseReservation`. | Every balance/reservation change is now an atomic `increment`/`decrement` guarded by a `WHERE` clause (`balanceCents >= floor - amount`, `reservedCents >= release`); ledger `balanceBefore/After` come from the row the database returned. `reserveForCall` increments then re-checks the returned row and throws to roll back if the reservation would exceed the limit. |
+| BUG-004 | High | Zod 4 migration typing: the hand-rolled `parseOrThrow` structural type (`error?: { errors }`) and ten inline `.error.errors` sites no longer type-check; CI typecheck failed on the previous commit. | `parseOrThrow<S extends ZodType>` in `auth`/`platform` controllers returns `S['_output']`; all message formatting goes through `zodErrorMessage()` (`.issues`, `.errors` fallback). Test doubles were given explicit loose types so partial fixtures are not Prisma row types. |
+
+### 8.2 Tests added
+
+`apps/api/src/wallet/wallet.atomicity.test.ts` (8): credits go through a guarded `updateMany` with `increment` and never an absolute write; a debit crossing the credit limit writes no ledger row; non-integer/zero amounts are rejected before any query; call charges decrement atomically and release the reservation without going below zero; reserving uses `increment` and rolls back when it would exceed the limit; frozen wallets cannot reserve.
+
+> These run against a mocked `$transaction` (the sandbox has no Postgres). They verify the SQL shape the service issues — the property that prevents lost updates — not real lock behaviour. Concurrency must still be exercised against a real database before release.
+
+### 8.3 Verification
+
+| Command | Result |
+|---|---|
+| `npx vitest run` in `apps/api` | 125 tests pass (26 files) + the same 7 pre-existing `@prisma/client` file failures |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/api` | 157 errors, **all** ungenerated-client cascades (TS2694/TS2305/TS2339 on Prisma namespaces, TS7006 on untyped rows); zero in the new/changed logic beyond those cascades |
+| `npx tsc -p tsconfig.json --noEmit` in `apps/web` | PASS (with `next@16.5.3`) |
+| GitHub CI `verify` | first run failed at **Typecheck** (Zod 4 typings); fixed in this pass and re-pushed |

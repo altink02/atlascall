@@ -24,15 +24,15 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from './public.decorator.js';
 import type { FastifyRequest } from 'fastify';
 import { RateLimit } from '../common/rate-limit.decorator.js';
+import type { ZodType } from 'zod';
 import { zodErrorMessage } from '../common/zod-validation.js';
 
-function parseOrThrow<T>(schema: { safeParse: (v: unknown) => { success: boolean; data?: T; error?: { errors: { message: string }[] } } }, body: unknown): T {
+function parseOrThrow<S extends ZodType>(schema: S, body: unknown): S['_output'] {
   const result = schema.safeParse(body ?? {});
   if (!result.success) {
-    const message = zodErrorMessage(result.error);
-    throw new BadRequestException({ code: 'VALIDATION_ERROR', message });
+    throw new BadRequestException({ code: 'VALIDATION_ERROR', message: zodErrorMessage(result.error) });
   }
-  return result.data as T;
+  return result.data;
 }
 
 @Controller('auth')

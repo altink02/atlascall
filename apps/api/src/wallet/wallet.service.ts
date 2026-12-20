@@ -248,20 +248,23 @@ export class WalletService {
         select: { creditLimitCents: true },
       });
 
-      const before = wallet.balanceCents;
-      const after = before + input.amountCents;
       const floor = -(org?.creditLimitCents ?? 0);
-      if (after < floor) {
+      // Atomic guarded increment: a read-then-write here loses concurrent
+      // mutations (two charges both reading the same balance), so the floor is
+      // enforced inside the UPDATE itself.
+      const guard = await tx.wallet.updateMany({
+        where: { id: wallet.id, balanceCents: { gte: floor - input.amountCents } },
+        data: { balanceCents: { increment: input.amountCents } },
+      });
+      if (guard.count === 0) {
         throw new BadRequestException({
           code: "INSUFFICIENT_BALANCE",
-          message: `Insufficient balance. Available ${before} cents; operation requires ending at or above ${floor} cents.`,
+          message: `Insufficient balance. Available ${wallet.balanceCents} cents; operation requires ending at or above ${floor} cents.`,
         });
       }
-
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balanceCents: after },
-      });
+      const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      const after = updatedWallet.balanceCents;
+      const before = after - input.amountCents;
 
       return tx.walletTransaction.create({
         data: {
@@ -579,10 +582,18 @@ export class WalletService {
           message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${(avail / 100).toFixed(2)}.`,
         });
       }
-      await tx.wallet.update({
+      // Increment first, then verify against the returned row: if a concurrent
+      // reservation pushed the wallet past its limit, throwing rolls both back.
+      const reserved = await tx.wallet.update({
         where: { id: w.id },
-        data: { reservedCents: w.reservedCents + need },
+        data: { reservedCents: { increment: need } },
       });
+      if (reserved.balanceCents - reserved.reservedCents + org.creditLimitCents < 0) {
+        throw new BadRequestException({
+          code: "INSUFFICIENT_BALANCE",
+          message: `Insufficient balance. Estimated minimum call charge is €${(need / 100).toFixed(2)}; available balance is €${((reserved.balanceCents - w.reservedCents) / 100).toFixed(2)}.`,
+        });
+      }
       const txn = await tx.walletTransaction.create({
         data: {
           walletId: w.id,
@@ -630,15 +641,22 @@ export class WalletService {
         }
       }
 
-      const before = w.balanceCents;
-      const after = before - input.chargeCents;
-      await tx.wallet.update({
+      // Atomic decrement; the returned row is the source of truth for the ledger.
+      const charged = await tx.wallet.update({
         where: { id: w.id },
-        data: {
-          balanceCents: after,
-          reservedCents: Math.max(0, w.reservedCents - reservedRelease),
-        },
+        data: { balanceCents: { decrement: input.chargeCents } },
       });
+      const after = charged.balanceCents;
+      const before = after + input.chargeCents;
+      if (reservedRelease > 0) {
+        const released = await tx.wallet.updateMany({
+          where: { id: w.id, reservedCents: { gte: reservedRelease } },
+          data: { reservedCents: { decrement: reservedRelease } },
+        });
+        if (released.count === 0) {
+          await tx.wallet.update({ where: { id: w.id }, data: { reservedCents: 0 } });
+        }
+      }
 
       if (reservedRelease > 0) {
         await tx.walletTransaction.create({
@@ -699,10 +717,13 @@ export class WalletService {
 
     return prisma.$transaction(async (tx) => {
       const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
-      await tx.wallet.update({
-        where: { id: w.id },
-        data: { reservedCents: Math.max(0, w.reservedCents - reservedRelease) },
+      const released = await tx.wallet.updateMany({
+        where: { id: w.id, reservedCents: { gte: reservedRelease } },
+        data: { reservedCents: { decrement: reservedRelease } },
       });
+      if (released.count === 0) {
+        await tx.wallet.update({ where: { id: w.id }, data: { reservedCents: 0 } });
+      }
       return tx.walletTransaction.create({
         data: {
           walletId: w.id,
